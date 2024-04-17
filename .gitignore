@@ -1,0 +1,45 @@
+# Ignore everything by default, and then provide exceptions for the files we do want to
+# keep track of. This helps accidentally adding files to source control and keeps the
+# .gitignore file more readable.
+
+# Ignore everything
+**/*
+
+# But don't ignore directories
+!**/
+
+# We never want to ignore .keep files (and by extension, the directories they reside in)
+!**/.keep
+
+# We want to ignore the .venv folder
+.venv
+
+# Root folder files
+!/.gitignore
+!/.pre-commit-config.yaml
+!/LICENSE
+!/Makefile
+!/mkdocs.yml
+!/pyproject.toml
+!/README.md
+!/requirements-*.txt
+!/template.env
+
+# Github related settings
+!/.github/**/*.yml
+
+# data
+!/data/**/*.md
+
+# docs
+!/docs/**/*.md
+
+# source code
+!/src/**/*.py
+!/src/**/py.typed
+
+# tests
+!/tests/**/*.py
+
+# tools
+!/tools/**/*.py

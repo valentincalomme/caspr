@@ -1,0 +1,64 @@
+#---------------------------------------- Setup ---------------------------------------#
+
+SRC_DIR = src/
+TOOLS_DIR = tools/
+TESTS_DIR = tests/
+
+MODULES = ${SRC_DIR} ${TESTS_DIR} ${TOOLS_DIR}
+
+OS := $(shell python tools/get_os.py)
+SUPPORTED_PLATFORMS = windows macos linux
+
+# Required .PHONY targets
+.PHONY: all clean
+
+#-------------------------------- Installation scripts --------------------------------#
+
+.PHONY: init install sync lock ${SUPPORTED_PLATFORMS}
+
+# Run this command to setup the project
+init: install
+
+# Installs main and dev dependencies
+install:
+	uv pip install -e . -r requirements-${OS}-dev.txt
+	pre-commit install --install-hooks
+
+# Synchronizes local dependencies with the locked versions
+sync:
+	uv pip sync requirements-${OS}-dev.txt
+	uv pip install -e .
+
+# Lock the dependency versions on all supported platforms
+lock: ${SUPPORTED_PLATFORMS}
+	uv pip compile pyproject.toml -o requirements.txt --no-deps --all-extras
+
+${SUPPORTED_PLATFORMS}:
+	uv pip compile pyproject.toml \
+	-o requirements-$@.txt --python-platform $@
+	uv pip compile pyproject.toml \
+	 -o requirements-$@-dev.txt --all-extras --python-platform $@
+
+#------------------------------------- CI scripts -------------------------------------#
+
+.PHONY: ci fix qa test docs
+
+# Run a local CI pipeline
+ci: qa test docs
+
+# Runs pre-commit hooks to check for quality assurance issues
+qa:
+	pre-commit run --all-files
+
+# Run tests (including doctests) and compute coverage
+test:
+	pytest --cov=${SRC_DIR} --doctest-modules
+
+# Build the documentation and break on any warnings/errors
+docs:
+	mkdocs build --strict
+
+# Fixes issues in the codebase
+fix:
+	ruff check ${modules} --fix
+	ruff format ${modules}

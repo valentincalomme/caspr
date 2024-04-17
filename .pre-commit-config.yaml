@@ -1,0 +1,78 @@
+fail_fast: true
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      # Makes sure that no large files are added to the repository by mistake
+      # By default, this means 500KB per file
+      - id: check-added-large-files
+      # Checks that the files have valid Python code
+      - id: check-ast
+      # Checks for files that would conflict in case-insensitive filesystems.
+      - id: check-case-conflict
+      # Checks that .json files are valid
+      - id: check-json
+      # Ensures that no merge conflict strings are present in the repository
+      - id: check-merge-conflict
+      # Checks that .toml files are valid
+      - id: check-toml
+      # Checks that .xml files are valid
+      - id: check-xml
+      # Checks that .yaml files are valid
+      - id: check-yaml
+      # Checks for debugger imports and py37+ `breakpoint()` calls in python source.
+      - id: debug-statements
+      # Detects the presence of private keys.
+      - id: detect-private-key
+      # Makes sure files end in a newline and only a newline.
+      - id: end-of-file-fixer
+      # Trims trailing whitespace.
+      - id: trailing-whitespace
+        # Preserve markdown hard line breaks
+        args: ["--markdown-linebreak-ext", "md"]
+
+  - repo: https://github.com/mrtazz/checkmake.git
+    rev: 0.2.2
+    hooks:
+    # verify the makefile
+    -   id: checkmake
+
+  - repo: https://github.com/seddonym/import-linter
+    rev: "v2.0"
+    hooks:
+      # check the import structure of the code
+      - id: import-linter
+        args: ["--config", "pyproject.toml"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.1
+    hooks:
+      # Lint the code itself
+      - id: ruff
+        args: ["--no-fix"]
+
+  # Repo for darglint, a Python docstring linter
+  - repo: https://github.com/terrencepreilly/darglint
+    rev: v1.8.1
+    # Check that the docstrings are in sync and complete
+    hooks:
+      - id: darglint
+        args: ["-z", "long", "-s", "google"]
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.9.0  # Use the latest release from the mypy mirrors repo
+    # Lint types
+    hooks:
+      - id: mypy
+        additional_dependencies:
+          - bidict==0.23.1
+          - datasets==2.19.0
+          - import-linter==2.0
+          - lightning==2.2.2
+          - pydantic==2.7.0
+          - pytest==8.1.1
+          - pytest-cov==5.0.0
+          - python-dotenv==1.0.1
+          - torch==2.2.2
+          - transformers==4.40.0
+          - typer==0.12.3

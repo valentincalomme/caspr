@@ -1,0 +1,7 @@
+site_name: CASPr
+
+nav:
+  - Home: index.md
+
+theme:
+  name: material

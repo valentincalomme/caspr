@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "releases/**"
+  pull_request:
+    branches:
+      - main
+      - "releases/**"
+
+jobs:
+  pre-commit-hooks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pre-commit hooks
+        uses: pre-commit/action@v3.0.1
+
+  test:
+    needs: pre-commit-hooks
+    strategy:
+      matrix:
+        os:
+          - macos
+          - windows
+          - ubuntu
+        python-version:
+          - "3.12"
+        uv-version:
+          - "uv>=0.1.35"
+        include:
+          - os: windows
+            platform: windows
+          - os: ubuntu
+            platform: linux
+          - os: macos
+            platform: macos
+
+    runs-on: ${{ matrix.os }}-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install uv
+        run: pip install ${{ matrix.uv-version}}
+
+      - name: Install dependencies
+        run: uv pip install -e . -r requirements-${{ matrix.platform }}-dev.txt --system
+
+      - name: Run tests
+        run: make test
