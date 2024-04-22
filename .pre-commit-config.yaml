@@ -67,4 +67,3 @@ repos:
     hooks:
       - id: mypy
         language: system
-        require_serial: true
