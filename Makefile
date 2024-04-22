@@ -44,7 +44,7 @@ ${SUPPORTED_PLATFORMS}:
 .PHONY: ci fix qa test docs
 
 # Run a local CI pipeline
-ci: qa test docs
+ci: qa docs test
 
 # Runs pre-commit hooks to check for quality assurance issues
 qa:
@@ -62,3 +62,9 @@ docs:
 fix:
 	ruff check ${modules} --fix
 	ruff format ${modules}
+
+# Run CI locally using act
+act-ci:
+# See: https://nektosact.com/missing_functionality/docker_context.html
+	export DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+	act -w .github/workflows/ci.yml --matrix os:ubuntu --container-architecture linux/amd64
