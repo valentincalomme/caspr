@@ -25,10 +25,13 @@ jobs:
         include:
           - os: windows
             platform: windows
+            requirements-file: requirements-windows-dev.txt
           - os: ubuntu
             platform: linux
+            requirements-file: requirements-linux-dev.txt
           - os: macos
             platform: macos
+            requirements-file: requirements-macos-dev.txt
 
     runs-on: ${{ matrix.os }}-latest
     steps:
@@ -44,8 +47,24 @@ jobs:
       - name: Install uv
         run: pip install ${{ matrix.uv-version}} --upgrade
 
+      - name: Retrive uv's cache location (not windows)
+        if: matrix.os != 'windows'
+        run: echo "UV_CACHE_DIR=$(uv cache dir)" >> $GITHUB_ENV
+
+      - name: Retrive uv's cache location (windows)
+        if: matrix.os == 'windows'
+        run: echo "UV_CACHE_DIR=$(uv cache dir)" | Out-File -Append $Env:GITHUB_ENV
+        shell: powershell
+
+      - name: Set up cache for uv
+        uses: actions/cache@v4
+        id: cache-uv
+        with:
+          path: ${{ env.UV_CACHE_DIR }}
+          key: uv-${{ runner.os }}-python-${{ matrix.python-version }}-${{ hashFiles(matrix.requirements-file) }}
+
       - name: Install dependencies
-        run: uv pip install -e . -r requirements-${{ matrix.platform }}-dev.txt --system
+        run: uv pip install -e . -r ${{ matrix.requirements-file }}  --system
 
       - name: Run QA
         uses: pre-commit/action@v3.0.1
