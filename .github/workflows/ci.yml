@@ -42,7 +42,7 @@ jobs:
           cache: "pip"
 
       - name: Install uv
-        run: pip install ${{ matrix.uv-version}}
+        run: pip install ${{ matrix.uv-version}} --upgrade
 
       - name: Install dependencies
         run: uv pip install -e . -r requirements-${{ matrix.platform }}-dev.txt --system
