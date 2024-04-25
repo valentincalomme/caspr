@@ -14,7 +14,7 @@ SUPPORTED_PLATFORMS = windows macos linux
 
 #-------------------------------- Installation scripts --------------------------------#
 
-.PHONY: init install sync lock ${SUPPORTED_PLATFORMS}
+.PHONY: init install setup-precommit sync lock ${SUPPORTED_PLATFORMS}
 
 # Run this command to setup the project
 init: install
@@ -22,7 +22,13 @@ init: install
 # Installs main and dev dependencies
 install:
 	uv pip install -e . -r requirements-${OS}-dev.txt
-	pre-commit install --install-hooks
+	make setup-precommit
+
+setup-precommit:
+	pre-commit install --install-hooks --overwrite \
+		--hook-type pre-commit \
+		--hook-type pre-merge-commit \
+		--hook-type  pre-push
 
 # Synchronizes local dependencies with the locked versions
 sync:
@@ -31,13 +37,21 @@ sync:
 
 # Lock the dependency versions on all supported platforms
 lock: ${SUPPORTED_PLATFORMS}
-	uv pip compile pyproject.toml -o requirements.txt --no-deps --all-extras
 
 ${SUPPORTED_PLATFORMS}:
 	uv pip compile pyproject.toml \
 	-o requirements-$@.txt --python-platform $@
 	uv pip compile pyproject.toml \
 	 -o requirements-$@-dev.txt --all-extras --python-platform $@
+
+# Upgrade all dependencies given the dependency constraints
+upgrade:
+	rm -f requirements-*.txt
+	uv pip install -e . --upgrade
+	make lock
+	make setup-precommit
+
+
 
 #------------------------------------- CI scripts -------------------------------------#
 

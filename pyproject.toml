@@ -1,12 +1,19 @@
-#-------------------------------- Build system settings -------------------------------#
 
 [build-system]
+# See: https://setuptools.pypa.io/en/latest/userguide/pyproject_config.html
+
 requires = ["setuptools >= 69.5.1", "setuptools-scm >= 8.0.4"]
 build-backend = "setuptools.build_meta"
 
-#----------------------------------- Project settings ---------------------------------#
+[tool.setuptools]
+[tool.setuptools.dynamic]
+version = { attr = "caspr.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"] # list of folders that contain the packages (["."] by default)
 
 [project]
+
 name = "caspr"
 authors = [{ name = "Valentin Calomme", email = "info@valentincalomme.com" }]
 description = "Towards a more natural understanding of language. 👻"
@@ -16,7 +23,7 @@ readme = "README.md"
 
 requires-python = ">=3.12"
 dependencies = [
-    "bidict>=0.23.1",
+    "bidict>=0.20",
     "datasets>=2.19.0",
     "lightning>=2.2.2",
     "pydantic>=2.7.0",
@@ -42,30 +49,27 @@ Homepage = "https://github.com/valentincalomme/caspr"
 Documentation = "https://valentincalomme.github.io/caspr/"
 Repository = "https://github.com/valentincalomme/caspr"
 
-#------------------------------------ Tool settings -----------------------------------#
-
-[tool.setuptools]
-# See: https://setuptools.pypa.io/en/latest/userguide/pyproject_config.html
-
-[tool.setuptools.dynamic]
-version = { attr = "caspr.__version__" }
-
-[tool.setuptools.packages.find]
-where = ["src"] # list of folders that contain the packages (["."] by default)
-
 [tool.mypy]
 # See: https://mypy.readthedocs.io/en/stable/config_file.html
 
-pretty = true           # output should be made pretty
-strict = true           # enable all optional checks
-warn_unreachable = true # unreachable code should be marked as errors
+pretty = true               # output should be made pretty
+strict = true               # enable all optional checks
+warn_redundant_casts = true # redundant casts should be marked as errors
+warn_return_any = true      # avoid returning any when a specific type is hinted
+warn_unreachable = true     # unreachable code should be marked as errors
+warn_unused_ignores = true  # we don't want unnecessary type:ignore statements
 
-[tool.pytest.ini_options]
+files = ["src/**/*.py", "tools/**/*.py", "tests/**/*.py"]
+
+[tool.pytest]
 # See: https://docs.pytest.org/en/7.1.x/reference/customize.html#pyproject-toml
 
+[tool.pytest.ini_options]
 xfail_strict = true # tests marked as xfail should actually fail for the tests to "pass"
 
 [tool.importlinter]
+# See: https://import-linter.readthedocs.io/en/stable/toml.html
+
 root_packages = ["src.caspr", "src.cli", "src.errors", "tests", "tools"]
 include_external_packages = true
 
@@ -106,9 +110,20 @@ source_modules = ["caspr"]
 forbidden_modules = ["pre-commit", "import-linter"]
 
 [tool.ruff]
-src = ["src"]
-include = ["src/**/*.py", "tests/**/*.py"]
+# See: https://docs.astral.sh/ruff/configuration/
+
 target-version = "py312"
+src = ["src", "tools", "tests"]
+extend-exclude = [
+    ".import_linter_cache",
+    ".DS_STORE",
+    "**/__pycache__",
+    "**/*.-egg-info",
+    "bin",
+    "data",
+    "docs",
+    "site",
+]
 
 [tool.ruff.format]
 docstring-code-format = true # we want to automatically format code in docstrings
@@ -184,6 +199,22 @@ ignore = [
     "W191",
     # pseudo-random generators aren't a security risk for this application
     "S311",
+    # compatibility with the ruff formatter
+    # see: https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
+    "W191",
+    "E111",
+    "E114",
+    "E117",
+    "D206",
+    "D300",
+    "Q000",
+    "Q001",
+    "Q002",
+    "Q003",
+    "COM812",
+    "COM819",
+    "ISC001",
+    "ISC002",
 ]
 
 # The following codes aren't ignored, but their fixes are disabled
