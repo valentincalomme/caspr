@@ -51,8 +51,6 @@ upgrade:
 	make lock
 	make setup-precommit
 
-
-
 #------------------------------------- CI scripts -------------------------------------#
 
 .PHONY: ci fix qa test docs
