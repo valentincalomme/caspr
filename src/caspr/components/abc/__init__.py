@@ -11,6 +11,7 @@ class MyConcreteClass(abc.MyAbstracClass): ...
 """
 
 from .embedder import Embedder
-from .vocabulary import Vocabulary
 
-__all__ = ["Embedder", "Vocabulary"]
+__all__ = [
+    "Embedder",
+]

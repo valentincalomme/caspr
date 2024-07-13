@@ -11,9 +11,8 @@ from caspr.types import StrictlyPositiveInteger
 if TYPE_CHECKING:
     import torch
 
+    from caspr.components import Vocabulary
     from caspr.token import Token
-
-    from .vocabulary import Vocabulary as AbstractVocabulary
 
 
 class Embedder(ABC, nn.Module):
@@ -39,7 +38,7 @@ class Embedder(ABC, nn.Module):
         return self.__size
 
     @property
-    def vocabulary(self) -> AbstractVocabulary[Token]:
+    def vocabulary(self) -> Vocabulary[Token]:
         """Hello world."""
         raise NotImplementedError
 

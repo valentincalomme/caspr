@@ -64,7 +64,7 @@ fsspec==2024.5.0
     #   torch
 ghp-import==2.1.0
     # via mkdocs
-grimp==3.4
+grimp==3.4.1
     # via import-linter
 huggingface-hub==0.23.4
     # via

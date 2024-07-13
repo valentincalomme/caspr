@@ -23,13 +23,13 @@ readme = "README.md"
 
 requires-python = ">=3.12"
 dependencies = [
-    "bidict>=0.20",
-    "datasets>=2.19.0",
-    "lightning>=2.2.2",
-    "pydantic>=2.7.0",
+    "bidict>=0.23.1",
+    "datasets>=2.20.0",
+    "lightning>=2.3.3",
+    "pydantic>=2.8.2",
     "python-dotenv>=1.0.1",
-    "torch>=2.2.2",
-    "transformers>=4.40.0",
+    "torch>=2.3.1",
+    "transformers>=4.42.4",
     "typer>=0.12.3",
 ]
 
@@ -38,11 +38,11 @@ docs = ["mkdocs-material>=9.5.18"]
 qa = [
     "darglint>=1.8.1",
     "import-linter>=2.0",
-    "mypy>=1.9.0",
-    "pre-commit>=3.7.0",
-    "ruff>=0.4.1",
+    "mypy>=1.10.1",
+    "pre-commit>=3.7.1",
+    "ruff>=0.5.1",
 ]
-test = ["pytest>=8.1.1", "pytest-cov>=5.0.0"]
+test = ["pytest>=8.2.2", "pytest-cov>=5.0.0"]
 
 [project.urls]
 Homepage = "https://github.com/valentincalomme/caspr"
@@ -70,7 +70,7 @@ xfail_strict = true # tests marked as xfail should actually fail for the tests t
 [tool.importlinter]
 # See: https://import-linter.readthedocs.io/en/stable/toml.html
 
-root_packages = ["src.caspr", "src.cli", "src.errors", "tests", "tools"]
+root_packages = ["src.caspr", "src.cli", "tests", "tools"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -104,7 +104,7 @@ source_modules = ["caspr"]
 forbidden_modules = ["mkdocs-material"]
 
 [[tool.importlinter.contracts]]
-name = "Docs dependencies may not be imported by the core module."
+name = "Dev dependencies may not be imported by the core module."
 type = "forbidden"
 source_modules = ["caspr"]
 forbidden_modules = ["pre-commit", "import-linter"]
@@ -199,6 +199,8 @@ ignore = [
     "W191",
     # pseudo-random generators aren't a security risk for this application
     "S311",
+    # maximum number of arguments allowed in a method signature
+    "PLR0913",
     # compatibility with the ruff formatter
     # see: https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
     "W191",
@@ -230,13 +232,12 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 runtime-evaluated-decorators = ["pydantic.validate_call", "attrs.define"]
 strict = true
 
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["S101"] # Allow assert in tests
-
 [tool.ruff.lint.mccabe]
 # ruff defaults to 10 but we prefer flake8's default of 5
 max-complexity = 5
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"] # Allow assert in tests
 
 [tool.ruff.lint.pydocstyle]
 # Below is a description of what Google-style docstrings look like
