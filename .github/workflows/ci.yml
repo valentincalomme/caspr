@@ -21,7 +21,7 @@ jobs:
         python-version:
           - "3.12"
         uv-version:
-          - "uv>=0.1.35"
+          - "uv>=0.2.24"
         include:
           - os: windows
             platform: windows
