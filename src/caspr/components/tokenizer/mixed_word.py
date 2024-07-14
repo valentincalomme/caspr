@@ -1,0 +1,18 @@
+from collections.abc import Iterable
+
+from caspr.components.abc.tokenizer import Tokenizer
+from caspr.constants import TokenType
+from caspr.token import Token
+
+
+class MixedTokenizer(Tokenizer):
+    """A mixed word tokenizer maps text to different token types.
+
+    A mixed word tokenizer essentially maps everything to a character token, unless
+    certain parts of the input are recognized based on particular patterns.
+    """
+
+    def tokenize(self, text: str) -> Iterable[Token]:
+        """Split text into word tokens by splitting them on whitespaces."""
+        for word in text.split():
+            yield Token(key=TokenType.WORD, value=word)
