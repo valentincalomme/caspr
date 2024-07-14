@@ -9,14 +9,29 @@ from torch import nn
 from caspr.types import StrictlyPositiveInteger
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import torch
 
-    from caspr.components import Vocabulary
     from caspr.token import Token
 
 
 class Embedder(ABC, nn.Module):
-    """Module responsible for representing tokens in the continuous space."""
+    """Module responsible for representing tokens in the continuous space.
+
+    An embedder's only job is to be able to map tokens to a continuous space. It will
+    do so, regardless of the token type, meaning that an embedder should be able to
+    embed both words or characters. Each particular embedder is responsible for how it
+    does this.
+
+    For instance, an embedder may be implemented such that word tokens are embedded by
+    making use of the characters present within it.
+
+    An embedder may choose to use the token's features differently. One could use a
+    transformer architecture to include all features into the final embedding. Another
+    could hash the feature set and map its unique value to an embedding, regardless of
+    what the values are.
+    """
 
     @validate_call(config=ConfigDict(strict=True))
     def __init__(
@@ -28,35 +43,14 @@ class Embedder(ABC, nn.Module):
         Args:
             size (StrictlyPositiveInteger): Dimensionality of the embeddings.
         """
-        super().__init__()  # Necessary in PyTorch
-
+        super().__init__()  # Required by PyTorch
         self.__size = size
 
     @property
     def size(self) -> StrictlyPositiveInteger:
-        """Size of the embeddings returned by the Embedder."""
+        """Size of the embeddings returned by the Embedder (e.g., 64)."""
         return self.__size
 
-    @property
-    def vocabulary(self) -> Vocabulary[Token]:
-        """Hello world."""
-        raise NotImplementedError
-
     @abstractmethod
-    def add(self, token: Token) -> None:
-        """Adds a token to the vocabulary used by the Embedder.
-
-        If the token already exists in the vocabulary, nothing happens. If the token
-        does not exist in the vocabulary, the vocabulary is updated.
-
-        Args:
-            token (Token): Token to add to the vocabulary.
-        """
-        raise NotImplementedError
-
-    @abstractmethod
-    def forward(self, token: Token) -> torch.Tensor:
-        """Embeds a token into a continuous space."""
-        raise NotImplementedError
-        raise NotImplementedError
-        raise NotImplementedError
+    def forward(self, tokens: Sequence[Token]) -> torch.Tensor:
+        """Embeds a sequence of N tokens into a [NxH] tensor. (H = embedding size)."""

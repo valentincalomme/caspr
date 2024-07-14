@@ -11,7 +11,7 @@ DEFAULT = "DEFAULT"
 
 
 class NaiveEmbedder(Embedder):
-    """Hello world."""
+    """A naive embedder."""
 
     def __init__(self, size: int) -> None:
         """Initialize a NaiveEmbedder instance."""
