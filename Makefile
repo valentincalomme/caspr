@@ -74,3 +74,8 @@ docs:
 fix:
 	ruff check ${modules} --fix
 	ruff format ${modules}
+
+#----------------------------------- Utility scripts ----------------------------------#
+
+wip-push:
+	git add . && git commit -m "wip [no ci]" && git push

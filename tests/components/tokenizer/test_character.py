@@ -1,6 +1,6 @@
 import pytest
 
-from caspr.components.tokenizer.character import CharacterTokenizer
+from caspr.components.tokenizer import CharacterTokenizer
 
 
 class TestCharacterTokenizer:
