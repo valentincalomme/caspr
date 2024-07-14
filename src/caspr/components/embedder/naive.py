@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from torch import nn
 
-from caspr.components import abc
+from .abc import Embedder
 
 if TYPE_CHECKING:
     from caspr.token import Token
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 DEFAULT = "DEFAULT"
 
 
-class NaiveEmbedder(abc.Embedder):
+class NaiveEmbedder(Embedder):
     """Hello world."""
 
     def __init__(self, size: int) -> None:

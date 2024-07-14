@@ -1,9 +1,10 @@
 import re
 from collections.abc import Sequence
 
-from caspr.components.abc.tokenizer import Tokenizer
 from caspr.constants import TokenType
 from caspr.token import Token
+
+from .abc import Tokenizer
 
 WHITESPACE_REGEX = re.compile(r"(\s+)")
 
