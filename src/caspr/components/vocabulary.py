@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Hashable, Mapping
+from collections.abc import Callable, Hashable
 from typing import TYPE_CHECKING, TypeVar
 
 from bidict import BidirectionalMapping, MutableBidirectionalMapping, bidict
@@ -28,7 +28,7 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
         self,
         *,
         maximum_size: StrictlyPositiveInteger = sys.maxsize,
-        items: Mapping[T, PositiveInteger] = {},
+        items: BidirectionalMapping[T, PositiveInteger] | None = None,
         is_item_allowed: Callable[[T], bool] = lambda _: True,
     ) -> None:
         """Initializes Vocabulary with a default out-of-vocabulary token.
@@ -37,18 +37,18 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
             maximum_size (StrictlyPositiveInteger): Maximum size. By default, the
                 maximum size is set to the maximum system integer, to make vocabulary
                 practically infinite by default.
-            items (Mapping[T, PositiveInteger]): Items to populate the vocabulary with. By
-                default, the vocabulary is initialized as en empty vocabulary.
+            items (BidirectionalMapping[T, PositiveInteger]): Items to populate the
+                vocabulary with. By default, the vocabulary is initialized empty.
             is_item_allowed (Callable[[T], bool], optional): Item validation method.
-                By default, all items are allowed, as long as they are of type `T`
+                By default, all items are allowed.
 
         Raises:
             MaximumSizeExceededError: If more items than the maximum size are passed.
-            InvalidVocabularyItemError: If the vocabulary is initialized with invalid
-                items.
-            InvalidVocabularyIndexError: If the vocabulary is initialized with invalid
-                indices.
+            InvalidVocabularyItemError: If invalid items are added to the vocabulary.
+            InvalidVocabularyIndexError: If an invalid index is in the vocabulary.
         """
+        items = items or bidict()
+
         if len(items) > maximum_size:
             raise MaximumSizeExceededError(self.maximum_size)
 
