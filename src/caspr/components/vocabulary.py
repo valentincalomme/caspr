@@ -8,9 +8,9 @@ from bidict import BidirectionalMapping, MutableBidirectionalMapping, bidict
 from pydantic import ConfigDict, validate_call
 
 from caspr.errors.vocabulary import (
+    InvalidVocabularyIndexError,
     InvalidVocabularyItemError,
     MaximumSizeExceededError,
-    ReindexingError,
 )
 from caspr.types import PositiveInteger, StrictlyPositiveInteger
 
@@ -34,8 +34,9 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
         """Initializes Vocabulary with a default out-of-vocabulary token.
 
         Args:
-            maximum_size (StrictlyPositiveInteger): Maximum size. By default, the size
-                is sys.maxsize making the vocabulary, practically, infinite.
+            maximum_size (StrictlyPositiveInteger): Maximum size. By default, the
+                maximum size is set to the maximum system integer, to make vocabulary
+                practically infinite by default.
             items (Mapping[T, PositiveInteger]): Items to populate the vocabulary with. By
                 default, the vocabulary is initialized as en empty vocabulary.
             is_item_allowed (Callable[[T], bool], optional): Item validation method.
@@ -43,16 +44,30 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
 
         Raises:
             MaximumSizeExceededError: If more items than the maximum size are passed.
+            InvalidVocabularyItemError: If the vocabulary is initialized with invalid
+                items.
+            InvalidVocabularyIndexError: If the vocabulary is initialized with invalid
+                indices.
         """
-        self.__maximum_size = maximum_size
-        self.__data: MutableBidirectionalMapping[T, PositiveInteger] = bidict()
-        self.__is_item_allowed = is_item_allowed
-
-        if len(items) > self.maximum_size:
+        if len(items) > maximum_size:
             raise MaximumSizeExceededError(self.maximum_size)
 
+        self.__maximum_size = maximum_size
+        self.__is_item_allowed = is_item_allowed
+
+        # If items are passed, we need to validate them
         for item, index in items.items():
-            self.add(item=item, index=index)
+            if not self.__is_item_allowed(item):
+                raise InvalidVocabularyItemError(item)
+            if index < 0 or index >= len(items):
+                message = (
+                    f"Invalid index encountered {index=}. A vocabulary with "
+                    f"{len(items)} items should only have indices between 0 and "
+                    f"{len(items)-1}"
+                )
+                raise InvalidVocabularyIndexError(message)
+
+        self.__data: MutableBidirectionalMapping[T, PositiveInteger] = bidict(items)
 
     def __iter__(self) -> Iterator[T]:
         return iter(self.__data)
@@ -77,54 +92,33 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
     def add(
         self,
         item: T,
-        index: PositiveInteger | None = None,
     ) -> PositiveInteger:
-        """Adds an item to the vocabulary and, optionally, explicitly sets its index.
+        """Adds an item to the vocabulary and/or return its index.
 
         Args:
             item (T): Item to add to the vocabulary.
-            index (PositiveInteger | None): Index to link to the item when adding it.
 
         Raises:
             InvalidVocabularyItemError: If the item is not allowed in the vocabulary.
-            ReindexingError: If we attempt to reindex an item.
             MaximumSizeExceededError: If the vocabulary has reached its maximum size.
 
         Returns:
             PositiveInteger: The index of the item in the vocabulary.
         """
-        if not self.__is_item_allowed(item):
-            raise InvalidVocabularyItemError(item)
-
         # If the item already exists in the vocabulary
         if item in self:
-            # We check whether we are trying to reindex it
-            if index is not None and self[item] != index:
-                raise ReindexingError(item)
-            # If not, we can simply return its index
             return self[item]
+
+        # Otherwise, we first check whether we are allowed to add it
+        if not self.__is_item_allowed(item):
+            raise InvalidVocabularyItemError(item)
 
         # if we've reached the maximum size of the vocabulary, we cannot add the item
         if len(self) == self.maximum_size:
             raise MaximumSizeExceededError(self.maximum_size)
 
-        # If no explicit index is provided, we generate one
-        self.__data[item] = index or self.__generate_unused_index()
+        # We incrementally generate indices. The first item gets index 0, then 1, and so
+        # on until we reach the maximum size.
+        self.__data[item] = len(self)
 
         return self.__data[item]
-
-    def __generate_unused_index(self) -> int:
-        """Generate an index that isn't currently used by any item."""
-        # by default, we would like to generate indices incrementally
-        if (index := len(self)) not in self.inverse:
-            return index
-
-        # In the edge case that the index is taken, we brute-force until we find one
-        for potential_index in range(self.maximum_size):
-            if potential_index not in self.inverse:
-                return potential_index
-
-        # In the even rarer case that this method is called when the vocabulary is full
-        # We should throw an error. If the vocabulary isn't full, the loop above will
-        # always find an index
-        raise MaximumSizeExceededError(self.maximum_size)

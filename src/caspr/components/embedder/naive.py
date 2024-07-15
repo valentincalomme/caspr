@@ -1,26 +1,43 @@
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
 
+import torch
 from torch import nn
 
-from .abc import Embedder
+from caspr.components.vocabulary import Vocabulary
+from caspr.token import Token
 
-if TYPE_CHECKING:
-    from caspr.token import Token
+from .abc import Embedder
 
 DEFAULT = "DEFAULT"
 
 
 class NaiveEmbedder(Embedder):
-    """A naive embedder."""
+    """A naive embedder will embed tokens based on their unique hash.
 
-    def __init__(self, size: int) -> None:
+    It means that any unique combination of key, value, and features will map to a
+    different embedding.
+    """
+
+    def __init__(self, size: int, vocabulary: Vocabulary[Token] | None) -> None:
         """Initialize a NaiveEmbedder instance."""
         super().__init__(size=size)
 
-        self.embedding = nn.Embedding(num_embeddings=0, embedding_dim=self.size)
+        self.__vocabulary = vocabulary or Vocabulary[Token]()
 
-    def add(self, token: "Token") -> None:
-        """Adds a token to the vocabulary of the NaiveEmbedder."""
-        if token not in self.mapping:
-            self.mapping[token] = len(self.mapping)
-            self.mapping[token] = len(self.mapping)
+        # Initialize an embedding module that has enough items to account for all
+        # vocabulary items AND one unknown token per vocabulary.
+        self.__embedding = nn.Embedding(
+            num_embeddings=1 + len(self.__vocabulary), embedding_dim=self.size
+        )
+
+    def forward(self, tokens: Sequence[Token]) -> torch.Tensor:
+        """Embed tokens based on their unique hash."""
+        embeddings: torch.Tensor = self.__embedding(
+            torch.LongTensor(
+                [
+                    self.__vocabulary.get(token) or self.__vocabulary.add(token)
+                    for token in tokens
+                ]
+            )
+        )
+        return embeddings

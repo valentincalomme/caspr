@@ -7,7 +7,6 @@ from caspr.components.vocabulary import Vocabulary
 from caspr.errors.vocabulary import (
     InvalidVocabularyItemError,
     MaximumSizeExceededError,
-    ReindexingError,
 )
 
 
@@ -41,21 +40,7 @@ class TestVocabulary:
         with pytest.raises(MaximumSizeExceededError):
             vocab.add("world")
 
+        assert index == vocab["hello"]
+
         # It is allowed to keep adding an existing item
-        vocab.add("hello")
-
-        # It is also allowed to keep adding it if we use its existing index
-        vocab.add("hello", index=index)
-        vocab.add("hello", index=vocab.get("hello"))
-
-    def test_add_reindexed_item(self) -> None:
-        """Reindexing an item is not allowed and should raise an exception."""
-        vocab = Vocabulary[str]()
-        index = vocab.add("hello")
-
-        with pytest.raises(ReindexingError):
-            vocab.add("hello", index=index + 1)
-        index = vocab.add("hello")
-
-        with pytest.raises(ReindexingError):
-            vocab.add("hello", index=index + 1)
+        assert index == vocab.add("hello")

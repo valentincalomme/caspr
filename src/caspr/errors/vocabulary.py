@@ -17,17 +17,13 @@ class MaximumSizeExceededError(CasprError):
         super().__init__(message)
 
 
-class ReindexingError(CasprError):
-    """Raise when a vocabulary item is being reindexed."""
-
-    def __init__(self, item: "Hashable", /) -> None:
-        message = f"Attempted to reindex {item=}."
-        super().__init__(message)
-
-
 class InvalidVocabularyItemError(CasprError):
     """Raise when attempting to add an invalid item to a vocabulary."""
 
     def __init__(self, item: "Hashable", /) -> None:
         message = f"{item=} is an invalid vocabulary item."
         super().__init__(message)
+
+
+class InvalidVocabularyIndexError(CasprError):
+    """Raise when an index isn't between 0 and the vocabulary size."""
