@@ -45,7 +45,7 @@ fsspec==2024.5.0
     #   lightning
     #   pytorch-lightning
     #   torch
-huggingface-hub==0.23.4
+huggingface-hub==0.23.5
     # via
     #   datasets
     #   tokenizers
@@ -60,7 +60,7 @@ jinja2==3.1.4
     # via torch
 lightning==2.3.3
     # via caspr (pyproject.toml)
-lightning-utilities==0.11.3.post0
+lightning-utilities==0.11.5
     # via
     #   lightning
     #   pytorch-lightning
@@ -103,7 +103,7 @@ packaging==24.1
     #   transformers
 pandas==2.2.2
     # via datasets
-pyarrow==16.1.0
+pyarrow==17.0.0
     # via datasets
 pyarrow-hotfix==0.6
     # via datasets

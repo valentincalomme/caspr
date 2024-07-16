@@ -84,6 +84,11 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
         return self.__data.inverse
 
     @property
+    def is_full(self) -> bool:
+        """Whether the vocabulary has reached its maximum size."""
+        return len(self) == self.maximum_size
+
+    @property
     def maximum_size(self) -> StrictlyPositiveInteger:
         """Maximum number of elements in the dictionary."""
         return self.__maximum_size
@@ -114,7 +119,7 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
             raise InvalidVocabularyItemError(item)
 
         # if we've reached the maximum size of the vocabulary, we cannot add the item
-        if len(self) == self.maximum_size:
+        if self.is_full:
             raise MaximumSizeExceededError(self.maximum_size)
 
         # We incrementally generate indices. The first item gets index 0, then 1, and so

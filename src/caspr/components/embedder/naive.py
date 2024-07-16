@@ -18,7 +18,7 @@ class NaiveEmbedder(Embedder):
     different embedding.
     """
 
-    def __init__(self, size: int, vocabulary: Vocabulary[Token] | None) -> None:
+    def __init__(self, size: int, vocabulary: Vocabulary[Token] | None = None) -> None:
         """Initialize a NaiveEmbedder instance."""
         super().__init__(size=size)
 
@@ -27,7 +27,8 @@ class NaiveEmbedder(Embedder):
         # Initialize an embedding module that has enough items to account for all
         # vocabulary items AND one unknown token per vocabulary.
         self.__embedding = nn.Embedding(
-            num_embeddings=1 + len(self.__vocabulary), embedding_dim=self.size
+            num_embeddings=1 + len(self.__vocabulary),
+            embedding_dim=self.size,
         )
 
     def forward(self, tokens: Sequence[Token]) -> torch.Tensor:
@@ -41,3 +42,24 @@ class NaiveEmbedder(Embedder):
             )
         )
         return embeddings
+
+    def get_index(self, token: Token) -> int:
+        """Get a token's index relevant to the embedder.
+
+        There are 3 scenarios:
+        - the token exists in the vocabulary and we return its index
+        - the token doesn't exist in the vocabulary and we can add
+
+        Args:
+            token (Token): _description_
+
+        Returns:
+            int: _description_
+        """
+        if (index := self.__vocabulary.get(token)) is not None:
+            return index + 1
+
+        if self.__vocabulary.is_full:
+            return 0  # unknown token
+
+        return self.__vocabulary.add(token) + 1
