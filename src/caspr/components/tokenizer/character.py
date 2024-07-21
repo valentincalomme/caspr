@@ -1,6 +1,6 @@
-from collections.abc import Sequence
+from collections.abc import Iterable
 
-from caspr.constants import TokenType
+from caspr.enums import TokenType
 from caspr.token import Token
 
 from .abc import Tokenizer
@@ -9,15 +9,15 @@ from .abc import Tokenizer
 class CharacterTokenizer(Tokenizer):
     """A character tokenizer is meant to split text into character tokens."""
 
-    def tokenize(self, text: str) -> Sequence[Token]:
+    def tokenize(self, text: str) -> Iterable[Token]:
         """Split text into character tokens."""
-        return [Token(key=TokenType.CHARACTER, value=character) for character in text]
+        return (Token(key=TokenType.CHARACTER, value=x) for x in text)
 
-    def reconstruct(self, tokens: Sequence[Token]) -> str:
+    def reconstruct(self, tokens: Iterable[Token]) -> str:
         """Reconstruct the input string given an iterable of tokens.
 
         Args:
-            tokens (Sequence[Token]): Sequence of tokens
+            tokens (Iterable[Token]): Iterable of tokens
 
         Returns:
             str: Reconstructed input string

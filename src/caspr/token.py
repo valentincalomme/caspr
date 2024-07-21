@@ -11,9 +11,10 @@ class Token(BaseModel, frozen=True, strict=True, arbitrary_types_allowed=True):
 
     key: str = Field(min_length=1, max_length=255)
     value: str = Field(min_length=1, max_length=255)
-    features: Annotated[Collection[Feature], BeforeValidator(frozenset)] = Field(
-        default_factory=frozenset
-    )
+    features: Annotated[
+        Collection[Feature],
+        BeforeValidator(frozenset),
+    ] = Field(default_factory=frozenset)
 
 
 class Feature(BaseModel, frozen=True, strict=True):

@@ -139,13 +139,13 @@ rich==13.7.1
     # via typer
 safetensors==0.4.3
     # via transformers
-setuptools==71.0.3
+setuptools==71.0.4
     # via lightning-utilities
 shellingham==1.5.4
     # via typer
 six==1.16.0
     # via python-dateutil
-sympy==1.13.0
+sympy==1.13.1
     # via torch
 tbb==2021.13.0
     # via mkl

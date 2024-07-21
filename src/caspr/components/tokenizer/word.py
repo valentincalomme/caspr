@@ -1,7 +1,7 @@
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable
 
-from caspr.constants import TokenType
+from caspr.enums import TokenType
 from caspr.token import Token
 
 from .abc import Tokenizer
@@ -21,7 +21,7 @@ class NaiveWordTokenizer(Tokenizer):
         """
         self.__return_whitespaces = return_whitespaces
 
-    def tokenize(self, text: str) -> Sequence[Token]:
+    def tokenize(self, text: str) -> Iterable[Token]:
         """Split text into word tokens by splitting them on whitespaces."""
         return [
             Token(
@@ -32,13 +32,13 @@ class NaiveWordTokenizer(Tokenizer):
             if (not item.isspace() or self.__return_whitespaces)
         ]
 
-    def reconstruct(self, tokens: Sequence[Token]) -> str:
+    def reconstruct(self, tokens: Iterable[Token]) -> str:
         """Reconstruct the input string given the tokens.
 
         If the tokenizer excludes whitespaces, we artificially re-ingest whitespaces.
 
         Args:
-            tokens (Sequence[Token]): Sequence of tokens.
+            tokens (Iterable[Token]): Iterable of tokens.
 
         Returns:
             str: Reconstructed input string.

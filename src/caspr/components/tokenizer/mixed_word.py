@@ -1,6 +1,6 @@
-from collections.abc import Sequence
+from collections.abc import Iterable
 
-from caspr.constants import TokenType
+from caspr.enums import TokenType
 from caspr.token import Token
 
 from .abc import Tokenizer
@@ -13,10 +13,10 @@ class MixedTokenizer(Tokenizer):
     certain parts of the input are recognized based on particular patterns.
     """
 
-    def tokenize(self, text: str) -> Sequence[Token]:
+    def tokenize(self, text: str) -> Iterable[Token]:
         """Split text into word tokens by splitting them on whitespaces."""
         return [Token(key=TokenType.WORD, value=word) for word in text.split()]
 
-    def reconstruct(self, tokens: Sequence[Token]) -> str:
+    def reconstruct(self, tokens: Iterable[Token]) -> str:
         """Reconstruct the input string by joining the token values back together."""
         return "".join(token.value for token in tokens)

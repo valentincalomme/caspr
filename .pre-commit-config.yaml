@@ -46,7 +46,7 @@ repos:
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.5.1
+    rev: v0.5.4
     hooks:
       # Lint the code itself
       - id: ruff
@@ -63,7 +63,7 @@ repos:
         language: system
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.10.1  # Use the latest release from the mypy mirrors repo
+    rev: v1.11.0  # Use the latest release from the mypy mirrors repo
     # Lint types
     hooks:
       - id: mypy

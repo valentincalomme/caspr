@@ -5,7 +5,9 @@ easier to test that it is indeed CASPr that throws the error, not an underlying 
 """
 
 from caspr.errors.base import CasprError
+from caspr.errors.token import FeatureError
 
 __all__ = [
     "CasprError",
+    "FeatureError",
 ]
