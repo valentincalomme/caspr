@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 
-from caspr.enums import TokenType
+from caspr.enums import TokenKey
 from caspr.token import Token
 
 from .abc import Tokenizer
@@ -15,7 +15,7 @@ class MixedTokenizer(Tokenizer):
 
     def tokenize(self, text: str) -> Iterable[Token]:
         """Split text into word tokens by splitting them on whitespaces."""
-        return [Token(key=TokenType.WORD, value=word) for word in text.split()]
+        return [Token(key=TokenKey.WORD, value=word) for word in text.split()]
 
     def reconstruct(self, tokens: Iterable[Token]) -> str:
         """Reconstruct the input string by joining the token values back together."""

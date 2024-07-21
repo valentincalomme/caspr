@@ -1,7 +1,7 @@
 import re
 from collections.abc import Iterable
 
-from caspr.enums import TokenType
+from caspr.enums import TokenKey
 from caspr.token import Token
 
 from .abc import Tokenizer
@@ -25,7 +25,7 @@ class NaiveWordTokenizer(Tokenizer):
         """Split text into word tokens by splitting them on whitespaces."""
         return [
             Token(
-                key=TokenType.CHARACTER if item.isspace() else TokenType.WORD,
+                key=TokenKey.CHARACTER if item.isspace() else TokenKey.WORD,
                 value=item,
             )
             for item in WHITESPACE_REGEX.split(text)

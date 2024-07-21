@@ -1,6 +1,68 @@
-from enum import Enum
+from enum import Enum, unique
 
 
+@unique
+class FeatureKey(str, Enum):
+    """Enum of typical feature types (e.g., LENGTH)."""
+
+    LENGTH = "LENGTH"
+    CASE = "CASE"
+
+
+@unique
+class FeatureValue(str, Enum):
+    """Enum of typical feature values."""
+
+    DIGIT = "DIGIT"
+    LOWERCASE = "LOWERCASE"
+    UPPERCASE = "UPPERCASE"
+    ASCII = "ASCII"
+    WHITESPACE = "WHITESPACE"
+    VOWEL = "VOWEL"
+    CONSONNANT = "CONSONNANT"
+
+
+@unique
+class Case(str, Enum):
+    """Enum of case names."""
+
+    UPPER = "UPPER"
+    LOWER = "LOWER"
+
+
+@unique
+class Alphabet(str, Enum):
+    """Enum of alphabet types."""
+
+    LATIN = "LATIN"
+    ARABIC = "ARABIC"
+    CYRILLIC = "CYRILLIC"
+    GREEK = "GREEK"
+    HEBREW = "HEBREW"
+    DEVANAGARI = "DEVANAGARI"
+    HANGUL = "HANGUL"
+    COPTIC = "COPTIC"
+    ARMENIAN = "ARMENIAN"
+    GEORGIAN = "GEORGIAN"
+    ETHIOPIC = "ETHIOPIC)"
+    THAANA = "THAANA"
+    TIFINAGH = "TIFINAGH"
+
+
+@unique
+class CharacterType(str, Enum):
+    """Enum of typical character types."""
+
+    ALPHABETIC = "ALPHABETIC"
+    NUMERIC = "NUMERIC"
+    WHITESPACE = "WHITESPACE"
+    PUNCTUATION = "PUNCTUATION"
+    SPECIAL_CHARACTER = "SPECIAL_CHARACTER"
+    EMOJI = "EMOJI"
+    UNKNOWN = "UNKNOWN"
+
+
+@unique
 class SpecialToken(str, Enum):
     """Enum of special tokens used throughout CASPr."""
 
@@ -8,7 +70,8 @@ class SpecialToken(str, Enum):
     """Out-of-vocabulary token."""
 
 
-class TokenType(str, Enum):
+@unique
+class TokenKey(str, Enum):
     """Enum of typical token types/keys encountered throughout CASPr."""
 
     CHARACTER = "CHARACTER"
