@@ -41,7 +41,7 @@ fsspec==2024.5.0
     #   lightning
     #   pytorch-lightning
     #   torch
-huggingface-hub==0.24.0
+huggingface-hub==0.24.2
     # via
     #   datasets
     #   tokenizers
@@ -54,7 +54,7 @@ jinja2==3.1.4
     # via torch
 lightning==2.3.3
     # via caspr (pyproject.toml)
-lightning-utilities==0.11.5
+lightning-utilities==0.11.6
     # via
     #   lightning
     #   pytorch-lightning
@@ -75,7 +75,7 @@ multiprocess==0.70.16
     # via datasets
 networkx==3.3
     # via torch
-numpy==1.26.4
+numpy==2.0.1
     # via
     #   datasets
     #   lightning
@@ -120,7 +120,7 @@ pyyaml==6.0.1
     #   lightning
     #   pytorch-lightning
     #   transformers
-regex==2024.5.15
+regex==2024.7.24
     # via transformers
 requests==2.32.3
     # via
@@ -132,7 +132,9 @@ rich==13.7.1
 safetensors==0.4.3
     # via transformers
 setuptools==71.1.0
-    # via lightning-utilities
+    # via
+    #   lightning-utilities
+    #   torch
 shellingham==1.5.4
     # via typer
 six==1.16.0
@@ -141,7 +143,7 @@ sympy==1.13.1
     # via torch
 tokenizers==0.19.1
     # via transformers
-torch==2.3.1
+torch==2.4.0
     # via
     #   caspr (pyproject.toml)
     #   lightning
@@ -158,7 +160,7 @@ tqdm==4.66.4
     #   lightning
     #   pytorch-lightning
     #   transformers
-transformers==4.42.4
+transformers==4.43.2
     # via caspr (pyproject.toml)
 typer==0.12.3
     # via caspr (pyproject.toml)

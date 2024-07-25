@@ -51,6 +51,7 @@ filelock==3.15.4
     #   huggingface-hub
     #   torch
     #   transformers
+    #   triton
     #   virtualenv
 frozenlist==1.4.1
     # via
@@ -67,7 +68,7 @@ ghp-import==2.1.0
     # via mkdocs
 grimp==3.4.1
     # via import-linter
-huggingface-hub==0.24.0
+huggingface-hub==0.24.2
     # via
     #   datasets
     #   tokenizers
@@ -93,7 +94,7 @@ jinja2==3.1.4
     #   torch
 lightning==2.3.3
     # via caspr (pyproject.toml)
-lightning-utilities==0.11.5
+lightning-utilities==0.11.6
     # via
     #   lightning
     #   pytorch-lightning
@@ -141,7 +142,7 @@ networkx==3.3
     # via torch
 nodeenv==1.9.1
     # via pre-commit
-numpy==1.26.4
+numpy==2.0.1
     # via
     #   datasets
     #   lightning
@@ -161,7 +162,7 @@ nvidia-cuda-nvrtc-cu12==12.1.105
     # via torch
 nvidia-cuda-runtime-cu12==12.1.105
     # via torch
-nvidia-cudnn-cu12==8.9.2.26
+nvidia-cudnn-cu12==9.1.0.70
     # via torch
 nvidia-cufft-cu12==11.0.2.54
     # via torch
@@ -261,7 +262,7 @@ pyyaml==6.0.1
     #   transformers
 pyyaml-env-tag==0.1
     # via mkdocs
-regex==2024.5.15
+regex==2024.7.24
     # via
     #   mkdocs-material
     #   transformers
@@ -278,7 +279,9 @@ ruff==0.5.4
 safetensors==0.4.3
     # via transformers
 setuptools==71.1.0
-    # via lightning-utilities
+    # via
+    #   lightning-utilities
+    #   torch
 shellingham==1.5.4
     # via typer
 six==1.16.0
@@ -291,7 +294,7 @@ sympy==1.13.1
     # via torch
 tokenizers==0.19.1
     # via transformers
-torch==2.3.1
+torch==2.4.0
     # via
     #   caspr (pyproject.toml)
     #   lightning
@@ -312,8 +315,10 @@ traitlets==5.14.3
     # via
     #   ipython
     #   matplotlib-inline
-transformers==4.42.4
+transformers==4.43.2
     # via caspr (pyproject.toml)
+triton==3.0.0
+    # via torch
 typer==0.12.3
     # via caspr (pyproject.toml)
 typing-extensions==4.12.2
