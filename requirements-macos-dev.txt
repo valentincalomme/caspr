@@ -200,7 +200,7 @@ pygments==2.18.0
     #   rich
 pymdown-extensions==10.8.1
     # via mkdocs-material
-pytest==8.3.1
+pytest==8.3.2
     # via
     #   caspr (pyproject.toml)
     #   pytest-cov
@@ -242,7 +242,7 @@ requests==2.32.3
     #   transformers
 rich==13.7.1
     # via typer
-ruff==0.5.4
+ruff==0.5.5
     # via caspr (pyproject.toml)
 safetensors==0.4.3
     # via transformers
