@@ -192,7 +192,7 @@ tqdm==4.66.4
     #   lightning
     #   pytorch-lightning
     #   transformers
-transformers==4.43.2
+transformers==4.43.3
     # via caspr (pyproject.toml)
 triton==3.0.0
     # via torch

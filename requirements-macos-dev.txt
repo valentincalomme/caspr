@@ -198,7 +198,7 @@ pygments==2.18.0
     #   ipython
     #   mkdocs-material
     #   rich
-pymdown-extensions==10.8.1
+pymdown-extensions==10.9
     # via mkdocs-material
 pytest==8.3.2
     # via
@@ -283,7 +283,7 @@ traitlets==5.14.3
     # via
     #   ipython
     #   matplotlib-inline
-transformers==4.43.2
+transformers==4.43.3
     # via caspr (pyproject.toml)
 typer==0.12.3
     # via caspr (pyproject.toml)
