@@ -163,7 +163,7 @@ rich==13.7.1
     # via typer
 safetensors==0.4.3
     # via transformers
-setuptools==71.1.0
+setuptools==72.0.0
     # via
     #   lightning-utilities
     #   torch

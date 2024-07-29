@@ -209,7 +209,7 @@ platformdirs==4.2.2
     #   virtualenv
 pluggy==1.5.0
     # via pytest
-pre-commit==3.7.1
+pre-commit==3.8.0
     # via caspr (pyproject.toml)
 prompt-toolkit==3.0.47
     # via ipython
@@ -278,7 +278,7 @@ ruff==0.5.5
     # via caspr (pyproject.toml)
 safetensors==0.4.3
     # via transformers
-setuptools==71.1.0
+setuptools==72.0.0
     # via
     #   lightning-utilities
     #   torch
