@@ -41,7 +41,7 @@ fsspec==2024.5.0
     #   lightning
     #   pytorch-lightning
     #   torch
-huggingface-hub==0.24.2
+huggingface-hub==0.24.3
     # via
     #   datasets
     #   tokenizers
@@ -131,7 +131,7 @@ rich==13.7.1
     # via typer
 safetensors==0.4.3
     # via transformers
-setuptools==72.0.0
+setuptools==72.1.0
     # via
     #   lightning-utilities
     #   torch

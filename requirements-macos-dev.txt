@@ -67,7 +67,7 @@ ghp-import==2.1.0
     # via mkdocs
 grimp==3.4.1
     # via import-linter
-huggingface-hub==0.24.2
+huggingface-hub==0.24.3
     # via
     #   datasets
     #   tokenizers
@@ -246,7 +246,7 @@ ruff==0.5.5
     # via caspr (pyproject.toml)
 safetensors==0.4.3
     # via transformers
-setuptools==72.0.0
+setuptools==72.1.0
     # via
     #   lightning-utilities
     #   torch
