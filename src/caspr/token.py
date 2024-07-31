@@ -11,6 +11,7 @@ class Token(BaseModel, frozen=True, strict=True, arbitrary_types_allowed=True):
 
     key: str = Field(min_length=1, max_length=255)
     value: str = Field(min_length=1, max_length=255)
+    length: Annotated[int, Field(ge=0)] = 0
     features: Annotated[
         Collection[Feature],
         BeforeValidator(frozenset),

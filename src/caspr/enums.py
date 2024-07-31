@@ -79,6 +79,13 @@ class TokenKey(str, Enum):
 
     It doesn't make a difference if a character is a digit, a letter, or punctuation.
     """
+
+    WHITESPACE = "WHITESPACE"
+    """Token representing whitespaces or 'breaks' in text.
+
+    Useful to represent simple whitespaces, but also line or page breaks, for instance.
+    """
+
     WORD = "WORD"
     """A word token, meant to represent a complete word."""
     PHRASE = "PHRASE"

@@ -3,15 +3,18 @@ from collections.abc import Iterable
 from caspr.enums import TokenKey
 from caspr.token import Token
 
-from .abc import Tokenizer
+from .abc import Chunker
 
 
-class CharacterTokenizer(Tokenizer):
-    """A character tokenizer is meant to split text into character tokens."""
+class CharacterChunker(Chunker):
+    """A character chunker is meant to split text into character tokens.
 
-    def tokenize(self, text: str) -> Iterable[Token]:
+    To remain lossless, every character, including whitespaces are split.
+    """
+
+    def chunk(self, text: str) -> Iterable[Token]:
         """Split text into character tokens."""
-        return (Token(key=TokenKey.CHARACTER, value=x) for x in text)
+        return (Token(key=TokenKey.CHARACTER, value=x, length=len(x)) for x in text)
 
     def reconstruct(self, tokens: Iterable[Token]) -> str:
         """Reconstruct the input string given an iterable of tokens.

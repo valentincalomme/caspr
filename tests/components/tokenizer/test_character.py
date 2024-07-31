@@ -1,14 +1,14 @@
 import pytest
 
-from caspr.components.tokenizer import CharacterTokenizer
+from caspr.components.chunker import CharacterChunker
 
 
-class TestCharacterTokenizer:
-    """Tests related to the CharacterTokenizer object."""
+class TestCharacterChunker:
+    """Tests related to the CharacterChunker object."""
 
     def test_bare_init(self) -> None:
         """Ensures that we can instantiate a bare tokenizer."""
-        CharacterTokenizer()
+        CharacterChunker()
 
     @pytest.mark.parametrize(
         "text",
@@ -21,7 +21,7 @@ class TestCharacterTokenizer:
     )
     def test_tokenize(self, text: str) -> None:
         """Check that tokenization happens as expected."""
-        tokenizer = CharacterTokenizer()
+        tokenizer = CharacterChunker()
         tokens = list(tokenizer(text))
 
         assert len(tokens) == len(text)

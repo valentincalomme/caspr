@@ -4,8 +4,13 @@ from collections.abc import Iterable
 from caspr.token import Token
 
 
-class Tokenizer(ABC):
-    """A tokenizer is responsible to parse strings into sequences of tokens."""
+class Chunker(ABC):
+    """A chunker is responsible to parse strings into sequences of tokens.
+
+    A chunker has essentially two responsibilities:
+    - How to split the string into substrings
+    - What type of tokens each substring becomes
+    """
 
     def __call__(self, text: str) -> Iterable[Token]:
         """Turn text input into an iterable of tokens.
@@ -16,15 +21,17 @@ class Tokenizer(ABC):
         Returns:
             Iterable[Token]: An iterable of tokens.
         """
-        return self.tokenize(text)
+        if text == "":
+            return []
+        return self.chunk(text)
 
     @abstractmethod
-    def tokenize(self, text: str) -> Iterable[Token]:
+    def chunk(self, text: str) -> Iterable[Token]:
         """Turn text input into an iterable of tokens.
 
         NOTE: this method isn't meant to be called directly. Instead, use the
-            `Tokenizer` object itself as a callable. This will ensure that potential
-            validation can be run.
+            `Chunker` object itself as a callable. This will ensure that potential
+            validation or overarching logic can be run.
 
         Args:
             text (str): Input text
