@@ -196,7 +196,6 @@ ignore = [
     "D107", # in `__init__`
     # ignore for compatibility with the formatter
     "D206",
-    "E501",
     "W191",
     # pseudo-random generators aren't a security risk for this application
     "S311",

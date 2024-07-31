@@ -22,7 +22,8 @@ class NaiveWordChunker(Chunker):
     def chunk(self, text: str) -> Iterable[Token]:
         """Split text into word tokens by splitting them on whitespaces.
 
-        If `return_whitespaces` is set to False, only non-whitespace strings are returned.
+        Whether whitespaces are returned is controlled by the `return_whitespaces`
+        property of the chunker.
 
         Args:
             text (str): Input string.
@@ -30,29 +31,31 @@ class NaiveWordChunker(Chunker):
         Returns:
             Iterable[Token]: Iterable of tokens.
         """
-        if self.__return_whitespaces:
-            return (
-                Token(
-                    # `isspace` is much faster than using a regex
-                    key=(TokenKey.WHITESPACE if item.isspace() else TokenKey.WORD),
-                    value=item,
-                    length=len(item),
-                )
-                # Slower than `text.split()` but actually returns the whitespaces in between
-                for item in SPLIT_ON_WHITESPACE_PATTERN.findall(text)
+        # when whitespaces do not need to be returned, `text.split()` is faster than
+        # using a regular expression
+        if not self.__return_whitespaces:
+            (
+                Token(key=TokenKey.WORD, value=item, length=len(item))
+                for item in text.split()
             )
 
-        # when whitespaces do not need to be returned, `text.split()` can be used as it's faster
         return (
-            Token(key=TokenKey.WORD, value=item, length=len(item))
-            for item in text.split()
+            Token(
+                # `isspace` is much faster than using a regex
+                key=(TokenKey.WHITESPACE if item.isspace() else TokenKey.WORD),
+                value=item,
+                length=len(item),
+            )
+            # Slower than `text.split()` but returns the whitespaces in between
+            for item in SPLIT_ON_WHITESPACE_PATTERN.findall(text)
         )
 
     def reconstruct(self, tokens: Iterable[Token]) -> str:
         """Reconstruct the input string given the tokens.
 
-        If the tokenizer excludes whitespaces, we artificially re-ingest whitespaces. Note that
-        this might mean
+        If the tokenizer excludes whitespaces, we artificially re-ingest whitespaces.
+        Note that this might mean that the reconstructed string may not match the
+        original one.
 
         Args:
             tokens (Iterable[Token]): Iterable of tokens.
