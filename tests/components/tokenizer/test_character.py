@@ -26,4 +26,3 @@ class TestCharacterChunker:
 
         assert len(tokens) == len(text)
         assert all(len(token.value) == 1 for token in tokens)
-        assert tokenizer.reconstruct(tokens) == text

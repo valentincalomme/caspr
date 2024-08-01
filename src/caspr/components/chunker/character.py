@@ -15,14 +15,3 @@ class CharacterChunker(Chunker):
     def chunk(self, text: str) -> Iterable[Token]:
         """Split text into character tokens."""
         return (Token(key=TokenKey.CHARACTER, value=x, length=len(x)) for x in text)
-
-    def reconstruct(self, tokens: Iterable[Token]) -> str:
-        """Reconstruct the input string given an iterable of tokens.
-
-        Args:
-            tokens (Iterable[Token]): Iterable of tokens
-
-        Returns:
-            str: Reconstructed input string
-        """
-        return "".join(token.value for token in tokens)

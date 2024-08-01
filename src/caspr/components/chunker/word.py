@@ -49,20 +49,3 @@ class NaiveWordChunker(Chunker):
             # Slower than `text.split()` but returns the whitespaces in between
             for item in SPLIT_ON_WHITESPACE_PATTERN.findall(text)
         )
-
-    def reconstruct(self, tokens: Iterable[Token]) -> str:
-        """Reconstruct the input string given the tokens.
-
-        If the tokenizer excludes whitespaces, we artificially re-ingest whitespaces.
-        Note that this might mean that the reconstructed string may not match the
-        original one.
-
-        Args:
-            tokens (Iterable[Token]): Iterable of tokens.
-
-        Returns:
-            str: Reconstructed input string.
-        """
-        return (" " * (not self.__return_whitespaces)).join(
-            token.value for token in tokens
-        )

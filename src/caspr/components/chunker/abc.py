@@ -39,14 +39,3 @@ class Chunker(ABC):
         Returns:
             Iterable[Token]: An iterable of tokens.
         """
-
-    @abstractmethod
-    def reconstruct(self, tokens: Iterable[Token]) -> str:
-        """Reconstruct the input given a sequence of tokens.
-
-        Args:
-            tokens (Iterable[Token]): An iterable of tokens.
-
-        Returns:
-            str: The reconstructed input string.
-        """
