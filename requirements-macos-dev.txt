@@ -123,7 +123,7 @@ mkdocs==1.6.0
     # via mkdocs-material
 mkdocs-get-deps==0.2.0
     # via mkdocs
-mkdocs-material==9.5.30
+mkdocs-material==9.5.31
     # via caspr (pyproject.toml)
 mkdocs-material-extensions==1.3.1
     # via mkdocs-material
@@ -244,7 +244,7 @@ requests==2.32.3
     #   transformers
 rich==13.7.1
     # via typer
-ruff==0.5.5
+ruff==0.5.6
     # via caspr (pyproject.toml)
 safetensors==0.4.3
     # via transformers
