@@ -12,8 +12,10 @@ annotated-types==0.7.0
     # via pydantic
 asttokens==2.4.1
     # via stack-data
-attrs==23.2.0
-    # via aiohttp
+attrs==24.1.0
+    # via
+    #   aiohttp
+    #   hypothesis
 babel==2.15.0
     # via mkdocs-material
 bidict==0.23.1
@@ -74,6 +76,8 @@ huggingface-hub==0.24.5
     #   datasets
     #   tokenizers
     #   transformers
+hypothesis==6.108.7
+    # via caspr (pyproject.toml)
 identify==2.6.0
     # via pre-commit
 idna==3.7
@@ -258,6 +262,8 @@ six==1.16.0
     # via
     #   asttokens
     #   python-dateutil
+sortedcontainers==2.4.0
+    # via hypothesis
 stack-data==0.6.3
     # via ipython
 sympy==1.13.1
@@ -270,11 +276,11 @@ torch==2.4.0
     #   lightning
     #   pytorch-lightning
     #   torchmetrics
-torchmetrics==1.4.0.post0
+torchmetrics==1.4.1
     # via
     #   lightning
     #   pytorch-lightning
-tqdm==4.66.4
+tqdm==4.66.5
     # via
     #   datasets
     #   huggingface-hub

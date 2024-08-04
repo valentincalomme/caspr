@@ -7,7 +7,7 @@ from caspr.token import Token
 from .abc import Chunker
 
 
-class NaiveWordChunker(Chunker):
+class WordChunker(Chunker):
     """A naive word tokenizer maps text to word tokens based on whitespaces."""
 
     def __init__(self, *, return_whitespaces: bool = True) -> None:
@@ -34,17 +34,13 @@ class NaiveWordChunker(Chunker):
         # when whitespaces do not need to be returned, `text.split()` is faster than
         # using a regular expression
         if not self.__return_whitespaces:
-            (
-                Token(key=TokenKey.WORD, value=item, length=len(item))
-                for item in text.split()
-            )
+            (Token(key=TokenKey.WORD, value=item) for item in text.split())
 
         return (
             Token(
                 # `isspace` is much faster than using a regex
                 key=(TokenKey.WHITESPACE if item.isspace() else TokenKey.WORD),
                 value=item,
-                length=len(item),
             )
             # Slower than `text.split()` but returns the whitespaces in between
             for item in SPLIT_ON_WHITESPACE_PATTERN.findall(text)

@@ -17,6 +17,7 @@
 # Root folder files
 !/.gitignore
 !/.pre-commit-config.yaml
+!/.ruff.toml
 !/LICENSE
 !/Makefile
 !/mkdocs.yml

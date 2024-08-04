@@ -22,6 +22,6 @@ class SubwordChunker(Chunker):
     def chunk(self, text: str) -> Iterable[Token]:
         """Split text into subword tokens."""
         return (
-            Token(key=TokenKey.SUBWORD, value=x.value, length=len(x.value))
+            Token(key=TokenKey.SUBWORD, value=x.value)
             for x in self.__pre_trained_model.tokenize(text)
         )

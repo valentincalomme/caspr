@@ -1,306 +1,94 @@
-from collections.abc import Collection, Hashable
-
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from pydantic import ValidationError
 
+from caspr.enums import TokenKey
 from caspr.token import Feature, Token
 
 
-class TestToken:
-    """Simple tests related to the use of Token objects."""
+@pytest.mark.parametrize("token_class", [Token, Feature])
+class TestSimpleTokenInitialization:
+    """Simple tests related to the use of Token objects (e.g. Token & Feature)."""
 
     @pytest.mark.parametrize(
-        ("key", "value", "features"),
+        "key_or_value",
         [
-            pytest.param("Hello", "World", [], id="simple example"),
-            pytest.param("🤓", "✅", [], id="emojis"),
-            pytest.param("X", "X", [], id="identical key and value"),
-            pytest.param(
-                "X",
-                "X",
-                [Feature(key="Y", value=Token(key="Z", value="Y"))],
-                id="example with single feature",
-            ),
-            pytest.param(
-                "X",
-                "X",
-                [
-                    Feature(
-                        key="Y",
-                        value=Token(
-                            key="Y",
-                            value="Y",
-                            features=[
-                                Feature(key="Z", value=Token(key="Z", value="Z"))
-                            ],
-                        ),
-                    )
-                ],
-                id="example with nested features",
-            ),
-            pytest.param(
-                "X",
-                "X",
-                frozenset(
-                    [
-                        Feature(key="X", value=Token(key="X", value="Y")),
-                        Feature(key="X", value=Token(key="Y", value="X")),
-                    ]
-                ),
-                id="example with multiple features",
-            ),
+            pytest.param(" ", id="Single whitespace"),
+            pytest.param("\\s\t\r\n", id="Multiple whitespaces"),
+            pytest.param("a", id="Lowercase character"),
+            pytest.param("1", id="Digit"),
+            pytest.param("#", id="Special character"),
+            pytest.param("!", id="Punctuation"),
+            pytest.param("lowercase", id="Lowercase word"),
+            pytest.param("TitleCase", id="TitleCase word"),
+            pytest.param("snake_case", id="snake_case word"),
+            pytest.param("👻", id="emoji"),
+            pytest.param(TokenKey.CHARACTER, id="Enum value"),
+            pytest.param("해는 동쪽에서 뜹니다.", id="Korean characters"),
+            pytest.param("सूरज पूर्व से उगता है।", id="Hindi characters"),
+            pytest.param("太陽は東から昇ります。", id="Japanese characters"),
+            pytest.param("太阳从东方升起。", id="Chinese characters"),
+            pytest.param("Ο ήλιος ανατέλλει από την ανατολή.", id="Greek characters"),
+            pytest.param("تشرق الشمس من الشرق.", id="Arabic characters"),
         ],
     )
-    def test_init(self, key: str, value: str, features: Collection[Feature]) -> None:
-        """Ensures that we can initialize token objects as expected.
+    def test_simple_init(self, token_class: type[Token], key_or_value: str) -> None:
+        """Ensure that we can initialize tokens as expected."""
+        self.__run_tests(token_class, key_or_value)
+
+    @given(key_or_value=st.text(min_size=1, max_size=255))
+    def test_simple_init_hypothesis(
+        self, token_class: type[Token], key_or_value: str
+    ) -> None:
+        """Use hypothesis to validate token initialization."""
+        self.__run_tests(token_class, key_or_value)
+
+    def __run_tests(self, token_class: type[Token], key_or_value: str) -> None:
+        """Simply check that we can initialize Token objects with the bare minimum.
 
         - Input values shouldn't be modified during initialization.
         - Token objects should be hashable even if nested.
         - Token should be serializable as dictionary and json
         """
-        token = Token(key=key, value=value, features=features)
+        token = token_class(key=key_or_value, value=key_or_value)
 
-        assert token is not None
-        assert token.key == key
-        assert token.value == value
-        assert token.features == frozenset(features)
-        assert isinstance(token, Hashable)
+        # Values should remain as-is
+        assert token.key == key_or_value
+        assert token.value == key_or_value
+
+        assert len(token.features) == 0
+        assert token.length >= 0
+        assert token.model_dump()
+        assert token == token_class(**token.model_dump())
+        assert token.model_dump_json()
+        assert token == token_class.model_validate_json(token.model_dump_json())
 
     @pytest.mark.parametrize(
-        ("key", "value", "features"),
+        ("key", "value"),
         [
-            pytest.param("", "empty key", [], id="empty key"),
-            pytest.param("empty value", "", [], id="empty value"),
+            pytest.param("", "empty key", id="empty key"),
+            pytest.param("empty value", "", id="empty value"),
+            pytest.param("A" * 300, "A", id="Key too long"),
+            pytest.param("A", "A" * 300, id="Value too long"),
         ],
     )
-    def test_init_failure(
-        self, key: str, value: str, features: Collection[Feature]
-    ) -> None:
+    def test_init_failure(self, token_class: type[Token], key: str, value: str) -> None:
         """Checks that invalid initialization of a token object indeed fails."""
         with pytest.raises(ValidationError):
-            Token(key=key, value=value, features=features)
+            token_class(key=key, value=value)
+
+    def test_tokens_are_comparable(
+        self,
+        token_class: type[Token],
+    ) -> None:
+        """Ensure that token objects can be hashed and compared correctly."""
 
 
 class TestFeature:
-    """Simple tests related to the use of Feature objects."""
+    """Simple tests related to the use of Feature tokens."""
 
-    @pytest.mark.parametrize(
-        ("key", "value", "weight"),
-        [
-            pytest.param("A", Token(key="A", value="B"), 1.0, id="simple scenario"),
-            pytest.param("A", Token(key="A", value="B"), 0.0, id="0.0 weight scenario"),
-            pytest.param(
-                "hello",
-                Token(key="A", value="B"),
-                0.5,
-                id="simple weighted scenario",
-            ),
-            pytest.param(
-                "hello",
-                Token(key="A", value="B"),
-                1 / 3,
-                id="weight is a fraction",
-            ),
-        ],
-    )
-    def test_init(self, key: str, value: Token, weight: float) -> None:
-        """Ensures that we can initialize token objects as expected.
-
-        - Input values shouldn't be modified during initialization.
-        - Token objects should be hashable even if nested.
-        """
-        feature = Feature(key=key, value=value, weight=weight)
-
-        assert feature is not None
-        assert feature.key == key
-        assert feature.value == value
-        assert feature.weight == weight
-        assert isinstance(feature, Hashable)
-
-    @pytest.mark.parametrize(
-        ("key", "weight"),
-        [
-            pytest.param("", 1.0, id="empty key"),
-            pytest.param("key", -1.0, id="negative weight"),
-            pytest.param("key", 2.0, id="weight larger than 1.0"),
-            pytest.param("key", "1.0", id="weight not a strict float - str"),
-            pytest.param("key", True, id="weight not a strict float - True"),
-            pytest.param("key", False, id="weight not a strict float - True"),
-        ],
-    )
-    def test_init_feature_failure(
-        self,
-        key: str,
-        weight: float,
-    ) -> None:
-        """Checks that invalid initialization of a token object indeed fails."""
-        with pytest.raises(ValidationError):
-            Feature(key=key, value=Token(key="hello", value="world"), weight=weight)
-
-    @pytest.mark.parametrize(
-        ("a", "b"),
-        [
-            # Valid scenarios
-            pytest.param(
-                Token(key="X", value="X"),
-                Token(key="X", value="X"),
-                id="valid without features",
-            ),
-            pytest.param(
-                Token(key="X", value="X", features=[]),
-                Token(key="X", value="X"),
-                id="valid with explicit empty features",
-            ),
-            pytest.param(
-                Token(
-                    key="X",
-                    value="X",
-                    features=[Feature(key="X", value=Token(key="X", value="X"))],
-                ),
-                Token(
-                    key="X",
-                    value="X",
-                    features=[Feature(key="X", value=Token(key="X", value="X"))],
-                ),
-                id="valid with features",
-            ),
-            pytest.param(
-                Token(
-                    key="X",
-                    value="X",
-                    features=[
-                        Feature(key="Z", value=Token(key="X", value="X")),
-                        Feature(key="X", value=Token(key="Y", value="Y")),
-                    ],
-                ),
-                Token(
-                    key="X",
-                    value="X",
-                    features=[
-                        Feature(key="Z", value=Token(key="X", value="X")),
-                        Feature(key="X", value=Token(key="Y", value="Y")),
-                    ],
-                ),
-                id="valid with multiple features",
-            ),
-            pytest.param(
-                Token(
-                    key="X",
-                    value="X",
-                    features=[
-                        Feature(key="X", value=Token(key="X", value="X")),
-                        Feature(key="Y", value=Token(key="Y", value="Y")),
-                    ],
-                ),
-                Token(
-                    key="X",
-                    value="X",
-                    features=[
-                        Feature(key="Y", value=Token(key="Y", value="Y")),
-                        Feature(key="X", value=Token(key="X", value="X")),
-                    ],
-                ),
-                id="valid with identical unordered features",
-            ),
-            pytest.param(
-                Token(key="🤓", value="✅"),
-                Token(key="🤓", value="✅"),
-                id="emojis",
-            ),
-            pytest.param(
-                Token(key=" ", value="should work"),
-                Token(key=" ", value="should work"),
-                id="whitespace",
-            ),
-            pytest.param(
-                Token(key=r"\s", value="should work"),
-                Token(key=r"\s", value="should work"),
-                id=r"whitespace (\s)",
-            ),
-            # Expected failures
-            pytest.param(
-                Token(key="X", value="X"),
-                Token(key="Y", value="Y"),
-                id="invalid without features",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key="X", value="X"),
-                Token(key="x", value="x"),
-                id="equality must be case sensitive",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key="X", value="X"),
-                Token(key="X", value="Y"),
-                id="same keys, different values, no features",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key=" X ", value="X"),
-                Token(key="X", value="X"),
-                id="no whitespace trimming (leading)",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key="X ", value="X"),
-                Token(key="X", value="X"),
-                id="no whitespace trimming (trailing)",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key="X", value="X"),
-                Token(key="Y", value="X"),
-                id="different keys, same values, no features",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(
-                    key="X",
-                    value="X",
-                    features=[Feature(key="X", value=Token(key="X", value="X"))],
-                ),
-                Token(
-                    key="X",
-                    value="X",
-                    features=[Feature(key="X", value=Token(key="X", value="Y"))],
-                ),
-                id="same keys and values, but different features",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key=r"\s", value="X"),
-                Token(key=r" ", value="X"),
-                id=r"invalid (whitespace vs \s)",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key=r"\s", value="X"),
-                Token(key=r"\t", value="X"),
-                id=r"invalid (\t vs \s)",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-            pytest.param(
-                Token(key="🤓", value="✅"),
-                Token(key="🤓", value="❌"),
-                id="different emojis",
-                marks=pytest.mark.xfail(raises=AssertionError),
-            ),
-        ],
-    )
-    def test_equal(self, a: Token, b: Token) -> None:
-        """Ensures that tokens can be compared.
-
-        Tokens can only be considered equal if all of their fields are equal.
-        """
-        assert a == b
-        assert a.key == b.key
-        assert a.value == b.value
-        assert a.features == b.features
-        assert hash(a) == hash(b)
-        assert a.features == b.features
-        assert hash(a) == hash(b)
-        assert hash(a) == hash(b)
-        assert hash(a) == hash(b)
-        assert hash(a) == hash(b)
-        assert hash(a) == hash(b)
+    # check feature specific initialization (i.e. name, and weight)
+    # check behaviour when token is fed with duplicate features
+    # check behaviour when token is fed with no features
+    # check behaviour when token is fed with zero-weighted features

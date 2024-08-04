@@ -10,7 +10,7 @@ aiosignal==1.3.1
     # via aiohttp
 annotated-types==0.7.0
     # via pydantic
-attrs==23.2.0
+attrs==24.1.0
     # via aiohttp
 bidict==0.23.1
     # via caspr (pyproject.toml)
@@ -183,11 +183,11 @@ torch==2.4.0
     #   lightning
     #   pytorch-lightning
     #   torchmetrics
-torchmetrics==1.4.0.post0
+torchmetrics==1.4.1
     # via
     #   lightning
     #   pytorch-lightning
-tqdm==4.66.4
+tqdm==4.66.5
     # via
     #   datasets
     #   huggingface-hub
