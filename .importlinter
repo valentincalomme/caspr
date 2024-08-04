@@ -1,6 +1,5 @@
-
+; See: https://import-linter.readthedocs.io/en/stable/toml.html
 [importlinter]
-# See: https://import-linter.readthedocs.io/en/stable/toml.html
 
 root_packages =
     src.caspr
