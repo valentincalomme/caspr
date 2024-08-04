@@ -48,26 +48,3 @@ test = ["hypothesis>=6.108.5", "pytest>=8.3.1", "pytest-cov>=5.0.0"]
 Homepage = "https://github.com/valentincalomme/caspr"
 Documentation = "https://valentincalomme.github.io/caspr/"
 Repository = "https://github.com/valentincalomme/caspr"
-
-[tool.mypy]
-# See: https://mypy.readthedocs.io/en/stable/config_file.html
-
-pretty = true               # output should be made pretty
-strict = true               # enable all optional checks
-warn_redundant_casts = true # redundant casts should be marked as errors
-warn_return_any = true      # avoid returning any when a specific type is hinted
-warn_unreachable = true     # unreachable code should be marked as errors
-warn_unused_ignores = true  # we don't want unnecessary type:ignore statements
-
-files = ["src/**/*.py", "tools/**/*.py", "tests/**/*.py"]
-
-[[tool.mypy.overrides]]
-module = "tokenizers.*"
-ignore_missing_imports = true
-
-[tool.pytest]
-# See: https://docs.pytest.org/en/7.1.x/reference/customize.html#pyproject-toml
-
-[tool.pytest.ini_options]
-addopts = ["--strict-markers"] # raises an error if an undefined marker is used
-xfail_strict = true            # tests marked as xfail should actually fail for the tests to "pass"
