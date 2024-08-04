@@ -16,7 +16,7 @@ class Token(BaseModel):
     value: Annotated[str, Field(min_length=1, max_length=255)]
     """The token's value. For instance, a word, a character, a digit, etc."""
 
-    features: list[Feature] = Field(default_factory=list, strict=False)
+    features: list[Feature] = Field(default_factory=list)
     """Set of features attached to the token. Allowed to be empty.
 
     NOTE: Only features with non-zero weight are kept.
