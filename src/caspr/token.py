@@ -30,9 +30,6 @@ class Token(BaseModel):
         """Length of the token value. Abstract tokens have zero-length."""
         return len(self.value) * (not self.is_abstract)
 
-    # @model_validator(mode="after")
-    # def validate_feature()
-
 
 class Feature(Token):
     """A feature is an abstract token with a feature name and a weight."""
