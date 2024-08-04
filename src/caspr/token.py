@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Collection
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class Token(BaseModel, frozen=True, strict=True, arbitrary_types_allowed=True):
+class Token(BaseModel):
     """Tokens are used to represent inputs, tasks, targets, and features."""
+
+    model_config = ConfigDict(frozen=True, strict=True, arbitrary_types_allowed=True)
 
     key: Annotated[str, Field(min_length=1, max_length=255)]
     """Key representing the token's type. For instance `subword`."""
@@ -15,10 +16,7 @@ class Token(BaseModel, frozen=True, strict=True, arbitrary_types_allowed=True):
     value: Annotated[str, Field(min_length=1, max_length=255)]
     """The token's value. For instance, a word, a character, a digit, etc."""
 
-    features: Annotated[
-        Collection[Feature],
-        BeforeValidator(lambda x: frozenset(_ for _ in x if _.weight != 0)),
-    ] = Field(default_factory=frozenset)
+    features: list[Feature] = Field(default_factory=list, strict=False)
     """Set of features attached to the token. Allowed to be empty.
 
     NOTE: Only features with non-zero weight are kept.
@@ -32,9 +30,14 @@ class Token(BaseModel, frozen=True, strict=True, arbitrary_types_allowed=True):
         """Length of the token value. Abstract tokens have zero-length."""
         return len(self.value) * (not self.is_abstract)
 
+    # @model_validator(mode="after")
+    # def validate_feature()
 
-class Feature(Token, frozen=True, strict=True, arbitrary_types_allowed=True):
+
+class Feature(Token):
     """A feature is an abstract token with a feature name and a weight."""
+
+    model_config = ConfigDict(frozen=True, strict=True, arbitrary_types_allowed=True)
 
     name: Annotated[str, Field(min_length=1, max_length=255)] = ""
     """What the feature represents, e.g. `INPUT_LANGUAGE`.

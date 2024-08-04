@@ -69,4 +69,5 @@ ignore_missing_imports = true
 # See: https://docs.pytest.org/en/7.1.x/reference/customize.html#pyproject-toml
 
 [tool.pytest.ini_options]
-xfail_strict = true # tests marked as xfail should actually fail for the tests to "pass"
+addopts = ["--strict-markers"] # raises an error if an undefined marker is used
+xfail_strict = true            # tests marked as xfail should actually fail for the tests to "pass"
