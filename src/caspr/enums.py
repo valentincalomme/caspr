@@ -232,10 +232,9 @@ class TokenKey(str, Enum):
     It doesn't make a difference if a character is a digit, a letter, or punctuation.
     """
 
+    PRINTABLE = "PRINTABLE"
     NUMBER = "NUMBER"
-    NON_ASCII = "NON_ASCII"
-    LATIN_CHARACTER = "LATIN_CHARACTER"
-
+    PUNCTUATION = "PUNCTUATION"
     WHITESPACE = "WHITESPACE"
     """Token representing whitespaces or 'breaks' in text.
 

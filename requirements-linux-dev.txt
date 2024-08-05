@@ -33,7 +33,7 @@ click==8.1.7
     #   typer
 colorama==0.4.6
     # via mkdocs-material
-coverage==7.6.0
+coverage==7.6.1
     # via pytest-cov
 darglint==1.8.1
     # via caspr (pyproject.toml)

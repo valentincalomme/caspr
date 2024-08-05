@@ -39,7 +39,7 @@ colorama==0.4.6
     #   mkdocs-material
     #   pytest
     #   tqdm
-coverage==7.6.0
+coverage==7.6.1
     # via pytest-cov
 darglint==1.8.1
     # via caspr (pyproject.toml)

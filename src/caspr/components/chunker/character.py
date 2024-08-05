@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 
-from caspr.enums import TokenKey
 from caspr.token import Token
+from caspr.utils.unicode import extract_character_type
 
 from .abc import Chunker
 
@@ -11,5 +11,7 @@ class CharacterChunker(Chunker):
 
     def chunk(self, text: str) -> Iterable[Token]:
         """Split text into character tokens."""
-        # We can use `model_construct` because validation isn't necessary.
-        return (Token(key=TokenKey.CHARACTER, value=x) for x in text)
+        return (
+            Token(key=extract_character_type(character), value=character)
+            for character in text
+        )
