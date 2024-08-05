@@ -1,9 +1,12 @@
 from typing import Annotated
 
-from pydantic import Field
+from annotated_types import Ge, MinLen
 
-StrictlyPositiveInteger = Annotated[int, Field(ge=1)]
+StrictlyPositiveInteger = Annotated[int, Ge(1)]
 """A strictly positive integer (i.e. >= 1)"""
 
-PositiveInteger = Annotated[int, Field(ge=0)]
+PositiveInteger = Annotated[int, Ge(0)]
 """A positive integer (i.e. >= 0)"""
+
+NonEmptyString = Annotated[str, MinLen(1)]
+"""A non-empty string, e.g. != ''."""
