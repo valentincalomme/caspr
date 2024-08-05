@@ -2,7 +2,7 @@
 #    uv pip compile pyproject.toml -o requirements-macos-dev.txt --all-extras --python-platform macos
 aiohappyeyeballs==2.3.4
     # via aiohttp
-aiohttp==3.10.0
+aiohttp==3.10.1
     # via
     #   datasets
     #   fsspec
@@ -76,7 +76,7 @@ huggingface-hub==0.24.5
     #   datasets
     #   tokenizers
     #   transformers
-hypothesis==6.108.7
+hypothesis==6.108.8
     # via caspr (pyproject.toml)
 identify==2.6.0
     # via pre-commit
