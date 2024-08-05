@@ -24,9 +24,7 @@ class Featurizer(ABC):
             message = "Attempted to featurize a token with existing features"
             raise FeatureError(message)
 
-        return Token(
-            key=token.key, value=token.value, features=list(self.featurize(token))
-        )
+        return Token(key=token.key, value=token.value, features=self.featurize(token))
 
     @abstractmethod
     def featurize(self, token: Token) -> Collection[Feature]:

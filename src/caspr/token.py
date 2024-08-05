@@ -5,6 +5,46 @@ from typing import Annotated, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class Token(BaseModel):
+    """Tokens are used to represent inputs, tasks, targets, and features."""
+
+    model_config = ConfigDict(
+        frozen=True, strict=True, arbitrary_types_allowed=True, extra="forbid"
+    )
+
+    key: Annotated[str, Field(min_length=1, max_length=255)]
+    """Key representing the token's type. For instance `subword`."""
+
+    value: Annotated[str, Field(min_length=1, max_length=255)]
+    """The token's value. For instance, a word, a character, a digit, etc."""
+
+    features: list[Feature] = Field(default_factory=list)
+    """Set of features attached to the token. Allowed to be empty.
+
+    NOTE: Only features with non-zero weight are kept.
+    """
+
+    is_abstract: bool = False
+    """Whether the token represents an abstract concept."""
+
+    @property
+    def length(self) -> Annotated[int, Field(ge=0)]:
+        """Length of the token value. Abstract tokens have zero-length."""
+        return len(self.value) * (not self.is_abstract)
+
+    def to_feature(
+        self,
+        name: Annotated[str, Field(min_length=1, max_length=255)] | None = None,
+        weight: Annotated[float, Field(ge=0)] = 1.0,
+    ) -> Feature:
+        """Transforms a token into a feature."""
+        return Feature(
+            name=self.key if name is None else name,
+            token=self,
+            weight=weight,
+        )
+
+
 class Feature(NamedTuple):
     """A feature is an abstract token with a feature name and a weight."""
 
@@ -20,7 +60,7 @@ class Feature(NamedTuple):
     input language from the target language.
     """
 
-    weight: Annotated[float, Field(ge=0)]
+    weight: Annotated[float, Field(ge=0, allow_inf_nan=False)]
     """Weight attached to that particular feature. Cannot be negative.
 
     Setting the weight to 0.0 effectively "deletes" the feature as it will be ignored.
@@ -44,37 +84,3 @@ class Feature(NamedTuple):
     """
 
     token: Token
-
-
-class Token(BaseModel):
-    """Tokens are used to represent inputs, tasks, targets, and features."""
-
-    model_config = ConfigDict(frozen=True, strict=True, arbitrary_types_allowed=True)
-
-    key: Annotated[str, Field(min_length=1, max_length=255)]
-    """Key representing the token's type. For instance `subword`."""
-
-    value: Annotated[str, Field(min_length=1, max_length=255)]
-    """The token's value. For instance, a word, a character, a digit, etc."""
-
-    features: list[Feature] = Field(default_factory=list)
-    """Set of features attached to the token. Allowed to be empty.
-
-    NOTE: Only features with non-zero weight are kept.
-    """
-
-    is_abstract: bool = False
-    """Whether the token represents an abstract concept."""
-
-    @property
-    def length(self) -> Annotated[int, Field(ge=0)]:
-        """Length of the token value. Abstract tokens have zero-length."""
-        return len(self.value) * (not self.is_abstract)
-
-    def as_feature(
-        self,
-        name: Annotated[str, Field(min_length=1, max_length=255)] | None = None,
-        weight: Annotated[float, Field(ge=0)] = 1.0,
-    ) -> Feature:
-        """Transforms a token into a feature."""
-        return Feature(name=name or self.key, token=self, weight=weight)

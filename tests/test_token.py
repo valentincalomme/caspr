@@ -11,6 +11,7 @@ from caspr.token import Token
 class TestSimpleTokenInitialization:
     """Simple tests related to the use of Token objects (e.g. Token & Feature)."""
 
+    @pytest.mark.parametrize("add_feature", [True, False])
     @pytest.mark.parametrize(
         "key_or_value",
         [
@@ -33,7 +34,9 @@ class TestSimpleTokenInitialization:
             pytest.param("تشرق الشمس من الشرق.", id="Arabic characters"),
         ],
     )
-    def test_simple_init(self, key_or_value: str, *, is_abstract: bool) -> None:
+    def test_simple_init(
+        self, key_or_value: str, *, is_abstract: bool, add_feature: bool
+    ) -> None:
         """Simply check that we can initialize Token objects with the bare minimum.
 
         - Input values shouldn't be modified during initialization.
@@ -44,25 +47,44 @@ class TestSimpleTokenInitialization:
             key=key_or_value,
             value=key_or_value,
             is_abstract=is_abstract,
+            features=[
+                Token(
+                    key=key_or_value,
+                    value=key_or_value,
+                    is_abstract=is_abstract,
+                    features=[
+                        Token(
+                            key=key_or_value,
+                            value=key_or_value,
+                            is_abstract=is_abstract,
+                            features=[],
+                        ).to_feature()
+                    ],
+                ).to_feature()
+            ]
+            * add_feature,
         )
 
         # Values should remain as-is
         assert token.key == key_or_value
         assert token.value == key_or_value
 
-        assert len(token.features) == 0
+        assert len(token.features) == int(add_feature)
         assert token.length >= 0
         assert token.model_dump()
-        assert token == Token(**token.model_dump())
+        assert token == Token.model_validate(token.model_dump())
         assert token.model_dump_json()
         assert token == Token.model_validate_json(token.model_dump_json())
 
+    @pytest.mark.parametrize("add_feature", [True, False])
     @given(key_or_value=st.text(min_size=1, max_size=255))
     def test_simple_init_hypothesis(
-        self, key_or_value: str, *, is_abstract: bool
+        self, key_or_value: str, *, is_abstract: bool, add_feature: bool
     ) -> None:
         """Use hypothesis to validate token initialization."""
-        self.test_simple_init(key_or_value, is_abstract=is_abstract)
+        self.test_simple_init(
+            key_or_value, is_abstract=is_abstract, add_feature=add_feature
+        )
 
     @pytest.mark.parametrize(
         ("key", "value"),
@@ -78,8 +100,30 @@ class TestSimpleTokenInitialization:
         with pytest.raises(ValidationError):
             Token(key=key, value=value, is_abstract=is_abstract)
 
+    @pytest.mark.parametrize(
+        ("weight", "name"),
+        [
+            pytest.param(-0.1, "Valid name", id="Invalid weight"),
+            pytest.param(0.0, "", id="Invalid name"),
+            pytest.param(-10e6, "", id="Invalid weight and name"),
+            pytest.param(1.0, "A" * 300, id="Name too long"),
+        ],
+    )
+    @given(key_or_value=st.text(min_size=1, max_size=255))
+    def test_init_failure_bad_feature(
+        self, key_or_value: str, weight: float, name: str, *, is_abstract: bool
+    ) -> None:
+        """Checks that invalid initialization of a token object indeed fails."""
+        token = Token(key=key_or_value, value=key_or_value, is_abstract=is_abstract)
+        with pytest.raises(ValidationError):
+            Token(
+                key=key_or_value,
+                value=key_or_value,
+                features=[token.to_feature(name=name, weight=weight)],
+            )
 
-class TestToken:
+
+class TestTokenLength:
     """Tests related to the use of token objects."""
 
     @pytest.mark.parametrize(
@@ -104,12 +148,3 @@ class TestToken:
     def test_length_abstract(self, value: str) -> None:
         """Abstract tokens should always have length zero."""
         assert Token(key="+", value=value, is_abstract=True).length == 0
-
-
-class TestFeature:
-    """Simple tests related to the use of Feature tokens."""
-
-    # check feature specific initialization (i.e. name, and weight)
-    # check behaviour when token is fed with duplicate features
-    # check behaviour when token is fed with no features
-    # check behaviour when token is fed with zero-weighted features
