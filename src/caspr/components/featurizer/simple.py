@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from functools import lru_cache
 
-from caspr.enums import TokenKey
+from caspr.enums import TokenType
 from caspr.token import Feature, Token
 
 from .abc import Featurizer
@@ -33,9 +33,9 @@ def __featurize(token: Token) -> Collection[Feature]:
     features: set[Feature] = set()
 
     match token.key:
-        case TokenKey.WORD:
+        case TokenType.WORD:
             ...
-        case TokenKey.CHARACTER:
+        case TokenType.CHARACTER:
             ...
         case _:
             ...

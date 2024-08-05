@@ -2,7 +2,7 @@ from collections.abc import Iterable
 
 from tokenizers.models import Model
 
-from caspr.enums import TokenKey
+from caspr.enums import TokenType
 from caspr.token import Token
 
 from .abc import Chunker
@@ -22,6 +22,6 @@ class SubwordChunker(Chunker):
     def chunk(self, text: str) -> Iterable[Token]:
         """Split text into subword tokens."""
         return (
-            Token(key=TokenKey.SUBWORD, value=x.value)
+            Token(key=TokenType.SUBWORD, value=x.value)
             for x in self.__pre_trained_model.tokenize(text)
         )

@@ -3,7 +3,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from caspr.enums import TokenKey
+from caspr.enums import TokenType
 from caspr.token import Token
 
 
@@ -25,7 +25,7 @@ class TestSimpleTokenInitialization:
             pytest.param("TitleCase", id="TitleCase word"),
             pytest.param("snake_case", id="snake_case word"),
             pytest.param("👻", id="emoji"),
-            pytest.param(TokenKey.CHARACTER, id="Enum value"),
+            pytest.param(TokenType.CHARACTER, id="Enum value"),
             pytest.param("해는 동쪽에서 뜹니다.", id="Korean characters"),
             pytest.param("सूरज पूर्व से उगता है।", id="Hindi characters"),
             pytest.param("太陽は東から昇ります。", id="Japanese characters"),

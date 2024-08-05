@@ -1,3 +1,4 @@
+import string
 import unicodedata
 from pathlib import Path
 
@@ -19,5 +20,12 @@ Path("unicode_characters.txt").write_text(
             [character, extract_character_type(character), unicodedata.name(character)]
         )
         for character in unicode_characters
+        if (
+            character.isspace()
+            + character.isalpha()
+            + character.isdigit()
+            + (character in string.punctuation)
+        )
+        == 1
     )
 )

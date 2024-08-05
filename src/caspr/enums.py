@@ -223,23 +223,22 @@ class SpecialToken(str, Enum):
 
 
 @unique
-class TokenKey(str, Enum):
-    """Enum of typical token types/keys encountered throughout CASPr."""
+class TokenType(str, Enum):
+    """Enum of typical token types encountered throughout CASPr."""
 
-    CHARACTER = "CHARACTER"
-    """A single character, e.g. 'a', '%', '1', '\n'
+    ALPHABETIC = "ALPHABETIC"
 
-    It doesn't make a difference if a character is a digit, a letter, or punctuation.
-    """
-
-    PRINTABLE = "PRINTABLE"
-    NUMBER = "NUMBER"
     PUNCTUATION = "PUNCTUATION"
+    NUMERIC = "NUMERIC"
+
     WHITESPACE = "WHITESPACE"
     """Token representing whitespaces or 'breaks' in text.
 
     Useful to represent simple whitespaces, but also line or page breaks, for instance.
     """
+
+    CHARACTER = "CHARACTER"
+    """A generic single character."""
 
     WORD = "WORD"
     """A word token, meant to represent a complete word."""
