@@ -76,7 +76,7 @@ huggingface-hub==0.24.5
     #   datasets
     #   tokenizers
     #   transformers
-hypothesis==6.108.8
+hypothesis==6.108.9
     # via caspr (pyproject.toml)
 identify==2.6.0
     # via pre-commit
