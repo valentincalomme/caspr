@@ -2,7 +2,7 @@
 #    uv pip compile pyproject.toml -o requirements-macos.txt --python-platform macos
 aiohappyeyeballs==2.3.5
     # via aiohttp
-aiohttp==3.10.1
+aiohttp==3.10.2
     # via
     #   datasets
     #   fsspec
