@@ -35,8 +35,6 @@ colorama==0.4.6
     # via mkdocs-material
 coverage==7.6.1
     # via pytest-cov
-darglint==1.8.1
-    # via caspr (pyproject.toml)
 datasets==2.20.0
     # via caspr (pyproject.toml)
 decorator==5.1.1

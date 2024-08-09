@@ -35,13 +35,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["ipython>=8.26.0"]
 docs = ["mkdocs-material>=9.5.29"]
-qa = [
-    "darglint>=1.8.1",
-    "import-linter>=2.0",
-    "mypy>=1.11.1",
-    "pre-commit>=3.8.0",
-    "ruff>=0.5.6",
-]
+qa = ["import-linter>=2.0", "mypy>=1.11.1", "pre-commit>=3.8.0", "ruff>=0.5.7"]
 test = ["hypothesis>=6.108.7", "pytest>=8.3.2", "pytest-cov>=5.0.0"]
 
 [project.urls]

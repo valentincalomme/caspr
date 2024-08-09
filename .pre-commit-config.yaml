@@ -53,15 +53,6 @@ repos:
         args: ["--no-fix"]
         language: system
 
-  # Repo for darglint, a Python docstring linter
-  - repo: https://github.com/terrencepreilly/darglint
-    rev: v1.8.1
-    # Check that the docstrings are in sync and complete
-    hooks:
-      - id: darglint
-        args: ["-z", "long", "-s", "google"]
-        language: system
-
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v1.11.1  # Use the latest release from the mypy mirrors repo
     # Lint types
