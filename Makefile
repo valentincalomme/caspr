@@ -49,6 +49,7 @@ upgrade:
 	rm -f requirements-*.txt
 	uv pip install -e . --upgrade
 	make lock
+	pre-commit autoupdate
 	make setup-precommit
 
 #------------------------------------- CI scripts -------------------------------------#

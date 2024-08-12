@@ -2,7 +2,7 @@
 #    uv pip compile pyproject.toml -o requirements-windows-dev.txt --all-extras --python-platform windows
 aiohappyeyeballs==2.3.5
     # via aiohttp
-aiohttp==3.10.2
+aiohttp==3.10.3
     # via
     #   datasets
     #   fsspec
@@ -80,7 +80,7 @@ huggingface-hub==0.24.5
     #   datasets
     #   tokenizers
     #   transformers
-hypothesis==6.110.1
+hypothesis==6.111.0
     # via caspr (pyproject.toml)
 identify==2.6.0
     # via pre-commit
@@ -264,7 +264,7 @@ sortedcontainers==2.4.0
     # via hypothesis
 stack-data==0.6.3
     # via ipython
-sympy==1.13.1
+sympy==1.13.2
     # via torch
 tokenizers==0.19.1
     # via transformers
@@ -312,7 +312,7 @@ urllib3==2.2.2
     # via requests
 virtualenv==20.26.3
     # via pre-commit
-watchdog==4.0.1
+watchdog==4.0.2
     # via mkdocs
 wcwidth==0.2.13
     # via prompt-toolkit

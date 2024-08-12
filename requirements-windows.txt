@@ -2,7 +2,7 @@
 #    uv pip compile pyproject.toml -o requirements-windows.txt --python-platform windows
 aiohappyeyeballs==2.3.5
     # via aiohttp
-aiohttp==3.10.2
+aiohttp==3.10.3
     # via
     #   datasets
     #   fsspec
@@ -143,7 +143,7 @@ shellingham==1.5.4
     # via typer
 six==1.16.0
     # via python-dateutil
-sympy==1.13.1
+sympy==1.13.2
     # via torch
 tokenizers==0.19.1
     # via transformers
