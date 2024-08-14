@@ -35,7 +35,7 @@ colorama==0.4.6
     # via mkdocs-material
 coverage==7.6.1
     # via pytest-cov
-datasets==2.20.0
+datasets==2.21.0
     # via caspr (pyproject.toml)
 decorator==5.1.1
     # via ipython
@@ -58,7 +58,7 @@ frozenlist==1.4.1
     # via
     #   aiohttp
     #   aiosignal
-fsspec==2024.5.0
+fsspec==2024.6.1
     # via
     #   datasets
     #   huggingface-hub
@@ -189,8 +189,6 @@ pure-eval==0.2.3
     # via stack-data
 pyarrow==17.0.0
     # via datasets
-pyarrow-hotfix==0.6
-    # via datasets
 pydantic==2.8.2
     # via caspr (pyproject.toml)
 pydantic-core==2.20.1
@@ -248,7 +246,7 @@ ruff==0.5.7
     # via caspr (pyproject.toml)
 safetensors==0.4.4
     # via transformers
-setuptools==72.1.0
+setuptools==72.2.0
     # via
     #   lightning-utilities
     #   torch

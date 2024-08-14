@@ -20,7 +20,7 @@ charset-normalizer==3.3.2
     # via requests
 click==8.1.7
     # via typer
-datasets==2.20.0
+datasets==2.21.0
     # via caspr (pyproject.toml)
 dill==0.3.8
     # via
@@ -36,7 +36,7 @@ frozenlist==1.4.1
     # via
     #   aiohttp
     #   aiosignal
-fsspec==2024.5.0
+fsspec==2024.6.1
     # via
     #   datasets
     #   huggingface-hub
@@ -97,8 +97,6 @@ pandas==2.2.2
     # via datasets
 pyarrow==17.0.0
     # via datasets
-pyarrow-hotfix==0.6
-    # via datasets
 pydantic==2.8.2
     # via caspr (pyproject.toml)
 pydantic-core==2.20.1
@@ -131,7 +129,7 @@ rich==13.7.1
     # via typer
 safetensors==0.4.4
     # via transformers
-setuptools==72.1.0
+setuptools==72.2.0
     # via
     #   lightning-utilities
     #   torch
