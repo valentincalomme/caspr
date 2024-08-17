@@ -10,29 +10,26 @@ MODULES = ${SRC_DIR} ${TESTS_DIR}
 
 #-------------------------------- Installation scripts --------------------------------#
 
-.PHONY: init install setup-precommit sync lock ${SUPPORTED_PLATFORMS}
+.PHONY: init install build lock upgrade
 
 # Run this command to setup the project
 init: install
 
 # Installs main and dev dependencies
 install:
-	rye sync --all-features --no-lock
+	uv sync --all-extras --dev --locked
 
+# Build the package
 build:
-	rye build
+	uvx --from build pyproject-build --installer uv
 
-# Synchronizes local dependencies with the locked versions
-sync:
-	rye sync --all-features
-
-# Lock the dependency versions on all supported platforms
+# Lock the dependency versions
 lock:
-	rye lock --update-all
+	uv lock
 
 # Upgrade all dependencies given the dependency constraints
 upgrade:
-	rye sync --update-all
+	uv lock --upgrade
 
 #------------------------------------- CI scripts -------------------------------------#
 

@@ -26,9 +26,8 @@
 !/pyproject.toml
 !/pytest.ini
 !/README.md
-!/requirements-dev.lock
-!/requirements.lock
 !/template.env
+!/uv.lock
 
 # Github related settings
 !/.github/**/*.yml
