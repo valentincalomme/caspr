@@ -5,7 +5,6 @@ root_packages =
     src.caspr
     src.cli
     tests
-    tools
 include_external_packages = true
 
 [importlinter:contracts:cli-independent-from-core-code]
@@ -14,27 +13,6 @@ type = layers
 layers =
     tests
     cli
-    caspr
-
-[importlinter:contract:tools-independent-tests]
-name = Scripts in tools must be independent from code in tests
-type = independence
-modules =
-    tools
-    tests
-
-[importlinter:contract:tools-independent-cli]
-name = Scripts in tools must be independent from code in cli
-type = independence
-modules =
-    tools
-    cli
-
-[importlinter:contract:tools-independent-caspr]
-name = Scripts in tools must be independent from code in caspr
-type = independence
-modules =
-    tools
     caspr
 
 [importlinter:contracts:test-dependencies-forbidden-in-other-modules]

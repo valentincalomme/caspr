@@ -1,13 +1,9 @@
 #---------------------------------------- Setup ---------------------------------------#
 
 SRC_DIR = src/
-TOOLS_DIR = tools/
 TESTS_DIR = tests/
 
-MODULES = ${SRC_DIR} ${TESTS_DIR} ${TOOLS_DIR}
-
-OS := $(shell python tools/get_os.py)
-SUPPORTED_PLATFORMS = windows macos linux
+MODULES = ${SRC_DIR} ${TESTS_DIR}
 
 # Required .PHONY targets
 .PHONY: all clean
@@ -21,36 +17,22 @@ init: install
 
 # Installs main and dev dependencies
 install:
-	uv pip install -e . -r requirements-${OS}-dev.txt
-	make setup-precommit
+	rye sync --all-features --no-lock
 
-setup-precommit:
-	pre-commit install --install-hooks --overwrite \
-		--hook-type pre-commit \
-		--hook-type pre-merge-commit \
-		--hook-type  pre-push
+build:
+	rye build
 
 # Synchronizes local dependencies with the locked versions
 sync:
-	uv pip sync requirements-${OS}-dev.txt
-	uv pip install -e .
+	rye sync --all-features
 
 # Lock the dependency versions on all supported platforms
-lock: ${SUPPORTED_PLATFORMS}
-
-${SUPPORTED_PLATFORMS}:
-	uv pip compile pyproject.toml \
-	-o requirements-$@.txt --python-platform $@
-	uv pip compile pyproject.toml \
-	 -o requirements-$@-dev.txt --all-extras --python-platform $@
+lock:
+	rye lock --update-all
 
 # Upgrade all dependencies given the dependency constraints
 upgrade:
-	rm -f requirements-*.txt
-	uv pip install -e . --upgrade
-	make lock
-	pre-commit autoupdate
-	make setup-precommit
+	rye sync --update-all
 
 #------------------------------------- CI scripts -------------------------------------#
 

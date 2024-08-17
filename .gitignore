@@ -26,7 +26,8 @@
 !/pyproject.toml
 !/pytest.ini
 !/README.md
-!/requirements-*.txt
+!/requirements-dev.lock
+!/requirements.lock
 !/template.env
 
 # Github related settings
@@ -44,6 +45,3 @@
 
 # tests
 !/tests/**/*.py
-
-# tools
-!/tools/**/*.py

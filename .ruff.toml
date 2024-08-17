@@ -2,7 +2,7 @@
 
 target-version = "py312"
 
-src = ["src", "tools", "tests"]
+src = ["src", "tests"]
 
 extend-exclude = [
     ".import_linter_cache",
