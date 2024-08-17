@@ -21,17 +21,7 @@ jobs:
         python-version:
           - "3.12"
         uv-version:
-          - "uv>=0.2.37"
-        include:
-          - os: windows
-            platform: windows
-            requirements-file: requirements-windows-dev.txt
-          - os: ubuntu
-            platform: linux
-            requirements-file: requirements-linux-dev.txt
-          - os: macos
-            platform: macos
-            requirements-file: requirements-macos-dev.txt
+          - "0.2.37"
 
     runs-on: ${{ matrix.os }}-latest
     steps:
@@ -44,32 +34,20 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
 
-      - name: Install uv
-        run: pip install ${{ matrix.uv-version}} --upgrade
+      - name: Set up uv
+        if: ${{ matrix.os == 'ubuntu' || matrix.os == 'macos' }}
+        run: curl -LsSf https://astral.sh/uv/${{ matrix.uv-version }}/install.sh | sh
 
-      - name: Retrive uv's cache location (not windows)
-        if: matrix.os != 'windows'
-        run: echo "UV_CACHE_DIR=$(uv cache dir)" >> $GITHUB_ENV
-
-      - name: Retrive uv's cache location (windows)
-        if: matrix.os == 'windows'
-        run: echo "UV_CACHE_DIR=$(uv cache dir)" | Out-File -Append $Env:GITHUB_ENV
+      - name: Set up uv
+        if: ${{ matrix.os == 'windows' }}
+        run: irm https://astral.sh/uv/${{ matrix.uv-version }}/install.ps1 | iex
         shell: powershell
 
-      - name: Set up cache for uv
-        uses: actions/cache@v4
-        id: cache-uv
-        with:
-          path: ${{ env.UV_CACHE_DIR }}
-          key: uv-${{ runner.os }}-python-${{ matrix.python-version }}-${{ hashFiles(matrix.requirements-file) }}
-
       - name: Install dependencies
-        run: uv pip install -e . -r ${{ matrix.requirements-file }}  --system
+        run: make install
 
       - name: Run QA
-        uses: pre-commit/action@v3.0.1
-        with:
-          extra_args: --all-files
+        run: make qa
 
       - name: Run tests
         run: make test
