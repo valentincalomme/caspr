@@ -23,7 +23,7 @@ def run() -> None:
                 for name, pre_tokenizer in raw_pre_tokenizers.items()
             ]
 
-    with Path("hello.json").open("w") as file:
+    with Path("hello.json").open("w", encoding="utf-8") as file:
         json.dump(
             {
                 key: value

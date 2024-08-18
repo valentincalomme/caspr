@@ -4,17 +4,6 @@ target-version = "py312"
 
 src = ["src", "tests"]
 
-extend-exclude = [
-    ".import_linter_cache",
-    ".DS_STORE",
-    "**/__pycache__",
-    "**/*.-egg-info",
-    "bin",
-    "data",
-    "docs",
-    "site",
-]
-
 [format]
 docstring-code-format = true # we want to automatically format code in docstrings
 
@@ -42,7 +31,6 @@ select = [
     "ARG",  # https://docs.astral.sh/ruff/rules/#flake8-unused-arguments-arg
     "BLE",  # https://docs.astral.sh/ruff/rules/#flake8-blind-except-ble
     "C4",   # https://docs.astral.sh/ruff/rules/#flake8-comprehensions-c4
-    "DOC",  # https://docs.astral.sh/ruff/rules/#pydoclint-doc
     "DTZ",  # https://docs.astral.sh/ruff/rules/#flake8-datetimez-dtz
     "EM",   # https://docs.astral.sh/ruff/rules/#flake8-errmsg-em
     "ERA",  # https://docs.astral.sh/ruff/rules/#eradicate-era
@@ -92,6 +80,8 @@ ignore = [
     "W191",
     # pseudo-random generators aren't a security risk for this application
     "S311",
+    # compare to empty string
+    "PLC1901",
     # maximum number of arguments allowed in a method signature
     "PLR0913",
     # compatibility with the ruff formatter
@@ -119,6 +109,9 @@ unfixable = [
     "F401",   # https://docs.astral.sh/ruff/rules/unused-import/
 ]
 
+[lint.flake8-builtins]
+builtins-allowed-modules = ["abc", "token"]
+
 [lint.flake8-type-checking]
 quote-annotations = false
 runtime-evaluated-base-classes = ["pydantic.BaseModel"]
@@ -130,7 +123,8 @@ strict = true
 max-complexity = 5
 
 [lint.per-file-ignores]
-"tests/**/*.py" = ["S101"] # Allow assert in tests
+# Allow assert in tests
+"tests/**/*.py" = ["S101"]
 
 [lint.pydocstyle]
 # Below is a description of what Google-style docstrings look like

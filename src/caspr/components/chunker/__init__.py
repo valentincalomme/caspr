@@ -12,6 +12,6 @@ from .word import WordChunker
 
 __all__ = [
     "CharacterChunker",
-    "WordChunker",
     "Chunker",
+    "WordChunker",
 ]

@@ -38,9 +38,10 @@ upgrade:
 # Run a local CI pipeline
 ci: qa docs test
 
-# Runs pre-commit hooks to check for quality assurance issues
 qa:
-	pre-commit run --all-files
+	lint-imports
+	ruff check --no-fix --preview ${MODULES}
+	mypy ${MODULES}
 
 # Run tests (including doctests) and compute coverage
 test:
@@ -52,8 +53,8 @@ docs:
 
 # Fixes issues in the codebase
 fix:
-	ruff check ${modules} --fix
-	ruff format ${modules}
+	ruff check ${MODULES} --fix --preview
+	ruff format ${MODULES}
 
 #----------------------------------- Utility scripts ----------------------------------#
 

@@ -3,4 +3,4 @@
 from caspr.components.sampler import Sampler
 from caspr.components.vocabulary import Vocabulary
 
-__all__ = ["Vocabulary", "Sampler"]
+__all__ = ["Sampler", "Vocabulary"]

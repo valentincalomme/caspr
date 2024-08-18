@@ -9,7 +9,8 @@ from .abc import Chunker
 class CharacterChunker(Chunker):
     """A character chunker is meant to split text into character tokens."""
 
-    def chunk(self, text: str) -> Iterable[Token]:
+    @classmethod
+    def chunk(cls, text: str) -> Iterable[Token]:
         """Split text into character tokens."""
         return (
             Token(key=extract_character_type(character), value=character)

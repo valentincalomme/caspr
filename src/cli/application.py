@@ -2,7 +2,7 @@
 
 import typer
 
-from caspr import __doc__, __version__
+import caspr
 
 app = typer.Typer()
 
@@ -10,10 +10,10 @@ app = typer.Typer()
 @app.command()
 def about() -> None:
     """Display copywriter's tagline."""
-    typer.echo(__doc__)
+    typer.echo(caspr.__doc__)
 
 
 @app.command()
 def version() -> None:
     """Display copywriter's version."""
-    typer.echo(__version__)
+    typer.echo(caspr.__version__)

@@ -11,6 +11,7 @@ from caspr.token import Token
 class TestSimpleTokenInitialization:
     """Simple tests related to the use of Token objects (e.g. Token & Feature)."""
 
+    @staticmethod
     @pytest.mark.parametrize("add_feature", [True, False])
     @pytest.mark.parametrize(
         "key_or_value",
@@ -35,7 +36,7 @@ class TestSimpleTokenInitialization:
         ],
     )
     def test_simple_init(
-        self, key_or_value: str, *, is_abstract: bool, add_feature: bool
+        key_or_value: str, *, is_abstract: bool, add_feature: bool
     ) -> None:
         """Simply check that we can initialize Token objects with the bare minimum.
 
@@ -86,6 +87,7 @@ class TestSimpleTokenInitialization:
             key_or_value, is_abstract=is_abstract, add_feature=add_feature
         )
 
+    @staticmethod
     @pytest.mark.parametrize(
         ("key", "value"),
         [
@@ -95,11 +97,12 @@ class TestSimpleTokenInitialization:
             pytest.param("A", "A" * 300, id="Value too long"),
         ],
     )
-    def test_init_failure(self, key: str, value: str, *, is_abstract: bool) -> None:
+    def test_init_failure(key: str, value: str, *, is_abstract: bool) -> None:
         """Checks that invalid initialization of a token object indeed fails."""
         with pytest.raises(ValidationError):
             Token(key=key, value=value, is_abstract=is_abstract)
 
+    @staticmethod
     @pytest.mark.parametrize(
         ("weight", "name"),
         [
@@ -111,7 +114,7 @@ class TestSimpleTokenInitialization:
     )
     @given(key_or_value=st.text(min_size=1, max_size=255))
     def test_init_failure_bad_feature(
-        self, key_or_value: str, weight: float, name: str, *, is_abstract: bool
+        key_or_value: str, weight: float, name: str, *, is_abstract: bool
     ) -> None:
         """Checks that invalid initialization of a token object indeed fails."""
         token = Token(key=key_or_value, value=key_or_value, is_abstract=is_abstract)
@@ -126,6 +129,7 @@ class TestSimpleTokenInitialization:
 class TestTokenLength:
     """Tests related to the use of token objects."""
 
+    @staticmethod
     @pytest.mark.parametrize(
         ("value", "expected"),
         [
@@ -135,7 +139,7 @@ class TestTokenLength:
             pytest.param("👻", 1, id="emoji"),
         ],
     )
-    def test_length_not_abstract(self, value: str, expected: int) -> None:
+    def test_length_not_abstract(value: str, expected: int) -> None:
         """Ensure that the token length of a non-abstact token is computed properly."""
         assert Token(key="+", value=value, is_abstract=False).length == expected
 
@@ -144,7 +148,8 @@ class TestTokenLength:
         """Hypothesis scenario for the length test."""
         self.test_length_not_abstract(value=value, expected=len(value))
 
+    @staticmethod
     @given(value=st.text(min_size=1, max_size=255))
-    def test_length_abstract(self, value: str) -> None:
+    def test_length_abstract(value: str) -> None:
         """Abstract tokens should always have length zero."""
         assert Token(key="+", value=value, is_abstract=True).length == 0

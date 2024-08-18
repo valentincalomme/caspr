@@ -6,10 +6,12 @@ from caspr.components.chunker import CharacterChunker
 class TestCharacterChunker:
     """Tests related to the CharacterChunker object."""
 
-    def test_bare_init(self) -> None:
+    @staticmethod
+    def test_bare_init() -> None:
         """Ensures that we can instantiate a bare tokenizer."""
         CharacterChunker()
 
+    @staticmethod
     @pytest.mark.parametrize(
         "text",
         [
@@ -19,7 +21,7 @@ class TestCharacterChunker:
             pytest.param("I contain emojis 👻", id="santity check"),
         ],
     )
-    def test_tokenize(self, text: str) -> None:
+    def test_tokenize(text: str) -> None:
         """Check that tokenization happens as expected."""
         tokenizer = CharacterChunker()
         tokens = list(tokenizer(text))

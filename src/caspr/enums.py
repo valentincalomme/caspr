@@ -1,8 +1,8 @@
-from enum import Enum, unique
+from enum import StrEnum, unique
 
 
 @unique
-class LanguageCode(str, Enum):
+class LanguageCode(StrEnum):
     """Mapping between language codes and their explicit name."""
 
     AF = "af"
@@ -154,7 +154,7 @@ class LanguageCode(str, Enum):
 
 
 @unique
-class FeatureKey(str, Enum):
+class FeatureKey(StrEnum):
     """Enum of typical feature types (e.g., LENGTH)."""
 
     LENGTH = "LENGTH"
@@ -162,7 +162,7 @@ class FeatureKey(str, Enum):
 
 
 @unique
-class FeatureValue(str, Enum):
+class FeatureValue(StrEnum):
     """Enum of typical feature values."""
 
     DIGIT = "DIGIT"
@@ -175,7 +175,7 @@ class FeatureValue(str, Enum):
 
 
 @unique
-class Case(str, Enum):
+class Case(StrEnum):
     """Enum of case names."""
 
     UPPER = "UPPER"
@@ -183,7 +183,7 @@ class Case(str, Enum):
 
 
 @unique
-class Alphabet(str, Enum):
+class Alphabet(StrEnum):
     """Enum of alphabet types."""
 
     LATIN = "LATIN"
@@ -202,7 +202,7 @@ class Alphabet(str, Enum):
 
 
 @unique
-class CharacterType(str, Enum):
+class CharacterType(StrEnum):
     """Enum of typical character types."""
 
     ALPHABETIC = "ALPHABETIC"
@@ -215,7 +215,7 @@ class CharacterType(str, Enum):
 
 
 @unique
-class SpecialToken(str, Enum):
+class SpecialToken(StrEnum):
     """Enum of special tokens used throughout CASPr."""
 
     OOV = "#<OOV>"
@@ -223,7 +223,7 @@ class SpecialToken(str, Enum):
 
 
 @unique
-class TokenType(str, Enum):
+class TokenType(StrEnum):
     """Enum of typical token types encountered throughout CASPr."""
 
     ALPHABETIC = "ALPHABETIC"

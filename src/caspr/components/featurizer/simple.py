@@ -10,7 +10,8 @@ from .abc import Featurizer
 class SimpleFeaturizer(Featurizer):
     """A simple featurizer generates a simple set of features on the fly."""
 
-    def featurize(self, token: Token) -> Collection[Feature]:
+    @staticmethod
+    def featurize(token: Token) -> Collection[Feature]:
         """Generate simple features."""
         return __featurize(token)
 

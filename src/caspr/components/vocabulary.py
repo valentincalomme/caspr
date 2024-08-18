@@ -63,7 +63,7 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
                 message = (
                     f"Invalid index encountered {index=}. A vocabulary with "
                     f"{len(items)} items should only have indices between 0 and "
-                    f"{len(items)-1}"
+                    f"{len(items) - 1}"
                 )
                 raise InvalidVocabularyIndexError(message)
 
