@@ -80,8 +80,6 @@ ignore = [
     "W191",
     # pseudo-random generators aren't a security risk for this application
     "S311",
-    # compare to empty string
-    "PLC1901",
     # maximum number of arguments allowed in a method signature
     "PLR0913",
     # compatibility with the ruff formatter

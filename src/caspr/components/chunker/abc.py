@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 
-from caspr.token import Token
+from caspr.token import SpanToken, Token
 
 
 class Chunker(ABC):
@@ -21,12 +21,10 @@ class Chunker(ABC):
         Returns:
             Iterable[Token]: An iterable of tokens.
         """
-        if text == "":
-            return []
-        return self.chunk(text)
+        yield from (SpanToken(value=chunk) for chunk in self.chunk(text))
 
     @abstractmethod
-    def chunk(self, text: str) -> Iterable[Token]:
+    def chunk(self, text: str) -> Iterable[str]:
         """Turn text input into an iterable of tokens.
 
         NOTE: this method isn't meant to be called directly. Instead, use the
@@ -37,5 +35,5 @@ class Chunker(ABC):
             text (str): Input text
 
         Returns:
-            Iterable[Token]: An iterable of tokens.
+            Iterable[str]: An iterable of substrings.
         """

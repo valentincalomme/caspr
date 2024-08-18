@@ -1,8 +1,6 @@
 from collections.abc import Iterable
 
-from caspr.enums import TokenType
 from caspr.patterns import SPLIT_ON_WHITESPACE_PATTERN
-from caspr.token import Token
 
 from .abc import Chunker
 
@@ -19,7 +17,7 @@ class WordChunker(Chunker):
         """
         self.__return_whitespaces = return_whitespaces
 
-    def chunk(self, text: str) -> Iterable[Token]:
+    def chunk(self, text: str) -> Iterable[str]:
         """Split text into word tokens by splitting them on whitespaces.
 
         Whether whitespaces are returned is controlled by the `return_whitespaces`
@@ -34,14 +32,7 @@ class WordChunker(Chunker):
         # when whitespaces do not need to be returned, `text.split()` is faster than
         # using a regular expression
         if not self.__return_whitespaces:
-            (Token(key=TokenType.WORD, value=item) for item in text.split())
+            yield from text.split()
 
-        return (
-            Token(
-                # `isspace` is much faster than using a regex
-                key=(TokenType.WHITESPACE if item.isspace() else TokenType.WORD),
-                value=item,
-            )
-            # Slower than `text.split()` but returns the whitespaces in between
-            for item in SPLIT_ON_WHITESPACE_PATTERN.findall(text)
-        )
+        # Slower than `text.split()` but returns the whitespaces in between
+        yield from SPLIT_ON_WHITESPACE_PATTERN.findall(text)

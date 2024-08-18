@@ -226,6 +226,9 @@ class SpecialToken(StrEnum):
 class TokenType(StrEnum):
     """Enum of typical token types encountered throughout CASPr."""
 
+    SPAN = "SPAN"
+    """A span token is a token that typically is returned by a chunker."""
+
     ALPHABETIC = "ALPHABETIC"
 
     PUNCTUATION = "PUNCTUATION"

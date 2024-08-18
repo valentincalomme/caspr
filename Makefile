@@ -36,7 +36,7 @@ upgrade:
 .PHONY: ci fix qa test docs
 
 # Run a local CI pipeline
-ci: qa docs test
+ci: qa docs test build
 
 qa:
 	lint-imports

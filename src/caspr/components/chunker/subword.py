@@ -1,9 +1,6 @@
 from collections.abc import Iterable
 
-from tokenizers.models import Model
-
-from caspr.enums import TokenType
-from caspr.token import Token
+from tokenizers.models import Model as TokenizerModel
 
 from .abc import Chunker
 
@@ -11,7 +8,7 @@ from .abc import Chunker
 class SubwordChunker(Chunker):
     """A subword chunker splits text using, for instance, the BPE algorithm."""
 
-    def __init__(self, *, pre_trained_model: Model) -> None:
+    def __init__(self, *, pre_trained_model: TokenizerModel) -> None:
         """Initialize the chunker with a pre-trained tokenization model.
 
         Args:
@@ -19,9 +16,6 @@ class SubwordChunker(Chunker):
         """
         self.__pre_trained_model = pre_trained_model
 
-    def chunk(self, text: str) -> Iterable[Token]:
+    def chunk(self, text: str) -> Iterable[str]:
         """Split text into subword tokens."""
-        return (
-            Token(key=TokenType.SUBWORD, value=x.value)
-            for x in self.__pre_trained_model.tokenize(text)
-        )
+        yield from (x.value for x in self.__pre_trained_model.tokenize(text))

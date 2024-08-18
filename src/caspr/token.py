@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import Annotated, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from caspr.enums import TokenType
 
 
 class Token(BaseModel):
@@ -84,3 +87,6 @@ class Feature(NamedTuple):
     """
 
     token: Token
+
+
+SpanToken = partial(Token, key=TokenType.SPAN, features=[], is_abstract=False)
