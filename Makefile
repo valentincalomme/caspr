@@ -39,22 +39,22 @@ upgrade:
 ci: qa docs test build
 
 qa:
-	lint-imports
-	ruff check --no-fix --preview ${MODULES}
-	mypy ${MODULES}
+	uv run lint-imports
+	uv run ruff check --no-fix --preview ${MODULES}
+	uv run mypy ${MODULES}
 
 # Run tests (including doctests) and compute coverage
 test:
-	pytest --cov=${SRC_DIR} --doctest-modules
+	uv run pytest --cov=${SRC_DIR} --doctest-modules
 
 # Build the documentation and break on any warnings/errors
 docs:
-	mkdocs build --strict
+	uv run mkdocs build --strict
 
 # Fixes issues in the codebase
 fix:
-	ruff check ${MODULES} --fix --preview
-	ruff format ${MODULES}
+	uv run ruff check ${MODULES} --fix --preview
+	uv run ruff format ${MODULES}
 
 #----------------------------------- Utility scripts ----------------------------------#
 
