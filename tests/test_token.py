@@ -4,14 +4,22 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from caspr.enums import TokenType
-from caspr.token import Token
+from caspr.token import SpanToken, Token
 
 
-@pytest.mark.parametrize("is_abstract", [True, False])
+def _validate_token_is_serializable(token: Token) -> None:
+    """Validate that a token can be serialized as expected."""
+    dumped_model = token.model_dump()
+    assert token == Token.model_validate(dumped_model)
+    json_dumped_model = token.model_dump_json()
+    assert token == Token.model_validate_json(json_dumped_model)
+
+
 class TestSimpleTokenInitialization:
     """Simple tests related to the use of Token objects (e.g. Token & Feature)."""
 
     @staticmethod
+    @pytest.mark.parametrize("is_abstract", [True, False])
     @pytest.mark.parametrize("add_feature", [True, False])
     @pytest.mark.parametrize(
         "key_or_value",
@@ -69,14 +77,14 @@ class TestSimpleTokenInitialization:
         # Values should remain as-is
         assert token.key == key_or_value
         assert token.value == key_or_value
+        assert token.is_abstract == is_abstract
 
         assert len(token.features) == int(add_feature)
         assert token.length >= 0
-        assert token.model_dump()
-        assert token == Token.model_validate(token.model_dump())
-        assert token.model_dump_json()
-        assert token == Token.model_validate_json(token.model_dump_json())
 
+        _validate_token_is_serializable(token)
+
+    @pytest.mark.parametrize("is_abstract", [True, False])
     @pytest.mark.parametrize("add_feature", [True, False])
     @given(key_or_value=st.text(min_size=1, max_size=255))
     def test_simple_init_hypothesis(
@@ -88,6 +96,7 @@ class TestSimpleTokenInitialization:
         )
 
     @staticmethod
+    @pytest.mark.parametrize("is_abstract", [True, False])
     @pytest.mark.parametrize(
         ("key", "value"),
         [
@@ -103,6 +112,7 @@ class TestSimpleTokenInitialization:
             Token(key=key, value=value, is_abstract=is_abstract)
 
     @staticmethod
+    @pytest.mark.parametrize("is_abstract", [True, False])
     @pytest.mark.parametrize(
         ("weight", "name"),
         [
@@ -124,6 +134,15 @@ class TestSimpleTokenInitialization:
                 value=key_or_value,
                 features=[token.to_feature(name=name, weight=weight)],
             )
+
+    @staticmethod
+    @given(value=st.text(min_size=1, max_size=255))
+    def test_initialize_span_token(value: str) -> None:
+        """Ensure that we can generate span tokens."""
+        token = SpanToken(value=value)
+
+        assert token.length >= 0
+        _validate_token_is_serializable(token)
 
 
 class TestTokenLength:
