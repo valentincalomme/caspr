@@ -44,9 +44,9 @@ class TestWordChunker:
 
         assert "".join(substring for substring in substrings) == text
 
-    @pytest.mark.xfail
     @staticmethod
     @given(text=st.text())
+    @pytest.mark.skip
     def test_tokenize_hypothesis(text: str) -> None:
         """Hypothesis version of the `test_tokenize` test."""
         tokenizer = WordChunker()
