@@ -33,6 +33,8 @@ class Embedder(ABC, nn.Module):
     what the values are.
     """
 
+    __slots__ = ("__size",)
+
     @validate_call(config=ConfigDict(strict=True))
     def __init__(
         self,

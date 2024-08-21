@@ -12,6 +12,8 @@ class Chunker(ABC):
     - What type of tokens each substring becomes
     """
 
+    __slots__ = ()
+
     def __call__(self, text: str) -> Iterable[Token]:
         """Turn text input into an iterable of tokens.
 

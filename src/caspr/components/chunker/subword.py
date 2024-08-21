@@ -8,6 +8,8 @@ from .abc import Chunker
 class SubwordChunker(Chunker):
     """A subword chunker splits text using, for instance, the BPE algorithm."""
 
+    __slots__ = ("__pre_trained_model",)
+
     def __init__(self, *, pre_trained_model: TokenizerModel) -> None:
         """Initialize the chunker with a pre-trained tokenization model.
 
