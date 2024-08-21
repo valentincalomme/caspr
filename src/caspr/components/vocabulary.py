@@ -23,7 +23,7 @@ T = TypeVar("T", bound=Hashable)
 class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
     """A vocabulary is a bidirectional mapping between hashable items and integers."""
 
-    __slots__ = ("__maximum_size", "__is_item_allowed", "__data")
+    __slots__ = ("__data", "__is_item_allowed", "__maximum_size")
 
     @validate_call(config=ConfigDict(strict=True, arbitrary_types_allowed=True))
     def __init__(

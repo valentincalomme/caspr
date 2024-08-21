@@ -18,7 +18,7 @@ class NaiveEmbedder(Embedder):
     different embedding.
     """
 
-    __slots__ = ("__size", "__vocabulary", "__embedding")
+    __slots__ = ("__embedding", "__size", "__vocabulary")
 
     def __init__(self, size: int, vocabulary: Vocabulary[Token] | None = None) -> None:
         """Initialize a NaiveEmbedder instance."""

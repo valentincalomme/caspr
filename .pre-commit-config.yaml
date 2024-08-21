@@ -50,7 +50,7 @@ repos:
     hooks:
       # Lint the code itself
       - id: ruff
-        args: ["--no-fix"]
+        args: ["--no-fix", "--preview"]
         language: system
 
   - repo: https://github.com/pre-commit/mirrors-mypy

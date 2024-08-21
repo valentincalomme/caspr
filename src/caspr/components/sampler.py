@@ -10,7 +10,7 @@ T = TypeVar("T", bound=Hashable)
 class Sampler(Generic[T], Iterator[T]):
     """A sampler object can return objects given particular sampling weights."""
 
-    __slots__ = ("__weights", "__rnd")
+    __slots__ = ("__rnd", "__weights")
 
     @validate_call
     def __init__(
