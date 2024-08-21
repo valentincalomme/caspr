@@ -42,7 +42,7 @@ ci: qa docs test build
 qa:
 	uv run lint-imports
 	uv run ruff check --no-fix --preview ${MODULES}
-	uv run mypy ${MODULES}
+	uv run mypy --incremental ${MODULES}
 
 # Run tests (including doctests) and compute coverage
 test:
