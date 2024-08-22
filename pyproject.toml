@@ -2,6 +2,9 @@
 requires = ["hatchling >= 1.12.0"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "src/caspr/__init__.py"
+
 [project]
 name = "caspr"
 description = "Towards a more natural understanding of language. 👻"
@@ -28,9 +31,6 @@ dynamic = ["version"]
 Homepage = "https://github.com/valentincalomme/caspr"
 Documentation = "https://valentincalomme.github.io/caspr/"
 Repository = "https://github.com/valentincalomme/caspr"
-
-[tool.hatch.version]
-path = "src/caspr/__init__.py"
 
 [tool.uv]
 dev-dependencies = [
