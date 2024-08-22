@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from functools import lru_cache
+from typing import override
 
 from caspr.enums import TokenType
 from caspr.token import Feature, Token
@@ -10,6 +11,7 @@ from .abc import Featurizer
 class SimpleFeaturizer(Featurizer):
     """A simple featurizer generates a simple set of features on the fly."""
 
+    @override
     @staticmethod
     def featurize(token: Token) -> Collection[Feature]:
         """Generate simple features."""

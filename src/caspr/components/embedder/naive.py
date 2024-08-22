@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import override
 
 import torch
 from torch import nn
@@ -33,6 +34,7 @@ class NaiveEmbedder(Embedder):
             embedding_dim=self.size,
         )
 
+    @override
     def forward(self, tokens: Sequence[Token]) -> torch.Tensor:
         """Embed tokens based on their unique hash."""
         embeddings: torch.Tensor = self.__embedding(

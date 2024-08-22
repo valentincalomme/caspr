@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from typing import override
 
 from caspr.patterns import SPLIT_ON_WHITESPACE_PATTERN
 
@@ -8,6 +9,7 @@ from .abc import Chunker
 class WordChunker(Chunker):
     """A naive word tokenizer maps text to word tokens based on whitespaces."""
 
+    @override
     @staticmethod
     def chunk(text: str) -> Iterable[str]:
         """Split text into word tokens by splitting them on whitespaces.

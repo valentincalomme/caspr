@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from typing import override
 
 from tokenizers.models import Model as TokenizerModel
 
@@ -18,6 +19,7 @@ class SubwordChunker(Chunker):
         """
         self.__pre_trained_model = pre_trained_model
 
+    @override
     def chunk(self, text: str) -> Iterable[str]:
         """Split text into subword tokens."""
         yield from (x.value for x in self.__pre_trained_model.tokenize(text))
