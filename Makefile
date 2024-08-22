@@ -39,6 +39,7 @@ upgrade:
 # Run a local CI pipeline
 ci: qa docs test build
 
+# Code quality checks
 qa:
 	uv run lint-imports
 	uv run ruff check --no-fix --preview ${MODULES}
@@ -59,5 +60,6 @@ fix:
 
 #----------------------------------- Utility scripts ----------------------------------#
 
+# Make a wip push without triggering the CI
 wip-push:
 	git add . && git commit -m "wip [no ci]" && git push
