@@ -12,7 +12,7 @@ class Token(BaseModel):
     """Tokens are used to represent inputs, tasks, targets, and features."""
 
     model_config = ConfigDict(
-        frozen=True, strict=True, arbitrary_types_allowed=True, extra="forbid"
+        frozen=True, strict=True, arbitrary_types_allowed=True, extra="forbid",
     )
 
     key: Annotated[str, Field(min_length=1, max_length=255)]

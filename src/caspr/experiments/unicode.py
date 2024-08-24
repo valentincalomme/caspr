@@ -21,7 +21,7 @@ if __name__ == "__main__":
                     character,
                     extract_character_type(character),
                     unicodedata.name(character),
-                ]
+                ],
             )
             for character in unicode_characters
             if (

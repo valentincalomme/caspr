@@ -42,8 +42,8 @@ class NaiveEmbedder(Embedder):
                 [
                     self.__vocabulary.get(token) or self.__vocabulary.add(token)
                     for token in tokens
-                ]
-            )
+                ],
+            ),
         )
         return embeddings
 

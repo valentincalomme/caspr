@@ -1,13 +1,13 @@
 import random
 from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
-from typing import Annotated, Generic, TypeVar
+from typing import Annotated, Self, TypeVar
 
 from pydantic import BeforeValidator, Field, validate_call
 
 T = TypeVar("T", bound=Hashable)
 
 
-class Sampler(Generic[T], Iterator[T]):
+class Sampler(Iterator[T]):
     """A sampler object can return objects given particular sampling weights."""
 
     __slots__ = ("__rnd", "__weights")
@@ -17,7 +17,7 @@ class Sampler(Generic[T], Iterator[T]):
         self,
         items: Annotated[Iterable[T], Field(min_length=1), BeforeValidator(set)],
         *,
-        seed: int | float | str | None = None,
+        seed: float | str | None = None,
     ) -> None:
         self.seed(seed)
         self.__weights: dict[T, float] = {
@@ -32,10 +32,12 @@ class Sampler(Generic[T], Iterator[T]):
 
     def __next__(self) -> T:
         return self.random_generator.choices(
-            list(self.__weights.keys()), list(self.__weights.values()), k=1
+            list(self.__weights.keys()),
+            list(self.__weights.values()),
+            k=1,
         )[0]
 
-    def __iter__(self) -> Iterator[T]:
+    def __iter__(self) -> Self:
         return self
 
     @property
@@ -62,6 +64,6 @@ class Sampler(Generic[T], Iterator[T]):
         """Samples of a batch of `n` items. Duplicates may be returned."""
         return [next(self) for _ in range(n)]
 
-    def seed(self, seed: int | float | str | None = None) -> None:
+    def seed(self, seed: float | str | None = None) -> None:
         """Set, or reset, the seed for this sampler."""
         self.__rnd = random.Random(seed)

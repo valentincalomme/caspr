@@ -39,12 +39,15 @@ class TestSimpleTokenInitialization:
             pytest.param("सूरज पूर्व से उगता है।", id="Hindi characters"),
             pytest.param("太陽は東から昇ります。", id="Japanese characters"),
             pytest.param("太阳从东方升起。", id="Chinese characters"),
-            pytest.param("Ο ήλιος ανατέλλει από την ανατολή.", id="Greek characters"),
+            pytest.param("Ο ήλιος ανατέλλει από την ανατολή.", id="Greek characters"),  # noqa:RUF001
             pytest.param("تشرق الشمس من الشرق.", id="Arabic characters"),
         ],
     )
     def test_simple_init(
-        key_or_value: str, *, is_abstract: bool, add_feature: bool
+        key_or_value: str,
+        *,
+        is_abstract: bool,
+        add_feature: bool,
     ) -> None:
         """Simply check that we can initialize Token objects with the bare minimum.
 
@@ -67,9 +70,9 @@ class TestSimpleTokenInitialization:
                             value=key_or_value,
                             is_abstract=is_abstract,
                             features=[],
-                        ).to_feature()
+                        ).to_feature(),
                     ],
-                ).to_feature()
+                ).to_feature(),
             ]
             * add_feature,
         )
@@ -88,11 +91,17 @@ class TestSimpleTokenInitialization:
     @pytest.mark.parametrize("add_feature", [True, False])
     @given(key_or_value=st.text(min_size=1, max_size=255))
     def test_simple_init_hypothesis(
-        self, key_or_value: str, *, is_abstract: bool, add_feature: bool
+        self,
+        key_or_value: str,
+        *,
+        is_abstract: bool,
+        add_feature: bool,
     ) -> None:
         """Use hypothesis to validate token initialization."""
         self.test_simple_init(
-            key_or_value, is_abstract=is_abstract, add_feature=add_feature
+            key_or_value,
+            is_abstract=is_abstract,
+            add_feature=add_feature,
         )
 
     @staticmethod
@@ -124,7 +133,11 @@ class TestSimpleTokenInitialization:
     )
     @given(key_or_value=st.text(min_size=1, max_size=255))
     def test_init_failure_bad_feature(
-        key_or_value: str, weight: float, name: str, *, is_abstract: bool
+        key_or_value: str,
+        weight: float,
+        name: str,
+        *,
+        is_abstract: bool,
     ) -> None:
         """Checks that invalid initialization of a token object indeed fails."""
         token = Token(key=key_or_value, value=key_or_value, is_abstract=is_abstract)

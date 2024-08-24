@@ -14,15 +14,11 @@
 
 # Root folder files
 !/.gitignore
-!/.importlinter
-!/.mypy.ini
 !/.pre-commit-config.yaml
-!/.ruff.toml
 !/LICENSE
 !/Makefile
 !/mkdocs.yml
 !/pyproject.toml
-!/pytest.ini
 !/README.md
 !/template.env
 !/uv.lock

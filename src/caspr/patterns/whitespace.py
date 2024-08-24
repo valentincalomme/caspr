@@ -2,7 +2,7 @@ import re
 from typing import Final
 
 SPLIT_ON_WHITESPACE_PATTERN: Final[re.Pattern[str]] = re.compile(
-    r"(\s|[^\w\s]|[^\W_]+)"
+    r"(\s|[^\w\s]|[^\W_]+)",
 )
 r"""Pattern used to split on whitespaces.
 
