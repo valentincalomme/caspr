@@ -5,6 +5,11 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "src/caspr/__init__.py"
 
+[project.urls]
+Homepage = "https://github.com/valentincalomme/caspr"
+Documentation = "https://valentincalomme.github.io/caspr/"
+Repository = "https://github.com/valentincalomme/caspr"
+
 [project]
 name = "caspr"
 description = "Towards a more natural understanding of language. 👻"
@@ -41,11 +46,6 @@ dev-dependencies = [
 ]
 [project.scripts]
 caspr = "caspr.cli.application:app"
-
-[project.urls]
-Homepage = "https://github.com/valentincalomme/caspr"
-Documentation = "https://valentincalomme.github.io/caspr/"
-Repository = "https://github.com/valentincalomme/caspr"
 
 [tool.pytest.ini_options]
 minversion = "6.0"
