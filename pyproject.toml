@@ -138,7 +138,6 @@ docstring-code-format = true
 # Code in docstrings should also be formatted
 
 [tool.ruff.lint]
-
 select = ["ALL"]
 # By default, we want all rules to be enabled
 
