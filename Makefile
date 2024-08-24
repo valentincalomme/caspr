@@ -30,6 +30,7 @@ lock:
 # Upgrade all dependencies given the dependency constraints
 upgrade:
 	uv lock --upgrade
+	uv run pre-commit autoupgrade
 	make install
 
 #------------------------------------- CI scripts -------------------------------------#
