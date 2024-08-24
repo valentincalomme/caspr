@@ -121,6 +121,10 @@ dependencies = [
     { name = "sqlmodel" },
     { name = "torch" },
     { name = "transformers" },
+]
+
+[package.optional-dependencies]
+cli = [
     { name = "typer" },
 ]
 
@@ -146,7 +150,7 @@ requires-dist = [
     { name = "sqlmodel", specifier = ">=0.0.21" },
     { name = "torch", specifier = ">=2.4.0" },
     { name = "transformers", specifier = ">=4.44.1" },
-    { name = "typer", specifier = ">=0.12.3" },
+    { name = "typer", marker = "extra == 'cli'", specifier = ">=0.12.3" },
 ]
 
 [package.metadata.requires-dev]

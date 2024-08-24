@@ -8,11 +8,9 @@
 # But don't ignore directories
 !**/
 
-# We never want to ignore .keep files (and by extension, the directories they reside in)
+# We never want to ignore .keep or .gitignore files, and the directories they reside in
 !**/.keep
-
-# We want to ignore the .venv folder
-.venv
+!**/.gitignore
 
 # Root folder files
 !/.gitignore

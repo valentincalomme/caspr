@@ -2,9 +2,9 @@
 [importlinter]
 
 root_packages =
-    src.caspr
-    src.cli
+    caspr
     tests
+
 include_external_packages = true
 
 [importlinter:contracts:cli-independent-from-core-code]
@@ -12,14 +12,12 @@ name = Application should maintain a layered architecture.
 type = layers
 layers =
     tests
-    cli
     caspr
 
 [importlinter:contracts:test-dependencies-forbidden-in-other-modules]
 name = Test dependencies may not be imported by other modules than the tests module.
 type = forbidden
 source_modules =
-    cli
     caspr
 forbidden_modules =
     pytest
@@ -27,30 +25,32 @@ forbidden_modules =
     hypothesis
 
 [importlinter:contracts:cli-dependencies-forbidden-in-source-code]
-name = CLI dependencies may not be imported by the core module.
+name = CLI dependencies should only be imported by the cli module.
 type = forbidden
 source_modules =
     caspr
 forbidden_modules =
     typer
+ignore_imports =
+    caspr.cli.* -> typer
 
 [importlinter:contracts:qa-dependencies-forbidden-in-source-code]
 name = QA dependencies may not be imported by the core module.
 type = forbidden
 source_modules =
     caspr
-    cli
     tests
 forbidden_modules =
     mypy
     ruff
+    pre-commit
+    import-linter
 
 [importlinter:contracts:docs-dependencies-forbidden-in-source-code]
 name = Docs dependencies may not be imported by the core module.
 type = forbidden
 source_modules =
     caspr
-    cli
     tests
 forbidden_modules =
     mkdocs-material
@@ -65,14 +65,3 @@ forbidden_modules =
     pymdown-extensions
     regex
     requests
-
-
-[importlinter:contracts:dev-dependencies-forbidden-in-source-code]
-name = Dev dependencies may not be imported by the core module.
-type = forbidden
-source_modules =
-    caspr
-
-forbidden_modules =
-    pre-commit
-    import-linter
