@@ -149,7 +149,7 @@ requires-dist = [
     { name = "python-dotenv", specifier = ">=1.0.1" },
     { name = "sqlmodel", specifier = ">=0.0.21" },
     { name = "torch", specifier = ">=2.4.0" },
-    { name = "transformers", specifier = ">=4.44.1" },
+    { name = "transformers", specifier = ">=4.44.2" },
     { name = "typer", marker = "extra == 'cli'", specifier = ">=0.12.3" },
 ]
 
@@ -157,12 +157,12 @@ requires-dist = [
 dev = [
     { name = "hypothesis", specifier = ">=6.111.1" },
     { name = "import-linter", specifier = ">=2.0" },
-    { name = "mkdocs-material", specifier = ">=9.5.31" },
+    { name = "mkdocs-material", specifier = ">=9.5.33" },
     { name = "mypy", specifier = ">=1.11.1" },
     { name = "pre-commit", specifier = ">=3.8.0" },
     { name = "pytest", specifier = ">=8.3.2" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
-    { name = "ruff", specifier = ">=0.6.1" },
+    { name = "ruff", specifier = ">=0.6.2" },
 ]
 
 [[package]]

@@ -2,9 +2,6 @@
 requires = ["hatchling >= 1.12.0"]
 build-backend = "hatchling.build"
 
-[tool.hatch.version]
-path = "src/caspr/__init__.py"
-
 [project]
 name = "caspr"
 description = "Towards a more natural understanding of language. 👻"
@@ -22,31 +19,35 @@ dependencies = [
     "python-dotenv   >=   1.0.1",
     "sqlmodel >= 0.0.21",
     "torch >= 2.4.0",
-    "transformers >= 4.44.1",
+    "transformers >= 4.44.2",
 ]
 
 [project.optional-dependencies]
 cli = ["typer >= 0.12.3"]
 
+[tool.uv]
+dev-dependencies = [
+    "hypothesis >= 6.111.1",
+    "import-linter >= 2.0",
+    "mkdocs-material >= 9.5.33",
+    "mypy >= 1.11.1",
+    "pre-commit >= 3.8.0",
+    "pytest >= 8.3.2",
+    "pytest-cov >= 5.0.0",
+    "ruff >= 0.6.2",
+]
 [project.scripts]
 caspr = "caspr.cli.application:app"
+
+[tool.hatch.version]
+path = "src/caspr/__init__.py"
 
 [project.urls]
 Homepage = "https://github.com/valentincalomme/caspr"
 Documentation = "https://valentincalomme.github.io/caspr/"
 Repository = "https://github.com/valentincalomme/caspr"
 
-[tool.uv]
-dev-dependencies = [
-    # docs
-    "mkdocs-material >= 9.5.31",
-    # test
-    "hypothesis >= 6.111.1",
-    "pytest >= 8.3.2",
-    "pytest-cov >= 5.0.0",
-    # qa
-    "import-linter >= 2.0",
-    "mypy >= 1.11.1",
-    "pre-commit >= 3.8.0",
-    "ruff >= 0.6.1",
-]
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra -q"
+testpaths = ["tests", "integration"]
