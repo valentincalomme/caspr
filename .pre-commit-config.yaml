@@ -1,10 +1,5 @@
 fail_fast: true
 repos:
-  - repo: https://github.com/google/yamlfmt
-    rev: v0.10.0
-    hooks:
-      # Format yaml files
-      - id: yamlfmt
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.1
     hooks:
@@ -64,4 +59,12 @@ repos:
     hooks:
       - id: mypy
         # These
-        additional_dependencies: ["bidict == 0.23.1", "hypothesis == 6.111.1", "pydantic == 2.8.2", "pytest == 8.3.2", "torch == 2.4.0", "typer == 0.12.4"]
+        additional_dependencies:
+          [
+            "bidict == 0.23.1",
+            "hypothesis == 6.111.1",
+            "pydantic == 2.8.2",
+            "pytest == 8.3.2",
+            "torch == 2.4.0",
+            "typer == 0.12.4",
+          ]
