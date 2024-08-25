@@ -18,6 +18,7 @@ init: install
 # Installs main and dev dependencies
 install:
 	uv sync --all-extras --dev --locked
+	uv run pre-commit install --install-hooks
 
 # Build the package
 build:
