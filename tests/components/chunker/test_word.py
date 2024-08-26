@@ -48,7 +48,7 @@ class TestWordChunker:
 
     @staticmethod
     @given(text=st.text())
-    @pytest.mark.skip
+    @pytest.mark.xfail(reason="Known bug.")
     def test_tokenize_hypothesis(text: str) -> None:
         """Hypothesis version of the `test_tokenize` test."""
         tokenizer = WordChunker()
