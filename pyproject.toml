@@ -49,6 +49,7 @@ dev-dependencies = [
     "mkdocs-material >= 9.5.33",
     "mypy >= 1.11.2",
     "pre-commit >= 3.8.0",
+    "pyright>=1.1.377",
     "pytest >= 8.3.2",
     "pytest-cov >= 5.0.0",
     "ruff >= 0.6.2",
@@ -153,6 +154,9 @@ ignore = [
     "D107", # in `__init__`
     # Pseudo-random generators aren't a security risk for this application
     "S311",
+    # Compatibility with the formatter
+    "COM812",
+    "ISC001",
 ]
 
 # The following codes aren't ignored, but their fixes are disabled

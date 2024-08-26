@@ -45,7 +45,7 @@ class Embedder(ABC, nn.Module):
         Args:
             size (StrictlyPositiveInteger): Dimensionality of the embeddings.
         """
-        super().__init__()  # Required by PyTorch
+        super(nn.Module, self).__init__()  # Required by PyTorch
         self.__size = size
 
     @property

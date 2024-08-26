@@ -22,7 +22,9 @@ class TestWordChunker:
             pytest.param("", [], id="empty string"),
             pytest.param("   ", [" ", " ", " "], id="multiple whitespaces"),
             pytest.param(
-                "Hello world.", ["Hello", " ", "world", "."], id="sanity check",
+                "Hello world.",
+                ["Hello", " ", "world", "."],
+                id="sanity check",
             ),
             pytest.param(
                 "I contain emojis 👻",

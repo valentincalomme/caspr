@@ -1,5 +1,6 @@
 """Utilities regarding unicode characters."""
 
+'''
 import string
 import unicodedata
 from collections.abc import Generator
@@ -38,3 +39,4 @@ def __script_checks(
     yield "LINEAR B" in name, "LINEAR-B_CHARACTER"
     yield "LETTER" in name, name.split()[0] + "_CHARACTER"
     yield "CJK UNIFIED IDEOGRAPH" in name, "CJK_CHARACTER"
+'''

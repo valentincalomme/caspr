@@ -12,8 +12,14 @@ class Token(BaseModel):
     """Tokens are used to represent inputs, tasks, targets, and features."""
 
     model_config = ConfigDict(
-        frozen=True, strict=True, arbitrary_types_allowed=True, extra="forbid",
+        frozen=True,
+        strict=True,
+        arbitrary_types_allowed=True,
+        extra="forbid",
     )
+
+    def __hash__(self) -> int:
+        return hash(self.model_dump_json())
 
     key: Annotated[str, Field(min_length=1, max_length=255)]
     """Key representing the token's type. For instance `subword`."""
@@ -22,9 +28,10 @@ class Token(BaseModel):
     """The token's value. For instance, a word, a character, a digit, etc."""
 
     features: list[Feature] = Field(default_factory=list)
-    """Set of features attached to the token. Allowed to be empty.
+    """List of features attached to the token. Allowed to be empty.
 
-    NOTE: Only features with non-zero weight are kept.
+    NOTE: Features with zero weights are ignored in practice but are allowed.
+    NOTE: Duplicate features shouldn't be passed, but are technically allowed.
     """
 
     is_abstract: bool = False

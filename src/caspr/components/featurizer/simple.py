@@ -12,8 +12,7 @@ class SimpleFeaturizer(Featurizer):
     """A simple featurizer generates a simple set of features on the fly."""
 
     @override
-    @staticmethod
-    def featurize(token: Token) -> Collection[Feature]:
+    def featurize(self, token: Token) -> Collection[Feature]:
         """Generate simple features."""
         return __featurize(token)
 

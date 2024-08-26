@@ -46,6 +46,7 @@ qa:
 	uv run lint-imports
 	uv run ruff check --no-fix --preview ${MODULES}
 	uv run mypy --incremental ${MODULES}
+	uv run pyright
 
 # Run tests (including doctests) and compute coverage
 test:
