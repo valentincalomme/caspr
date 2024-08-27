@@ -7,11 +7,7 @@ from typing import TYPE_CHECKING, TypeVar
 from bidict import BidirectionalMapping, MutableBidirectionalMapping, bidict
 from pydantic import ConfigDict, validate_call
 
-from caspr.errors.vocabulary import (
-    InvalidVocabularyIndexError,
-    InvalidVocabularyItemError,
-    MaximumSizeExceededError,
-)
+from caspr.errors import CasprError
 from caspr.types import PositiveInteger, StrictlyPositiveInteger
 
 if TYPE_CHECKING:
@@ -129,3 +125,26 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
         self.__data[item] = len(self)
 
         return self.__data[item]
+
+
+class MaximumSizeExceededError(CasprError):
+    """Raise when adding an item to a vocabulary that has reached its maximum size."""
+
+    def __init__(self, size: int, /) -> None:
+        message = (
+            "Attempted to add an item to a vocabulary that has already reached its"
+            f" maximum size: {size=}"
+        )
+        super().__init__(message)
+
+
+class InvalidVocabularyItemError(CasprError):
+    """Raise when attempting to add an invalid item to a vocabulary."""
+
+    def __init__(self, item: Hashable, /) -> None:
+        message = f"{item=} is an invalid vocabulary item."
+        super().__init__(message)
+
+
+class InvalidVocabularyIndexError(CasprError):
+    """Raise when an index isn't between 0 and the vocabulary size."""

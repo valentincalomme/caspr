@@ -1,8 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Collection
 
-from caspr.errors import FeatureError
-from caspr.token import Feature, Token
+from caspr.token import Feature, FeatureError, Token
 
 
 class Featurizer(ABC):

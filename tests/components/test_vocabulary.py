@@ -3,8 +3,11 @@ import sys
 import pytest
 from pydantic import ValidationError
 
-from caspr.components.vocabulary import Vocabulary
-from caspr.errors.vocabulary import InvalidVocabularyItemError, MaximumSizeExceededError
+from caspr.components.vocabulary import (
+    InvalidVocabularyItemError,
+    MaximumSizeExceededError,
+    Vocabulary,
+)
 
 
 class TestVocabulary:

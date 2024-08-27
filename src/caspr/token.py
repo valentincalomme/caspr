@@ -6,6 +6,7 @@ from typing import Annotated, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field
 
 from caspr.enums import TokenType
+from caspr.errors import CasprError
 
 
 class Token(BaseModel):
@@ -97,3 +98,7 @@ class Feature(NamedTuple):
 
 
 SpanToken = partial(Token, key=TokenType.SPAN, features=[], is_abstract=False)
+
+
+class FeatureError(CasprError):
+    """Raise when a feature-related error occurs."""
