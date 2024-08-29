@@ -7,6 +7,8 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "src/caspr/__init__.py"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/caspr"]
 #---------------------------------- Project Settings ----------------------------------#
 
 [project.urls]
