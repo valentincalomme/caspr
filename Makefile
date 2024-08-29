@@ -32,7 +32,7 @@ lock:
 upgrade:
 	uv lock --upgrade
 	make install
-	@if ! git diff --exit-code uv.lock; then \
+	@if ! git diff --exit-code --quiet uv.lock; then \
 		uv run pre-commit autoupdate; \
 		fi
 

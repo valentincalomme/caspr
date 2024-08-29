@@ -54,7 +54,7 @@ repos:
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.6.2
+    rev: v0.6.3
     hooks:
       # Lint the code itself
       - id: ruff
