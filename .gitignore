@@ -13,7 +13,6 @@
 !**/.gitignore
 
 # Root folder files
-!/.gitignore
 !/.pre-commit-config.yaml
 !/LICENSE
 !/Makefile
@@ -22,19 +21,3 @@
 !/README.md
 !/template.env
 !/uv.lock
-
-# Github related settings
-!/.github/**/*.yml
-
-# data
-!/data/**/*.md
-
-# docs
-!/docs/**/*.md
-
-# source code
-!/src/**/*.py
-!/src/**/py.typed
-
-# tests
-!/tests/**/*.py
