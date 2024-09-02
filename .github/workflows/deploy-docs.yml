@@ -36,6 +36,6 @@ jobs:
           restore-keys: |
             mkdocs-material-
 
-      - run: pip install mkdocs-material==9.5.33
+      - run: pip install mkdocs-material==9.5.34
 
       - run: mkdocs gh-deploy --force --strict
