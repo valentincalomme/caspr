@@ -21,7 +21,7 @@ jobs:
         python-version:
           - "3.12"
         uv-version:
-          - "0.4.2"
+          - "0.4.4"
 
     env:
       # Configure a constant location for the uv cache
