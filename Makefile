@@ -22,7 +22,7 @@ install:
 
 # Build the package
 build:
-	uvx --from build pyproject-build --installer uv
+	uv build
 
 # Lock the dependency versions
 lock:
