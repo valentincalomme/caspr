@@ -146,25 +146,25 @@ requires-dist = [
     { name = "bidict", specifier = ">=0.23.1" },
     { name = "datasets", specifier = ">=2.21.0" },
     { name = "lightning", specifier = ">=2.4.0" },
-    { name = "pydantic", specifier = ">=2.8.2" },
+    { name = "pydantic", specifier = ">=2.9.0" },
     { name = "python-dotenv", specifier = ">=1.0.1" },
-    { name = "sqlmodel", specifier = ">=0.0.21" },
-    { name = "torch", specifier = ">=2.4.0" },
+    { name = "sqlmodel", specifier = ">=0.0.22" },
+    { name = "torch", specifier = ">=2.4.1" },
     { name = "transformers", specifier = ">=4.44.2" },
     { name = "typer", marker = "extra == 'cli'", specifier = ">=0.12.5" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "hypothesis", specifier = ">=6.111.1" },
+    { name = "hypothesis", specifier = ">=6.112.0" },
     { name = "import-linter", specifier = ">=2.0" },
-    { name = "mkdocs-material", specifier = ">=9.5.33" },
+    { name = "mkdocs-material", specifier = ">=9.5.34" },
     { name = "mypy", specifier = ">=1.11.2" },
     { name = "pre-commit", specifier = ">=3.8.0" },
-    { name = "pyright", specifier = ">=1.1.377" },
+    { name = "pyright", specifier = ">=1.1.379" },
     { name = "pytest", specifier = ">=8.3.2" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
-    { name = "ruff", specifier = ">=0.6.2" },
+    { name = "ruff", specifier = ">=0.6.4" },
 ]
 
 [[package]]
