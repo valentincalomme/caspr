@@ -13,7 +13,7 @@ MODULES = ${SRC_DIR} ${TESTS_DIR}
 .PHONY: init install build lock upgrade
 
 # Run this command to setup the project
-init: install
+init: install build
 
 # Installs main and dev dependencies
 install:
