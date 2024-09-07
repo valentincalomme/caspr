@@ -4,6 +4,8 @@ from hypothesis import strategies as st
 
 from caspr.components.chunker import CharacterChunker
 
+from .utils import validate_chunking
+
 
 class TestCharacterChunker:
     """Tests related to the CharacterChunker object."""
@@ -18,7 +20,7 @@ class TestCharacterChunker:
         "text",
         [
             pytest.param("", id="empty string"),
-            pytest.param(r"\s" * 3, id="multiple whitespaces"),
+            pytest.param(" " * 3, id="multiple whitespaces"),
             pytest.param("Hello world.", id="sanity check"),
             pytest.param("I contain emojis 👻", id="emoji"),
         ],
@@ -30,12 +32,9 @@ class TestCharacterChunker:
         - All tokens should have length 1, since they are characters.
         - Reconstructing the original string should be possible.
         """
-        tokenizer = CharacterChunker()
-        substrings = list(tokenizer.chunk(text))
-
-        assert len(substrings) == len(text)
-        assert all(len(substring) == 1 for substring in substrings)
-        assert "".join(substring for substring in substrings) == text
+        chunker = CharacterChunker()
+        chunks = list(validate_chunking(chunker=chunker, text=text))
+        assert len(chunks) == len(text)
 
     @given(text=st.text())
     def test_tokenize_hypothesis(self, text: str) -> None:

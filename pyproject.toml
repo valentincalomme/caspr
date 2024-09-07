@@ -176,6 +176,7 @@ unfixable = [
     "F401",
     # Don't accidentally delete an import on save
     # https://docs.astral.sh/ruff/rules/unused-import/
+    "RUF100",
 ]
 
 [tool.ruff.lint.flake8-builtins]
@@ -207,3 +208,6 @@ convention = "google"
 #
 # Below is a description of what Google-style docstrings look like
 # https://google.github.io/styleguide/pyguide.html
+
+[tool.pyright]
+strict = ["**/*.py"]

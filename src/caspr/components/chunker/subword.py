@@ -3,7 +3,7 @@ from typing import override
 
 from tokenizers.models import Model as TokenizerModel
 
-from .abc import Chunker
+from .base import Chunker
 
 
 class SubwordChunker(Chunker):
@@ -15,11 +15,11 @@ class SubwordChunker(Chunker):
         """Initialize the chunker with a pre-trained tokenization model.
 
         Args:
-            pre_trained_model (Model): Pre-trained tokenization model.
+            pre_trained_model: Pre-trained tokenization model.
         """
         self.__pre_trained_model = pre_trained_model
 
     @override
     def chunk(self, text: str) -> Iterable[str]:
         """Split text into subword tokens."""
-        yield from (x.value for x in self.__pre_trained_model.tokenize(text))
+        yield from (token.value for token in self.__pre_trained_model.tokenize(text))  # pyright: ignore [reportUnknownMemberType, reportUnknownVariableType]

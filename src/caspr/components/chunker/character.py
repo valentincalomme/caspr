@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import override
 
-from .abc import Chunker
+from .base import Chunker
 
 
 class CharacterChunker(Chunker):

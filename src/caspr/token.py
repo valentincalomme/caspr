@@ -23,7 +23,7 @@ class Token(BaseModel):
         return hash(self.model_dump_json())
 
     key: Annotated[str, Field(min_length=1, max_length=255)]
-    """Key representing the token's type. For instance `subword`."""
+    """Key representing the token's type. For instance `span`."""
 
     value: Annotated[str, Field(min_length=1, max_length=255)]
     """The token's value. For instance, a word, a character, a digit, etc."""
@@ -62,13 +62,11 @@ class Feature(NamedTuple):
     name: Annotated[str, Field(min_length=1, max_length=255)]
     """What the feature represents, e.g. `INPUT_LANGUAGE`.
 
-    Setting a name is optional. If no name is passed, the token's key is used.
-
     If we are performing machine translation, and we would like to fine-tune on a
     particular language pair, it may be helpful to provide the task token with features
     representing the input and target languages. Since the language tokens would have
     the same keys, it is helpful there to provide them with a name to differentiate the
-    input language from the target language.
+    input from the target language.
     """
 
     weight: Annotated[float, Field(ge=0, allow_inf_nan=False)]
@@ -95,9 +93,14 @@ class Feature(NamedTuple):
     """
 
     token: Token
+    """The 'value' of the feature, which is a token itself.
+
+    A feature may have a token that itself has features.
+    """
 
 
 SpanToken = partial(Token, key=TokenType.SPAN, features=[], is_abstract=False)
+"""A span token represents a span of text, typically used for inputs."""
 
 
 class FeatureError(CasprError):

@@ -6,6 +6,8 @@ from hypothesis import strategies as st
 
 from caspr.components.chunker import WordChunker
 
+from .utils import validate_chunking
+
 
 class TestWordChunker:
     """Tests related to the WordChunker object."""
@@ -20,15 +22,15 @@ class TestWordChunker:
         ("text", "expected"),
         [
             pytest.param("", [], id="empty string"),
-            pytest.param("   ", [" ", " ", " "], id="multiple whitespaces"),
+            pytest.param(" " * 3, [" ", " ", " "], id="multiple whitespaces"),
             pytest.param(
-                "Hello world.",
-                ["Hello", " ", "world", "."],
+                "Hello  world.",
+                ["Hello", " ", " ", "world", "."],
                 id="sanity check",
             ),
             pytest.param(
-                "I contain emojis 👻",
-                ["I", " ", "contain", " ", "emojis", " ", "👻"],
+                "I contain emojis 👻!",
+                ["I", " ", "contain", " ", "emojis", " ", "👻", "!"],
                 id="emoji",
             ),
         ],
@@ -40,18 +42,11 @@ class TestWordChunker:
         - All tokens should have length 1, since they are characters.
         - Reconstructing the original string should be possible.
         """
-        tokenizer = WordChunker()
-        substrings = list(tokenizer.chunk(text))
-        assert substrings == list(expected)
-
-        assert "".join(substring for substring in substrings) == text
+        chunks = list(validate_chunking(chunker=WordChunker(), text=text))
+        assert chunks == expected
 
     @staticmethod
     @given(text=st.text())
-    @pytest.mark.xfail(reason="Known bug.")
     def test_tokenize_hypothesis(text: str) -> None:
         """Hypothesis version of the `test_tokenize` test."""
-        tokenizer = WordChunker()
-        substrings = list(tokenizer.chunk(text))
-
-        assert "".join(substring for substring in substrings) == text
+        validate_chunking(chunker=WordChunker(), text=text)

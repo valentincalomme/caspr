@@ -7,7 +7,7 @@ from pydantic import validate_call
 from caspr.errors import CasprError
 from caspr.types import PositiveInteger, StrictlyPositiveInteger
 
-from .abc import Chunker
+from .base import Chunker
 
 
 class WindowChunker(Chunker):

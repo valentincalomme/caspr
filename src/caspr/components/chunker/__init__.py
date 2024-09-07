@@ -6,7 +6,7 @@ There are 3 main types of chunkers:
 - Subword-based
 """
 
-from .abc import Chunker
+from .base import Chunker
 from .character import CharacterChunker
 from .word import WordChunker
 

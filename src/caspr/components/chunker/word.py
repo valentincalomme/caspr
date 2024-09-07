@@ -3,7 +3,7 @@ from typing import override
 
 from caspr.patterns import SPLIT_ON_WHITESPACE_PATTERN
 
-from .abc import Chunker
+from .base import Chunker
 
 
 class WordChunker(Chunker):
@@ -11,16 +11,6 @@ class WordChunker(Chunker):
 
     @override
     def chunk(self, text: str) -> Iterable[str]:
-        """Split text into word tokens by splitting them on whitespaces.
-
-        Whether whitespaces are returned is controlled by the `return_whitespaces`
-        property of the chunker.
-
-        Args:
-            text (str): Input string.
-
-        Returns:
-            Iterable[Token]: Iterable of tokens.
-        """
+        """Split text into word tokens by splitting them on whitespaces."""
         # Slower than `text.split()` but returns the whitespaces in between
         yield from SPLIT_ON_WHITESPACE_PATTERN.findall(text)
