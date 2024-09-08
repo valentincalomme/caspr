@@ -8,10 +8,12 @@ There are 3 main types of chunkers:
 
 from .base import Chunker
 from .character import CharacterChunker
+from .subword import SubwordChunker
 from .word import WordChunker
 
 __all__ = [
     "CharacterChunker",
     "Chunker",
+    "SubwordChunker",
     "WordChunker",
 ]
