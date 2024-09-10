@@ -5,7 +5,7 @@ from typing import override
 from caspr.enums import TokenType
 from caspr.token import Feature, Token
 
-from .abc import Featurizer
+from .base import Featurizer
 
 
 class SimpleFeaturizer(Featurizer):

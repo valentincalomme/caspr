@@ -7,7 +7,7 @@ from torch import nn
 from caspr.components.vocabulary import Vocabulary
 from caspr.token import Token
 
-from .abc import Embedder
+from .base import Embedder
 
 DEFAULT = "DEFAULT"
 
