@@ -95,7 +95,12 @@ warn_unreachable = true
 [[tool.mypy.overrides]]
 module = "tokenizers.*"
 ignore_missing_imports = true
-# The tokenizer package doesn't have type hints
+# The tokenizers package doesn't have type hints
+
+[[tool.mypy.overrides]]
+module = "datasets.*"
+ignore_missing_imports = true
+# The datasets package doesn't have type hints
 
 [tool.pydantic-mypy]
 init_typed = false
@@ -208,6 +213,3 @@ convention = "google"
 #
 # Below is a description of what Google-style docstrings look like
 # https://google.github.io/styleguide/pyguide.html
-
-[tool.pyright]
-strict = ["**/*.py"]
