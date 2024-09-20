@@ -164,7 +164,7 @@ dev = [
     { name = "pyright", specifier = ">=1.1.379" },
     { name = "pytest", specifier = ">=8.3.2" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
-    { name = "ruff", specifier = ">=0.6.5" },
+    { name = "ruff", specifier = ">=0.6.6" },
 ]
 
 [[package]]

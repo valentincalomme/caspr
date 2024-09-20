@@ -3,6 +3,13 @@ default_language_version:
   python: python3.12
 
 repos:
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    # uv version.
+    rev: 0.4.13
+    hooks:
+      # Compile requirements
+      - id: uv-lock
+
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.1
     hooks:
