@@ -13,11 +13,14 @@ MODULES = ${SRC_DIR} ${TESTS_DIR}
 .PHONY: init install build lock upgrade
 
 # Run this command to setup the project
-init: install build
+init: install install-pre-commit build
 
 # Installs main and dev dependencies
 install:
 	uv sync --all-extras --dev --locked
+
+# Install pre-commit hooks
+install-pre-commit:
 	uv run pre-commit install --install-hooks
 
 # Build the package
