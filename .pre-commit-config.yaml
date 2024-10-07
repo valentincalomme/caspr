@@ -17,7 +17,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v5.0.0
     hooks:
       # Makes sure that no large files are added to the repository by mistake
       # By default, this means 500KB per file
@@ -61,7 +61,7 @@ repos:
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.6.8
+    rev: v0.6.9
     hooks:
       # Lint the code itself
       - id: ruff
