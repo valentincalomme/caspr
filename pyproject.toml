@@ -62,6 +62,7 @@ dev-dependencies = [
     "pytest-cov >= 5.0.0",
     "ruff >= 0.6.9",
 ]
+index-strategy = "unsafe-best-match"
 extra-index-url = ["https://download.pytorch.org/whl/cpu"]
 
 #--------------------------------------------------------------------------------------#
