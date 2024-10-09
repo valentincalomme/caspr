@@ -21,7 +21,7 @@ jobs:
         python-version:
           - "3.12"
         uv-version:
-          - "0.4.19"
+          - "0.4.20"
 
     runs-on: ${{ matrix.os }}-latest
 

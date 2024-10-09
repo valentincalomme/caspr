@@ -28,7 +28,6 @@ license = "MIT"
 readme = "README.md"
 dynamic = ["version"]
 
-requires-python = ">= 3.12"
 dependencies = [
     "bidict >= 0.23.1",
     "datasets >= 3.0.0",
@@ -36,9 +35,12 @@ dependencies = [
     "pydantic >= 2.9.0",
     "python-dotenv >= 1.0.1",
     "sqlmodel >= 0.0.22",
-    "torch >= 2.4.1",
+    "torch==2.4.1 ; sys_platform == 'darwin'",
+    "torch==2.4.1+cpu ;  sys_platform != 'darwin'",
     "transformers >= 4.44.2",
 ]
+
+requires-python = ">= 3.12"
 
 [project.optional-dependencies]
 cli = ["typer >= 0.12.5"]
@@ -60,6 +62,7 @@ dev-dependencies = [
     "pytest-cov >= 5.0.0",
     "ruff >= 0.6.9",
 ]
+extra-index-url = ["https://download.pytorch.org/whl/cpu"]
 
 #--------------------------------------------------------------------------------------#
 
