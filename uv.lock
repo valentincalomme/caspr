@@ -147,26 +147,26 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bidict", specifier = ">=0.23.1" },
-    { name = "datasets", specifier = ">=3.0.0" },
+    { name = "datasets", specifier = ">=3.0.1" },
     { name = "lightning", specifier = ">=2.4.0" },
-    { name = "pydantic", specifier = ">=2.9.0" },
+    { name = "pydantic", specifier = ">=2.9.2" },
     { name = "python-dotenv", specifier = ">=1.0.1" },
     { name = "sqlmodel", specifier = ">=0.0.22" },
     { name = "torch", marker = "sys_platform != 'darwin'", specifier = "==2.4.1+cpu" },
     { name = "torch", marker = "sys_platform == 'darwin'", specifier = "==2.4.1" },
-    { name = "transformers", specifier = ">=4.44.2" },
+    { name = "transformers", specifier = ">=4.45.2" },
     { name = "typer", marker = "extra == 'cli'", specifier = ">=0.12.5" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "hypothesis", specifier = ">=6.112.4" },
-    { name = "import-linter", specifier = ">=2.0" },
-    { name = "mkdocs-material", specifier = ">=9.5.34" },
+    { name = "hypothesis", specifier = ">=6.113.0" },
+    { name = "import-linter", specifier = ">=2.1" },
+    { name = "mkdocs-material", specifier = ">=9.5.39" },
     { name = "mypy", specifier = ">=1.11.2" },
-    { name = "pre-commit", specifier = ">=4.0.0" },
-    { name = "pyright", specifier = ">=1.1.379" },
-    { name = "pytest", specifier = ">=8.3.2" },
+    { name = "pre-commit", specifier = ">=4.0.1" },
+    { name = "pyright", specifier = ">=1.1.383" },
+    { name = "pytest", specifier = ">=8.3.3" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
     { name = "ruff", specifier = ">=0.6.9" },
 ]
