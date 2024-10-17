@@ -5,7 +5,7 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.4.21
+    rev: 0.4.22
     hooks:
       # Compile requirements
       - id: uv-lock
@@ -68,14 +68,14 @@ repos:
         args: ["--no-fix", "--preview"]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.11.2
+    rev: v1.12.0
     # Lint types
     hooks:
       - id: mypy
         language: system
 
   - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.384
+    rev: v1.1.385
     hooks:
       - id: pyright
         language: system
