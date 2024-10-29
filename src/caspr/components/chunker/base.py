@@ -8,8 +8,8 @@ class Chunker(ABC):
     """A chunker is responsible to parse strings into sequences of tokens.
 
     A chunker has essentially two responsibilities:
-    - How to split the string into substrings
-    - What type of tokens each substring becomes
+    - Splitting the string into substrings
+    - Turning each substring into a concrete Token instance
     """
 
     __slots__ = ()
@@ -24,4 +24,4 @@ class Chunker(ABC):
 
     @abstractmethod
     def chunk(self, text: str) -> Iterable[str]:
-        """Turn text input into an iterable of tokens."""
+        """Turn text input into an iterable of substrings."""
