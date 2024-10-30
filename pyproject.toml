@@ -22,7 +22,7 @@ Repository = "https://github.com/valentincalomme/caspr"
 
 [project]
 name = "caspr"
-description = "Towards a more natural understanding of language. 👻"
+description = "Towards a more natural understanding of language."
 authors = [{ name = "Valentin Calomme", email = "info@valentincalomme.com" }]
 license = "MIT"
 readme = "README.md"
