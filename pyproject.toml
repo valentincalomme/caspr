@@ -178,6 +178,8 @@ ignore = [
     # Compatibility with the formatter
     "COM812",
     "ISC001",
+    # Docstrings are allowed to start on the first or second line
+    "D212",
 ]
 
 # The following codes aren't ignored, but their fixes are disabled

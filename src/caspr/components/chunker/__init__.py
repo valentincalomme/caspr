@@ -1,6 +1,7 @@
 """Module containing various implementations of the Chunker protocol.
 
 There are 3 main types of chunkers:
+
 - Word-based
 - Character-based
 - Subword-based
