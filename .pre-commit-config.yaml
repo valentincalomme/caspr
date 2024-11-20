@@ -5,7 +5,7 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.5.2
+    rev: 0.5.3
     hooks:
       # Compile requirements
       - id: uv-lock
