@@ -5,13 +5,13 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.5.13
+    rev: 0.5.16
     hooks:
       # Compile requirements
       - id: uv-lock
 
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.5
+    rev: v1.7.6
     hooks:
       # Lint github actions configuration files
       - id: actionlint
@@ -61,7 +61,7 @@ repos:
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.5
+    rev: v0.9.0
     hooks:
       # Lint the code itself
       - id: ruff
