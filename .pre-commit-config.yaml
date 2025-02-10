@@ -5,7 +5,7 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.5.27
+    rev: 0.5.29
     hooks:
       # Compile requirements
       - id: uv-lock
@@ -54,21 +54,21 @@ repos:
       - id: checkmake
 
   - repo: https://github.com/seddonym/import-linter
-    rev: "v2.1"
+    rev: "v2.2"
     hooks:
       # Validate the import structure of the code
       - id: import-linter
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.9.4
+    rev: v0.9.6
     hooks:
       # Lint the code itself
       - id: ruff
         args: ["--no-fix", "--preview"]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.14.1
+    rev: v1.15.0
     # Lint types
     hooks:
       - id: mypy
