@@ -176,14 +176,14 @@ dev = [
     { name = "pyright", specifier = ">=1.1.383" },
     { name = "pytest", specifier = ">=8.3.3" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
-    { name = "ruff", specifier = ">=0.7.0" },
+    { name = "ruff", specifier = ">=0.9.6" },
 ]
 docs = [{ name = "mkdocs-material", specifier = ">=9.5.39" }]
 qa = [
     { name = "import-linter", specifier = ">=2.1" },
     { name = "mypy", specifier = ">=1.11.2" },
     { name = "pyright", specifier = ">=1.1.383" },
-    { name = "ruff", specifier = ">=0.7.0" },
+    { name = "ruff", specifier = ">=0.9.6" },
 ]
 test = [
     { name = "hypothesis", specifier = ">=6.113.0" },
