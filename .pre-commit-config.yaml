@@ -61,7 +61,7 @@ repos:
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.9.7
+    rev: v0.9.9
     hooks:
       # Lint the code itself
       - id: ruff
@@ -75,7 +75,7 @@ repos:
         language: system
 
   - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.394
+    rev: v1.1.395
     hooks:
       - id: pyright
         language: system
