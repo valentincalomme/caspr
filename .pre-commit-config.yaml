@@ -5,7 +5,7 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.6.13
+    rev: 0.6.14
     hooks:
       # Compile requirements
       - id: uv-lock
@@ -61,7 +61,7 @@ repos:
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.11.4
+    rev: v0.11.5
     hooks:
       # Lint the code itself
       - id: ruff
@@ -75,7 +75,7 @@ repos:
         language: system
 
   - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.398
+    rev: v1.1.399
     hooks:
       - id: pyright
         language: system
