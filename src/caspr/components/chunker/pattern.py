@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterable
 from typing import override
 
-from .base import Chunker
+from caspr.components.chunker.base import Chunker
 
 
 class PatternChunker(Chunker):

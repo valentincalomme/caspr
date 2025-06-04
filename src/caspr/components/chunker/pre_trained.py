@@ -1,10 +1,11 @@
 import operator
 from collections.abc import Iterable
+from pathlib import Path
 from typing import override
 
 from tokenizers import Tokenizer
 
-from .base import Chunker
+from caspr.components.chunker.base import Chunker
 
 
 class PreTrainedChunker(Chunker):
@@ -12,10 +13,23 @@ class PreTrainedChunker(Chunker):
 
     __slots__ = ("__path", "__tokenizer")
 
-    def __init__(self, /, path: str) -> None:
+    __cache_folder = Path(".cache/tokenizers")
+
+    def __init__(self, /, path: str, *, cached: bool = True) -> None:
         """Initialize the chunker with a pre-trained tokenization model."""
-        self.__path = path
-        self.__tokenizer: Tokenizer = Tokenizer.from_pretrained(self.__path)
+        self.__path = Path(path)
+        cached_path = self.__cache_folder / self.__path.with_suffix(".json")
+        cached_path.parent.mkdir(parents=True, exist_ok=True)
+        tokenizer_path = cached_path if cached_path.exists() else self.__path
+
+        self.__tokenizer = (
+            Tokenizer.from_pretrained(tokenizer_path.as_posix())
+            if tokenizer_path == self.__path
+            else Tokenizer.from_file(tokenizer_path.as_posix())
+        )
+
+        if cached:
+            self.__tokenizer.save(cached_path.as_posix())
 
     def __str__(self) -> str:
         return super().__str__() + f"[{self.__path}]"
@@ -23,19 +37,33 @@ class PreTrainedChunker(Chunker):
     @override
     def chunk(self, text: str) -> Iterable[str]:
         """Split text into tokens based on the pre-trained tokenizer."""
-        for start, end in sorted(
-            {
-                (idx, idx + 1)
-                for idx, character in enumerate(text)
-                if character.isspace()
-            }.union(
-                (
-                    start + (len(chunk) - len(chunk.lstrip())),
-                    end - (len(chunk) - len(chunk.rstrip())),
-                )
-                for start, end in self.__tokenizer.encode(text).offsets
-                if len(chunk := text[start:end]) > 0
-            ),
-            key=operator.itemgetter(0),
-        ):
-            yield text[start:end]
+        encoding = self.__tokenizer.encode(text)
+
+        coverage: dict[int, tuple[int, int]] = {}
+        """Mapping between each input character and a span"""
+
+        mapping: dict[tuple[int, int], tuple[int, int]] = {}
+        """Mapping between the original spans and the final ones."""
+
+        for start, end in encoding.offsets:
+            for idx in range(start, end):
+                span = coverage.setdefault(idx, (start, end))
+                if span != (start, end):
+                    # If the character is covered by two spans, we merge them
+                    coverage[idx] = (min(span[0], start), max(span[1], end))
+                    # And we ensure that both spans now map to that merged span
+                    mapping[start, end] = mapping[span] = coverage[idx]
+
+        yield from (
+            text[start:end]
+            for start, end in sorted(
+                {
+                    mapping.get(
+                        coverage.get(idx, (idx, idx + 1)),
+                        coverage.get(idx, (idx, idx + 1)),
+                    )
+                    for idx in range(len(text))
+                },
+                key=operator.itemgetter(0),
+            )
+        )

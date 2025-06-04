@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import override
 
-from .base import Chunker
+from caspr.components.chunker.base import Chunker
 
 
 class CharacterChunker(Chunker):
@@ -10,4 +10,4 @@ class CharacterChunker(Chunker):
     @override
     def chunk(self, text: str) -> Iterable[str]:
         """Split text into individual characters."""
-        yield from text + ";"
+        yield from text

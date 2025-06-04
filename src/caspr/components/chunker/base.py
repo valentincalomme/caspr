@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from typing import final
 
-from caspr.errors import CasprError
+from caspr.components.chunker.errors import ChunkingError
 
 
 class Chunker(ABC):
@@ -25,17 +25,5 @@ class Chunker(ABC):
     @staticmethod
     def validate(text: str, chunks: Iterable[str]) -> None:
         """Validate whether chunks are valid."""
-        chunks = list(chunks)
-        if "".join(chunks) != text:
+        if "".join(chunks := list(chunks)) != text:
             raise ChunkingError(text=text, chunks=chunks)
-
-
-class ChunkingError(CasprError):
-    """Raise when an exception happens during chunking."""
-
-    def __init__(self, text: str, chunks: Iterable[str]) -> None:
-        message = "\nReconstructing the chunks does not yield the original string.\n"
-        message += "-" * len(message) + "\n"
-        message += f"Original:\n\t{text}\n"
-        message += f"Reconstructed:\n\t{''.join(chunks)}\n"
-        super().__init__(message)

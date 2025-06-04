@@ -4,10 +4,9 @@ from typing import override
 
 from pydantic import validate_call
 
+from caspr.components.chunker.base import Chunker
 from caspr.errors import CasprError
 from caspr.types import PositiveInteger, StrictlyPositiveInteger
-
-from .base import Chunker
 
 
 class WindowChunker(Chunker):

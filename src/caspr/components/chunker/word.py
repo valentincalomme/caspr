@@ -1,6 +1,5 @@
+from caspr.components.chunker.pattern import PatternChunker
 from caspr.patterns import SPLIT_ON_WHITESPACE_PATTERN
-
-from .pattern import PatternChunker
 
 
 class WordChunker(PatternChunker):

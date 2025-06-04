@@ -4,9 +4,8 @@ from typing import override
 
 from pydantic import validate_call
 
+from caspr.components.chunker.base import Chunker
 from caspr.types import StrictlyPositiveInteger
-
-from .base import Chunker
 
 
 class RandomChunker(Chunker):
