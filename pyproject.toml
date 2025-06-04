@@ -72,6 +72,10 @@ addopts = ["--strict-markers"]
 # Only built-in markers and markers defined in this configuration file are allowed
 # https://docs.pytest.org/en/8.3.x/reference/reference.html#confval-markers
 
+python_classes = ["Test*", "*Tests"]
+# Allows classes containing tests to start with Test or end with Tests
+# https://docs.pytest.org/en/stable/reference/reference.html#confval-python_classes
+
 xfail_strict = true
 # Tests marked as xfail should actually fail for the tests to "pass"
 # https://docs.pytest.org/en/8.3.x/reference/reference.html#confval-xfail_strict

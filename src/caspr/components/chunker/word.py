@@ -1,16 +1,10 @@
-from collections.abc import Iterable
-from typing import override
-
 from caspr.patterns import SPLIT_ON_WHITESPACE_PATTERN
 
-from .base import Chunker
+from .pattern import PatternChunker
 
 
-class WordChunker(Chunker):
+class WordChunker(PatternChunker):
     """A naive word tokenizer maps text to word tokens based on whitespaces."""
 
-    @override
-    def chunk(self, text: str) -> Iterable[str]:
-        """Split text into word tokens by splitting them on whitespaces."""
-        # Slower than `text.split()` but returns the whitespaces in between
-        yield from SPLIT_ON_WHITESPACE_PATTERN.findall(text)
+    def __init__(self) -> None:
+        super().__init__(pattern=SPLIT_ON_WHITESPACE_PATTERN)

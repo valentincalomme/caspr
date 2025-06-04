@@ -1,20 +1,26 @@
-"""Module containing various implementations of the Chunker protocol.
+"""Module containing various implementations of Chunker objects.
 
 There are 3 main types of chunkers:
 
 - Word-based
 - Character-based
-- Subword-based
+- Subword-based (i.e. BPE)
 """
 
 from .base import Chunker
 from .character import CharacterChunker
-from .subword import SubwordChunker
+from .pattern import PatternChunker
+from .pre_trained import PreTrainedChunker
+from .random import RandomChunker
+from .window import WindowChunker
 from .word import WordChunker
 
 __all__ = [
     "CharacterChunker",
     "Chunker",
-    "SubwordChunker",
+    "PatternChunker",
+    "PreTrainedChunker",
+    "RandomChunker",
+    "WindowChunker",
     "WordChunker",
 ]

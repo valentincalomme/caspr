@@ -41,7 +41,22 @@ class WindowChunker(Chunker):
             offset: The size of the first chunk. Defaults to 0.
         """
         self.__window_size = window_size
-        self.set_offset(offset=offset)
+        if offset >= self.window_size:
+            raise InvalidOffsetError(offset, window_size=self.window_size)
+
+        self.__offset = offset
+
+    def __str__(self) -> str:
+        args = {"window": self.window_size}
+        if self.offset > 0:
+            args["offset"] = self.offset
+
+        return (
+            super().__str__()
+            + "["
+            + ", ".join([f"{key}={value}" for key, value in args.items()])
+            + "]"
+        )
 
     @property
     def window_size(self) -> StrictlyPositiveInteger:
@@ -52,13 +67,6 @@ class WindowChunker(Chunker):
     def offset(self) -> PositiveInteger:
         """Offset from which to begin chunking."""
         return self.__offset
-
-    def set_offset(self, offset: PositiveInteger) -> None:
-        """Set the offset for the chunker."""
-        if offset < 0 or offset >= self.window_size:
-            raise InvalidOffsetError(offset, window_size=self.window_size)
-
-        self.__offset = offset
 
     @override
     def chunk(self, text: str) -> Iterable[str]:

@@ -5,9 +5,9 @@ from .base import Chunker
 
 
 class CharacterChunker(Chunker):
-    """A character chunker is meant to split text into character tokens."""
+    """A character chunker splits text into individual characters."""
 
     @override
     def chunk(self, text: str) -> Iterable[str]:
-        """Split text into character tokens."""
-        yield from text
+        """Split text into individual characters."""
+        yield from text + ";"
