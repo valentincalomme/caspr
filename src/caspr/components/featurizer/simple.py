@@ -2,10 +2,9 @@ from collections.abc import Collection
 from functools import lru_cache
 from typing import override
 
+from caspr.components.featurizer.base import Featurizer
 from caspr.enums import TokenType
 from caspr.token import Feature, Token
-
-from .base import Featurizer
 
 
 class SimpleFeaturizer(Featurizer):
