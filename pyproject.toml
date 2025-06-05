@@ -76,9 +76,18 @@ python_classes = ["Test*", "*Tests"]
 # Allows classes containing tests to start with Test or end with Tests
 # https://docs.pytest.org/en/stable/reference/reference.html#confval-python_classes
 
+python_files = ["*.py"]
+# Allows all python files within the test folder to be searched for tests
+# https://docs.pytest.org/en/stable/reference/reference.html#confval-python_files
+
 python_functions = ["*_tests", "*_test", "test_*"]
 # Allows test methods to start with test or end with tests
 # https://docs.pytest.org/en/stable/reference/reference.html#confval-python_functions
+
+testpaths = ["tests"]
+# Define the directory where tests are located
+# https://docs.pytest.org/en/stable/reference/reference.html#confval-testpaths
+
 xfail_strict = true
 # Tests marked as xfail should actually fail for the tests to "pass"
 # https://docs.pytest.org/en/8.3.x/reference/reference.html#confval-xfail_strict
