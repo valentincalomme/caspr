@@ -1,10 +1,11 @@
 import random
 from collections.abc import Iterable
-from typing import override
+from typing import final, override
 
 from pydantic import validate_call
 
 from caspr.components.chunker.base import Chunker
+from caspr.components.chunker.errors import InvalidChunkingError
 from caspr.types import StrictlyPositiveInteger
 
 
@@ -47,3 +48,23 @@ class RandomChunker(Chunker):
             )
             yield text[offset : offset + chunk_length]
             offset += chunk_length
+
+    @final
+    @override
+    def validate(self, text: str, chunks: Iterable[str]) -> None:
+        """Validate whether chunks are valid."""
+        super().validate(text, chunks := list(chunks))
+        if len(text) == 0:
+            return
+
+        if len(text) <= self.min_length:
+            if len(chunks) == 1:
+                return
+            raise InvalidChunkingError(text=text, chunks=text)
+
+        if any(
+            chunk
+            for chunk in chunks
+            if len(chunk) < self.min_length or len(chunk) > self.max_length
+        ):
+            raise InvalidChunkingError(text=text, chunks=text)

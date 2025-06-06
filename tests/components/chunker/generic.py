@@ -21,6 +21,7 @@ from caspr.components.chunker import (
         WindowChunker(window_size=2, offset=1),
         RandomChunker(max_length=2),
         RandomChunker(max_length=1),
+        RandomChunker(min_length=100, max_length=200),
         PreTrainedChunker("albert-base-v2"),
         PreTrainedChunker("albert-large-v2"),
         PreTrainedChunker("allenai/longformer-base-4096"),
@@ -95,10 +96,10 @@ class ChunkerTests:  # noqa: D101
     @staticmethod
     def unit_tests(chunker: Chunker, text: str) -> None:
         """Checks simple scenarios with a chunker."""
-        Chunker.validate(text, chunker(text))
+        chunker.validate(text, chunker(text))
 
     @staticmethod
     @given(text=st.text())
     def edge_tests(chunker: Chunker, text: str) -> None:
         """Checks simple scenarios with a chunker."""
-        Chunker.validate(text, chunker(text))
+        chunker.validate(text, chunker(text))

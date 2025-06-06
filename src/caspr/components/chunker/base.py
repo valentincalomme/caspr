@@ -1,8 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-from typing import final
 
-from caspr.components.chunker.errors import ChunkingError
+from caspr.components.chunker.errors import ChunkingReconstructionError
 
 
 class Chunker(ABC):
@@ -21,9 +20,7 @@ class Chunker(ABC):
     def chunk(self, text: str) -> Iterable[str]:
         """Turn text input into an iterable of substrings."""
 
-    @final
-    @staticmethod
-    def validate(text: str, chunks: Iterable[str]) -> None:
+    def validate(self, text: str, chunks: Iterable[str]) -> None:  # noqa: PLR6301
         """Validate whether chunks are valid."""
         if "".join(chunks := list(chunks)) != text:
-            raise ChunkingError(text=text, chunks=chunks)
+            raise ChunkingReconstructionError(text=text, chunks=chunks)
