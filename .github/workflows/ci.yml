@@ -19,7 +19,7 @@ jobs:
           - windows
           - ubuntu
         python-version:
-          - "3.12"
+          - "3.13"
         uv-version:
           - "0.7.11"
 
