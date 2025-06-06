@@ -74,7 +74,9 @@ class WindowChunker(Chunker):
             yield text[: self.__offset]
         yield from (
             "".join(batch)
-            for batch in itertools.batched(text[self.__offset :], self.__window_size)
+            for batch in itertools.batched(
+                text[self.__offset :], self.__window_size, strict=False
+            )
         )
 
 
