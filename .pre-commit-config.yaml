@@ -64,7 +64,7 @@ repos:
     rev: v0.11.13
     hooks:
       # Lint the code itself
-      - id: ruff
+      - id: ruff-check
         args: ["--no-fix", "--preview"]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
