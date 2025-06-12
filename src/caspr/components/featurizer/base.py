@@ -1,46 +1,20 @@
 from abc import ABC, abstractmethod
-from collections.abc import Collection
 
-from caspr.token import Feature, FeatureError, Token
+from caspr.token import Token
 
 
 class Featurizer(ABC):
-    """A featurizer is responsible to add features to a token."""
+    """A featurizer turns strings into featurized tokens."""
 
-    def __call__(self, token: Token) -> Token:
-        """Add features to a token.
-
-        Args:
-            token (Token): Original token, without features
-
-        Raises:
-            FeatureError: If the token already has features
-
-        Returns:
-            Token: the token including its features
-        """
-        if len(token.features) > 0:
-            message = "Attempted to featurize a token with existing features"
-            raise FeatureError(message)
-
-        return Token(
-            key=token.key,
-            value=token.value,
-            features=list(self.featurize(token)),
-        )
+    def __call__(self, text: str) -> Token:
+        """Turn a string into a featurized token."""
+        return self.featurize(text)
 
     @abstractmethod
-    def featurize(self, token: Token) -> Collection[Feature]:
-        """Generate features based on a token.
+    def featurize(self, text: str) -> Token:
+        """Turn a string into a featurized token.
 
         NOTE: this method isn't meant to be called directly. Instead, use the
             `Featurizer` object itself as a callable. This will ensure that potential
             validation can be run.
-
-        Args:
-            token (Token): Original token, without features
-
-        Returns:
-            Collection[Feature]: The token's features
         """
-        return frozenset()

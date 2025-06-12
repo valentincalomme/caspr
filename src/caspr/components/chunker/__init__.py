@@ -1,4 +1,4 @@
-"""Module containing various implementations of Chunker objects.
+"""Implementations of the Chunker interface.
 
 There are 3 main types of chunkers:
 
