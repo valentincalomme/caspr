@@ -23,10 +23,23 @@ class Token(BaseModel):
         return hash(self.model_dump_json())
 
     key: Annotated[str, Field(min_length=1, max_length=255)]
-    """Key representing the token's type. For instance `span`."""
+    """Key representing the token's type. For instance `span`.
+
+    Keys are relevant to differentiate tokens that may have the same value but that may
+    represent different concepts. For example, we might have two tokens with the value
+    "english". One may represent the concept of the english language, and the other may
+    represent a span of characters in a sentence. These two tokens should be allowed
+    to be represented by different embeddings.
+
+    In practice, the key will be used to point to a particular embedding table.
+    """
 
     value: Annotated[str, Field(min_length=1, max_length=255)]
-    """The token's value. For instance, a word, a character, a digit, etc."""
+    """The token's value. For instance, a word, a character, a digit, etc.
+
+    In practice, the value will be used to point to a particular embedding within the
+    table defined by the key.
+    """
 
     features: list[Feature] = Field(default_factory=list)
     """List of features attached to the token. Allowed to be empty.
@@ -36,14 +49,21 @@ class Token(BaseModel):
     """
 
     is_abstract: bool = False
-    """Whether the token represents an abstract concept."""
+    """Whether the token represents an abstract concept.
 
-    @property
-    def length(self) -> Annotated[int, Field(ge=0)]:
+    Why would a token be abstract?
+
+    The majority of tokens in a string will simply be spans of characters and would not
+    be considered abstract. Abstract tokens would refer to task tokens, conceptual
+    targets (i.e. a language is a conceptual target), or special tokens (i.e. span
+    tokens at the beginning of a sentence).
+    """
+
+    def __len__(self) -> Annotated[int, Field(ge=0)]:
         """Length of the token value. Abstract tokens have zero-length."""
         return len(self.value) * (not self.is_abstract)
 
-    def to_feature(
+    def as_feature(
         self,
         name: Annotated[str, Field(min_length=1, max_length=255)] | None = None,
         weight: Annotated[float, Field(ge=0)] = 1.0,
@@ -65,8 +85,8 @@ class Feature(NamedTuple):
     If we are performing machine translation, and we would like to fine-tune on a
     particular language pair, it may be helpful to provide the task token with features
     representing the input and target languages. Since the language tokens would have
-    the same keys, it is helpful there to provide them with a name to differentiate the
-    input from the target language.
+    the same keys, it is helpful there to provide them with a name to differentiate what
+    the features represent.
     """
 
     weight: Annotated[float, Field(ge=0, allow_inf_nan=False)]

@@ -70,9 +70,9 @@ class TestSimpleTokenInitialization:
                             value=key_or_value,
                             is_abstract=is_abstract,
                             features=[],
-                        ).to_feature(),
+                        ).as_feature(),
                     ],
-                ).to_feature(),
+                ).as_feature(),
             ]
             * add_feature,
         )
@@ -83,7 +83,7 @@ class TestSimpleTokenInitialization:
         assert token.is_abstract == is_abstract
 
         assert len(token.features) == int(add_feature)
-        assert token.length >= 0
+        assert len(token) >= 0
 
         _validate_token_is_serializable(token)
 
@@ -145,7 +145,7 @@ class TestSimpleTokenInitialization:
             Token(
                 key=key_or_value,
                 value=key_or_value,
-                features=[token.to_feature(name=name, weight=weight)],
+                features=[token.as_feature(name=name, weight=weight)],
             )
 
     @staticmethod
@@ -154,7 +154,7 @@ class TestSimpleTokenInitialization:
         """Ensure that we can generate span tokens."""
         token = SpanToken(value=value)
 
-        assert token.length >= 0
+        assert len(token) >= 0
         _validate_token_is_serializable(token)
 
 
@@ -173,7 +173,7 @@ class TestTokenLength:
     )
     def test_length_not_abstract(value: str, expected: int) -> None:
         """Ensure that the token length of a non-abstact token is computed properly."""
-        assert Token(key="+", value=value, is_abstract=False).length == expected
+        assert len(Token(key="+", value=value, is_abstract=False)) == expected
 
     @given(value=st.text(min_size=1, max_size=255))
     def test_length_not_abstract_hypothesis(self, value: str) -> None:
@@ -184,4 +184,4 @@ class TestTokenLength:
     @given(value=st.text(min_size=1, max_size=255))
     def test_length_abstract(value: str) -> None:
         """Abstract tokens should always have length zero."""
-        assert Token(key="+", value=value, is_abstract=True).length == 0
+        assert len(Token(key="+", value=value, is_abstract=True)) == 0

@@ -1,1 +1,1 @@
-"""Module containing various implementations of the Featurizer protocol."""
+"""Module containing various implementations of the `Featurizer` protocol."""

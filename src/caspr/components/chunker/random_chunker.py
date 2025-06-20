@@ -54,17 +54,21 @@ class RandomChunker(Chunker):
     def validate(self, text: str, chunks: Iterable[str]) -> None:
         """Validate whether chunks are valid."""
         super().validate(text, chunks := list(chunks))
+
+        # An empty string will not return any chunks
         if len(text) == 0:
             return
 
+        # If the minimum length of a chunk is at least as long as the text itself
+        # there should be a single chunk.
         if len(text) <= self.min_length:
             if len(chunks) == 1:
                 return
             raise InvalidChunkingError(text=text, chunks=text)
 
+        # Otherwise, we check
         if any(
-            chunk
+            len(chunk) < self.min_length or len(chunk) > self.max_length
             for chunk in chunks
-            if len(chunk) < self.min_length or len(chunk) > self.max_length
         ):
             raise InvalidChunkingError(text=text, chunks=text)

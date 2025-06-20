@@ -4,6 +4,7 @@ from typing import final, override
 from caspr.components.chunker.base import Chunker
 from caspr.components.chunker.character import CharacterChunker
 from caspr.components.featurizer.base import Featurizer
+from caspr.components.featurizer.simple import SimpleFeaturizer
 from caspr.components.tokenizer.base import Tokenizer
 from caspr.token import Token
 
@@ -13,10 +14,12 @@ class SimpleTokenizer(Tokenizer):
 
     __slots__ = ("__chunker", "__featurizer")
 
-    def __init__(self, featurizer: Featurizer, chunker: Chunker | None = None) -> None:
+    def __init__(
+        self, chunker: Chunker | None = None, featurizer: Featurizer | None = None
+    ) -> None:
         super().__init__()
         self.__chunker = chunker or CharacterChunker()
-        self.__featurizer = featurizer
+        self.__featurizer = featurizer or SimpleFeaturizer()
 
     @final
     @override
