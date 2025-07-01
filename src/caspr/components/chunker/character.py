@@ -1,8 +1,7 @@
 from collections.abc import Iterable
-from typing import final, override
+from typing import override
 
 from caspr.components.chunker.base import Chunker
-from caspr.components.chunker.errors import InvalidChunkingError
 
 
 class CharacterChunker(Chunker):
@@ -13,10 +12,10 @@ class CharacterChunker(Chunker):
         """Split text into individual characters."""
         yield from text
 
-    @final
     @override
-    def validate(self, text: str, chunks: Iterable[str]) -> None:
-        """Validate whether chunks are valid."""
-        super().validate(text, chunks := list(chunks))
-        if len(chunks) != len(text):
-            raise InvalidChunkingError(text=text, chunks=text)
+    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:
+        """Ensure that all chunks are indeed characters."""
+        if len(chunk) != 1:
+            msg = "A character chunker must return individual character as chunks"
+            raise ValueError(msg)
+        return super().validate_chunk(chunk, text=text, offset=offset)

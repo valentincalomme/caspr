@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-
-from caspr.components.chunker.errors import ChunkingReconstructionError
+from typing import final
 
 
 class Chunker(ABC):
@@ -12,15 +11,28 @@ class Chunker(ABC):
     def __str__(self) -> str:
         return self.__class__.__name__
 
+    @final
     def __call__(self, text: str) -> Iterable[str]:
-        """Turn text input into an iterable of tokens."""
-        yield from self.chunk(text)
+        """Split text into chunks/substrings."""
+        if len(text) == 0:
+            return  # Empty strings never return any chunks
+
+        offset = 0
+        for chunk in self.chunk(text):
+            self.validate_chunk(chunk, text=text, offset=offset)
+            yield chunk
+            offset += len(chunk)
+
+        if offset < len(text):
+            msg = "Chunks do not cover the whole string"
+            raise ValueError(msg)
 
     @abstractmethod
     def chunk(self, text: str) -> Iterable[str]:
         """Turn text input into an iterable of substrings."""
 
-    def validate(self, text: str, chunks: Iterable[str]) -> None:  # noqa: PLR6301
-        """Validate whether chunks are valid."""
-        if "".join(chunks := list(chunks)) != text:
-            raise ChunkingReconstructionError(text=text, chunks=chunks)
+    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:
+        """Validate whether a particular chunk is valid."""
+        if text[offset : offset + len(chunk)] != chunk:
+            msg = f"{self}: Invalid chunk"
+            raise ValueError(msg)

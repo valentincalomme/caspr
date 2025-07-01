@@ -2,8 +2,6 @@ import itertools
 from collections.abc import Iterable
 from typing import override
 
-from pydantic import validate_call
-
 from caspr.components.chunker.base import Chunker
 from caspr.errors import CasprError
 from caspr.types import PositiveInteger, StrictlyPositiveInteger
@@ -27,7 +25,6 @@ class WindowChunker(Chunker):
 
     __slots__ = ("__offset", "__window_size")
 
-    @validate_call
     def __init__(
         self,
         window_size: StrictlyPositiveInteger,
@@ -39,8 +36,13 @@ class WindowChunker(Chunker):
             window_size: The size of the chunks.
             offset: The size of the first chunk. Defaults to 0.
         """
+        if window_size <= 0:
+            msg = f"Invalid window size ({window_size=}). Must be > 0."
+            raise ValueError(msg)
+
         self.__window_size = window_size
-        if offset >= self.window_size:
+
+        if not (0 <= offset <= self.window_size):
             raise InvalidOffsetError(offset, window_size=self.window_size)
 
         self.__offset = offset
@@ -78,6 +80,18 @@ class WindowChunker(Chunker):
                 text[self.__offset :], self.__window_size, strict=False
             )
         )
+
+    @override
+    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:
+        required_length = (
+            self.offset if (offset == 0 and self.offset > 0) else self.window_size
+        )
+
+        if len(chunk) != min(required_length, len(text) - offset):
+            msg = "Invalid length"
+            raise ValueError(msg)
+
+        return super().validate_chunk(chunk, text=text, offset=offset)
 
 
 class InvalidOffsetError(CasprError, ValueError):
