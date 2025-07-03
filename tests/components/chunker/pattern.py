@@ -1,23 +1,27 @@
-import random
+from collections.abc import Iterable
 
-import hypothesis.strategies as st
-from hypothesis import given
+import pytest
 
-from caspr.components.chunker import RandomChunker
+from caspr.components.chunker.pattern import PatternChunker
 
 
 class PatternChunkerTests:
     """Tests specific to the pattern chunker."""
 
     @staticmethod
-    @given(text=st.text())
-    def idempotence_tests(text: str) -> None:
-        """Checks that a random chunker is indeed idempotent if the seed is reset."""
-        chunker = RandomChunker(max_length=random.randint(1, max(1, len(text))))
-        chunker.seed(text)
-        chunks = list(chunker(text))
-        chunker.seed(text)
-
-        if list(chunker(text)) != chunks:
-            msg = "Different chunks are produced from the same string."
+    @pytest.mark.parametrize(
+        ("pattern", "text", "chunks"),
+        [
+            (".", "Hello!", ["H", "e", "l", "l", "o", "!"]),
+            ("..", "Hello!", ["He", "ll", "o!"]),
+            ("(Hello|.)", "Hello world!", ["Hello", " ", "w", "o", "r", "l", "d", "!"]),
+        ],
+    )
+    def positive_validation_tests(
+        pattern: str, text: str, chunks: Iterable[str]
+    ) -> None:
+        """Checks simple scenarios with a chunker."""
+        chunker = PatternChunker(pattern)
+        if list(chunks) != list(chunker(text)):
+            msg = "Chunker returned unexpected chunks"
             raise ValueError(msg)

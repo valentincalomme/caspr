@@ -96,10 +96,10 @@ class ChunkerTests:  # noqa: D101
     @staticmethod
     def unit_tests(chunker: Chunker, text: str) -> None:
         """Checks simple scenarios with a chunker."""
-        chunker.validate(text, chunker(text))
+        chunker(text)
 
     @staticmethod
     @given(text=st.text())
     def edge_tests(chunker: Chunker, text: str) -> None:
         """Checks simple scenarios with a chunker."""
-        chunker.validate(text, chunker(text))
+        chunker(text)

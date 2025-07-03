@@ -10,9 +10,9 @@ class PatternChunker(Chunker):
 
     __slots__ = ("__pattern",)
 
-    def __init__(self, pattern: re.Pattern[str]) -> None:
+    def __init__(self, pattern: re.Pattern[str] | str) -> None:
         super().__init__()
-        self.__pattern = pattern
+        self.__pattern = re.compile(pattern)
 
     def __str__(self) -> str:
         return super().__str__() + f"[{self.__pattern.pattern}]"
