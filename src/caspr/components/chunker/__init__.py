@@ -1,11 +1,4 @@
-"""Implementations of the Chunker interface.
-
-There are 3 main types of chunkers:
-
-- Word-based
-- Character-based
-- Subword-based (i.e. BPE)
-"""
+"""Implementations of the `Chunker` protocol."""
 
 from caspr.components.chunker.base import Chunker
 from caspr.components.chunker.character import CharacterChunker

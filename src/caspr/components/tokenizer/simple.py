@@ -17,7 +17,7 @@ class SimpleTokenizer(Tokenizer):
     def __init__(
         self, chunker: Chunker | None = None, featurizer: Featurizer | None = None
     ) -> None:
-        super().__init__()
+        """By default, a character chunker and a simple featurizer is used."""
         self.__chunker = chunker or CharacterChunker()
         self.__featurizer = featurizer or SimpleFeaturizer()
 

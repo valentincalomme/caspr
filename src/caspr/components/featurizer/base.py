@@ -12,9 +12,4 @@ class Featurizer(ABC):
 
     @abstractmethod
     def featurize(self, text: str) -> Token:
-        """Turn a string into a featurized token.
-
-        NOTE: this method isn't meant to be called directly. Instead, use the
-            `Featurizer` object itself as a callable. This will ensure that potential
-            validation can be run.
-        """
+        """Turn a string into a featurized token."""
