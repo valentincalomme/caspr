@@ -17,31 +17,28 @@ class Chunker(ABC):
     @final
     def __call__(self, text: str, *, safe: bool = True) -> Iterable[str]:
         """Split text into chunks/substrings."""
-        if len(text) == 0:
-            return  # Empty strings never return any chunks
-
         offset = 0
-        for chunk in self.chunk(text):
+        for chunk_size in self.chunk(text):
             if safe:
-                self.validate(chunk=chunk, text=text, offset=offset)
-            yield chunk
-            offset += len(chunk)
+                if chunk_size <= 0 or (offset + chunk_size) > len(text):
+                    msg = "Invalid chunk size"
+                    raise ValueError(msg)
+
+                self.validate(
+                    chunk=text[offset : offset + chunk_size],
+                    text=text,
+                    offset=offset,
+                )
+            yield text[offset : offset + chunk_size]
+            offset += chunk_size
 
         if safe and offset < len(text):
             msg = "Chunks do not cover the whole string"
             raise ValueError(msg)
 
     @abstractmethod
-    def chunk(self, text: str) -> Iterable[str]:
-        """Turn text input into an iterable of substrings."""
+    def chunk(self, text: str) -> Iterable[int]:
+        """Yields the size of each chunk in the string."""
 
-    @final
-    def validate(self, chunk: str, text: str, offset: int) -> None:
-        """Validate whether a particular chunk is valid."""
-        if text[offset : offset + len(chunk)] != chunk:
-            msg = "Invalid chunk"
-            raise ValueError(msg)
-        self.validate_chunk(chunk=chunk, text=text, offset=offset)
-
-    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:  # noqa: B027
+    def validate(self, chunk: str, text: str, offset: int) -> None:  # noqa: B027
         """Hook allowing subclasses to extend the default chunk validation behaviour."""

@@ -11,7 +11,7 @@ class WordChunker(PatternChunker):
         super().__init__(pattern=SPLIT_ON_WHITESPACE_PATTERN)
 
     @override
-    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, chunk: str, text: str, offset: int) -> None:
         if chunk.isspace():
             if len(chunk) != 1:
                 msg = "Whitespace chunks must be individual characters."
@@ -20,4 +20,4 @@ class WordChunker(PatternChunker):
             msg = "A chunk cannot contain a whitespace character."
             raise ValueError(msg)
 
-        return super().validate_chunk(chunk, text=text, offset=offset)
+        return super().validate(chunk, text=text, offset=offset)

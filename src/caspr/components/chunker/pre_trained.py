@@ -35,7 +35,7 @@ class PreTrainedChunker(Chunker):
         return super().__str__() + f"[{self.__path}]"
 
     @override
-    def chunk(self, text: str) -> Iterable[str]:
+    def chunk(self, text: str) -> Iterable[int]:
         """Split text into tokens based on the pre-trained tokenizer."""
         encoding = self.__tokenizer.encode(text)
 
@@ -55,7 +55,7 @@ class PreTrainedChunker(Chunker):
                     mapping[start, end] = mapping[span] = coverage[idx]
 
         yield from (
-            text[start:end]
+            len(text[start:end])
             for start, end in sorted(
                 {
                     mapping.get(

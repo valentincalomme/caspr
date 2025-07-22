@@ -52,21 +52,20 @@ class RandomChunker(Chunker):
         return self.__rnd
 
     @override
-    def chunk(self, text: str) -> Iterable[str]:
+    def chunk(self, text: str) -> Iterable[int]:
         """Split text into individual characters."""
         offset = 0
         while offset < len(text):
             chunk_length = self.random_generator.randint(
                 self.min_length, self.max_length
             )
-            yield text[offset : offset + chunk_length]
+            yield min(chunk_length, len(text) - offset)
             offset += chunk_length
 
     @override
-    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, chunk: str, text: str, offset: int) -> None:
         if not (
             min(len(text) - offset, self.min_length) <= len(chunk) <= self.max_length
         ):
             msg = "Chunk has invalid length."
             raise ValueError(msg)
-        return super().validate_chunk(chunk, text=text, offset=offset)

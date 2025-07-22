@@ -18,14 +18,14 @@ class PatternChunker(Chunker):
         return super().__str__() + f"[{self.__pattern.pattern}]"
 
     @override
-    def chunk(self, text: str) -> Iterable[str]:
+    def chunk(self, text: str) -> Iterable[int]:
         """Split text into individual characters."""
-        yield from self.__pattern.findall(text)
+        for chunk in self.__pattern.findall(text):
+            yield len(chunk)
 
     @override
-    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, chunk: str, text: str, offset: int) -> None:
         """Ensure that all chunks are indeed characters."""
         if self.__pattern.match(chunk) is None:
             msg = f"A chunk doesn't match the defined pattern: {self.__pattern.pattern}"
             raise ValueError(msg)
-        return super().validate_chunk(chunk, text=text, offset=offset)

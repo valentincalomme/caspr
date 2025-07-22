@@ -1,4 +1,3 @@
-import itertools
 from collections.abc import Iterable
 from typing import override
 
@@ -70,19 +69,18 @@ class WindowChunker(Chunker):
         return self.__offset
 
     @override
-    def chunk(self, text: str) -> Iterable[str]:
+    def chunk(self, text: str) -> Iterable[int]:
         """Split text into window spans."""
-        if self.__offset > 0:
-            yield text[: self.__offset]
-        yield from (
-            "".join(batch)
-            for batch in itertools.batched(
-                text[self.__offset :], self.__window_size, strict=False
-            )
-        )
+        offset = self.__offset
+        if offset > 0:
+            yield offset
+
+        while offset < len(text):
+            yield min(self.window_size, len(text) - offset)
+            offset += self.window_size
 
     @override
-    def validate_chunk(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, chunk: str, text: str, offset: int) -> None:
         required_length = (
             self.offset if (offset == 0 and self.offset > 0) else self.window_size
         )
@@ -90,8 +88,6 @@ class WindowChunker(Chunker):
         if len(chunk) != min(required_length, len(text) - offset):
             msg = "Invalid length"
             raise ValueError(msg)
-
-        return super().validate_chunk(chunk, text=text, offset=offset)
 
 
 class InvalidOffsetError(CasprError, ValueError):
