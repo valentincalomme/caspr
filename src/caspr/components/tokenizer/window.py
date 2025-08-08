@@ -8,8 +8,8 @@ class WindowTokenizer(Tokenizer):
     """A window tokenizer is meant to split text into chunks of a particular size.
 
     For instance, if the window size is defined as `2`, the tokenizer will return chunks
-    of 2 characters at a time. The tokenizer will always return chunks that can be used to
-    reconstruct the original string. This means that the last chunk returned may be
+    of 2 characters at a time. The tokenizer will always return chunks that can be used
+    to reconstruct the original string. This means that the last chunk returned may be
     smaller than the provided window size.
 
     Whilst a window size of 1 is technically permitted, it is advised to use a
@@ -24,8 +24,8 @@ class WindowTokenizer(Tokenizer):
 
     def __init__(
         self,
-        window_size: StrictlyPositiveInteger,
-        offset: PositiveInteger = 0,
+        window_size: int,
+        offset: int = 0,
     ) -> None:
         """Define a window tokenizer with a window size and optionally an offset.
 
@@ -44,7 +44,7 @@ class WindowTokenizer(Tokenizer):
 
         self.__offset = offset
 
-    def __str__(self) -> str:
+    def __repr__(self) -> str:
         args = {"window": self.window_size}
         if self.offset > 0:
             args["offset"] = self.offset
@@ -57,12 +57,12 @@ class WindowTokenizer(Tokenizer):
         )
 
     @property
-    def window_size(self) -> StrictlyPositiveInteger:
+    def window_size(self) -> int:
         """Window size used by the tokenizer."""
         return self.__window_size
 
     @property
-    def offset(self) -> PositiveInteger:
+    def offset(self) -> int:
         """Offset from which to begin chunking."""
         return self.__offset
 
@@ -78,7 +78,7 @@ class WindowTokenizer(Tokenizer):
             offset += self.window_size
 
     @override
-    def validate(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, *, chunk: str, text: str, offset: int) -> None:
         required_length = (
             self.offset if (offset == 0 and self.offset > 0) else self.window_size
         )
@@ -88,7 +88,7 @@ class WindowTokenizer(Tokenizer):
             raise ValueError(msg)
 
 
-class InvalidOffsetError(CasprError, ValueError):
+class InvalidOffsetError(ValueError):
     """Raise when an invalid offset is provided.
 
     An offset is valid if and only if:

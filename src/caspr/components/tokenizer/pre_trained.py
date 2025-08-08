@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import override
 
-from tokenizers import Tokenizer
+from tokenizers import Tokenizer as HFTokenizer
 
 from caspr.components.tokenizer.base import Tokenizer
 
@@ -23,15 +23,15 @@ class PreTrainedTokenizer(Tokenizer):
         tokenizer_path = cached_path if cached_path.exists() else self.__path
 
         self.__tokenizer = (
-            Tokenizer.from_pretrained(tokenizer_path.as_posix())
+            HFTokenizer.from_pretrained(tokenizer_path.as_posix())
             if tokenizer_path == self.__path
-            else Tokenizer.from_file(tokenizer_path.as_posix())
+            else HFTokenizer.from_file(tokenizer_path.as_posix())
         )
 
         if cached:
             self.__tokenizer.save(cached_path.as_posix())
 
-    def __str__(self) -> str:
+    def __repr__(self) -> str:
         return super().__str__() + f"[{self.__path}]"
 
     @override

@@ -2,8 +2,6 @@ import random
 from collections.abc import Iterable
 from typing import override
 
-from pydantic import validate_call
-
 from caspr.components.tokenizer.base import Tokenizer
 
 
@@ -12,12 +10,8 @@ class RandomTokenizer(Tokenizer):
 
     __slots__ = ("__max_length", "__min_length", "__rnd", "__seed")
 
-    @validate_call
     def __init__(
-        self,
-        max_length: StrictlyPositiveInteger,
-        min_length: StrictlyPositiveInteger = 1,
-        seed: float | str | None = None,
+        self, max_length: int, min_length: int = 1, seed: float | str | None = None
     ) -> None:
         if min_length > max_length:
             msg = f"Invalid lengths: {min_length=} cannot be larger than {max_length=}"
@@ -62,7 +56,7 @@ class RandomTokenizer(Tokenizer):
             offset += chunk_length
 
     @override
-    def validate(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, *, chunk: str, text: str, offset: int) -> None:
         if not (
             min(len(text) - offset, self.min_length) <= len(chunk) <= self.max_length
         ):

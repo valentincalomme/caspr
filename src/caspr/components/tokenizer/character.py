@@ -13,7 +13,7 @@ class CharacterTokenizer(Tokenizer):
         yield from (1 for _ in text)
 
     @override
-    def validate(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, *, chunk: str, text: str, offset: int) -> None:
         """Ensure that all chunks are indeed characters."""
         if len(chunk) != 1:
             msg = "A character tokenizer must return individual character as chunks"

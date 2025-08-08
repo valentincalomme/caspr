@@ -14,7 +14,7 @@ class PatternTokenizer(Tokenizer):
         super().__init__()
         self.__pattern = re.compile(pattern)
 
-    def __str__(self) -> str:
+    def __repr__(self) -> str:
         return super().__str__() + f"[{self.__pattern.pattern}]"
 
     @override
@@ -24,7 +24,7 @@ class PatternTokenizer(Tokenizer):
             yield len(chunk)
 
     @override
-    def validate(self, chunk: str, text: str, offset: int) -> None:
+    def validate(self, *, chunk: str, text: str, offset: int) -> None:
         """Ensure that all chunks are indeed characters."""
         if self.__pattern.match(chunk) is None:
             msg = f"A chunk doesn't match the defined pattern: {self.__pattern.pattern}"
