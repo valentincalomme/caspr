@@ -1,11 +1,11 @@
 """Implementations of the `Tokenizer` protocol."""
 
-from caspr.components.tokenizer.base import Tokenizer
-from caspr.components.tokenizer.pattern import PatternTokenizer
-from caspr.components.tokenizer.pre_trained import PreTrainedTokenizer
-from caspr.components.tokenizer.random_tokenizer import RandomTokenizer
-from caspr.components.tokenizer.window import WindowTokenizer
-from caspr.components.tokenizer.word import WordTokenizer
+from .base import Tokenizer
+from .pattern import PatternTokenizer
+from .pre_trained import PreTrainedTokenizer
+from .random_tokenizer import RandomTokenizer
+from .window import WindowTokenizer
+from .word import WordTokenizer
 
 __all__ = [
     "PatternTokenizer",

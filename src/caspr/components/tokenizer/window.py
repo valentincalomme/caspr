@@ -66,7 +66,7 @@ class WindowTokenizer(Tokenizer):
     def chunk(self, text: str) -> Iterable[int]:
         """Split text into window spans."""
         offset = self.__offset
-        if offset > 0:
+        if 0 < offset <= len(text):
             yield offset
 
         while offset < len(text):

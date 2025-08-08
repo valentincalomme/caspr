@@ -26,5 +26,5 @@ class PatternTokenizer(Tokenizer):
     def validate(self, *, chunk: str, text: str, offset: int) -> None:
         """Ensure that all chunks are indeed characters."""
         if self.__pattern.fullmatch(chunk) is None:
-            msg = f"Chunk doesn't match pattern: {self.__pattern.pattern}"
+            msg = f"{chunk=} doesn't match pattern: {self.__pattern.pattern}"
             raise ValueError(msg)
