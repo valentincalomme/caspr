@@ -7,9 +7,6 @@ from typing import TYPE_CHECKING, TypeVar
 from bidict import BidirectionalMapping, MutableBidirectionalMapping, bidict
 from pydantic import ConfigDict, validate_call
 
-from caspr.errors import CasprError
-from caspr.types import PositiveInteger, StrictlyPositiveInteger
-
 if TYPE_CHECKING:
     from collections.abc import Iterator
 

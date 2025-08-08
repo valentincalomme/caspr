@@ -2,11 +2,11 @@ from collections.abc import Iterable
 
 import pytest
 
-from caspr.components.chunker.pattern import PatternChunker
+from caspr.components.tokenizer.pattern import PatternTokenizer
 
 
-class PatternChunkerTests:
-    """Tests specific to the pattern chunker."""
+class PatternTokenizerTests:
+    """Tests specific to the pattern tokenizer."""
 
     @staticmethod
     @pytest.mark.parametrize(
@@ -20,8 +20,8 @@ class PatternChunkerTests:
     def positive_validation_tests(
         pattern: str, text: str, chunks: Iterable[str]
     ) -> None:
-        """Checks simple scenarios with a chunker."""
-        chunker = PatternChunker(pattern)
-        if list(chunks) != list(chunker(text)):
-            msg = "Chunker returned unexpected chunks"
+        """Checks simple scenarios with a tokenizer."""
+        tokenizer = PatternTokenizer(pattern)
+        if list(chunks) != list(tokenizer(text)):
+            msg = "Tokenizer returned unexpected chunks"
             raise ValueError(msg)

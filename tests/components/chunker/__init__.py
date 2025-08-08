@@ -1,1 +1,1 @@
-"""Tests the chunker implementations."""
+"""Tests the tokenizer implementations."""

@@ -1,10 +1,10 @@
 from typing import override
 
-from caspr.components.chunker.pattern import PatternChunker
+from caspr.components.tokenizer.pattern import PatternTokenizer
 from caspr.patterns import SPLIT_ON_WHITESPACE_PATTERN
 
 
-class WordChunker(PatternChunker):
+class WordTokenizer(PatternTokenizer):
     """A naive word tokenizer maps text to word tokens based on whitespaces."""
 
     def __init__(self) -> None:

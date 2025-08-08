@@ -2,11 +2,11 @@ import re
 from collections.abc import Iterable
 from typing import override
 
-from caspr.components.chunker.base import Chunker
+from caspr.components.tokenizer.base import Tokenizer
 
 
-class PatternChunker(Chunker):
-    """A pattern chunker splits text based on a regular expression pattern."""
+class PatternTokenizer(Tokenizer):
+    """A pattern tokenizer splits text based on a regular expression pattern."""
 
     __slots__ = ("__pattern",)
 

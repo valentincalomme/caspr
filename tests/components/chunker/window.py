@@ -4,11 +4,11 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.components.chunker.window import WindowChunker
+from caspr.components.tokenizer.window import WindowTokenizer
 
 
-class RandomChunkerTests:
-    """Tests specific to the random chunker."""
+class RandomTokenizerTests:
+    """Tests specific to the random tokenizer."""
 
     @staticmethod
     @pytest.mark.parametrize(
@@ -27,21 +27,21 @@ class RandomChunkerTests:
     def positive_validation_tests(
         window_size: int, offset: int, text: str, chunks: Iterable[str]
     ) -> None:
-        """Checks simple scenarios with a chunker."""
-        chunker = WindowChunker(window_size=window_size, offset=offset)
-        if list(chunks) != list(chunker(text)):
-            msg = "Chunker returned unexpected chunks"
+        """Checks simple scenarios with a tokenizer."""
+        tokenizer = WindowTokenizer(window_size=window_size, offset=offset)
+        if list(chunks) != list(tokenizer(text)):
+            msg = "Tokenizer returned unexpected chunks"
             raise ValueError(msg)
 
     @staticmethod
     @given(window_size=st.integers(min_value=1))
     def test_valid_initialization(window_size: int) -> None:
         """Check valid initialization values do not raise an error."""
-        WindowChunker(window_size=window_size)
+        WindowTokenizer(window_size=window_size)
 
     @staticmethod
     @pytest.mark.parametrize(("window_size", "offset"), [(0, 0), (-1, 0), (1, 2)])
     def test_invalid_initialization(window_size: int, offset: int) -> None:
         """Check that invalid initializations will raise an error."""
         with pytest.raises(ValueError, match="Invalid"):
-            WindowChunker(window_size=window_size, offset=offset)
+            WindowTokenizer(window_size=window_size, offset=offset)

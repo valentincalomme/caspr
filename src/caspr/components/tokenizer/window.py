@@ -1,21 +1,19 @@
 from collections.abc import Iterable
 from typing import override
 
-from caspr.components.chunker.base import Chunker
-from caspr.errors import CasprError
-from caspr.types import PositiveInteger, StrictlyPositiveInteger
+from caspr.components.tokenizer.base import Tokenizer
 
 
-class WindowChunker(Chunker):
-    """A window chunker is meant to split text into chunks of a particular size.
+class WindowTokenizer(Tokenizer):
+    """A window tokenizer is meant to split text into chunks of a particular size.
 
-    For instance, if the window size is defined as `2`, the chunker will return chunks
-    of 2 characters at a time. The chunker will always return chunks that can be used to
+    For instance, if the window size is defined as `2`, the tokenizer will return chunks
+    of 2 characters at a time. The tokenizer will always return chunks that can be used to
     reconstruct the original string. This means that the last chunk returned may be
     smaller than the provided window size.
 
     Whilst a window size of 1 is technically permitted, it is advised to use a
-    `CharacterChunker` in these situations, as it would provide the same results with
+    `CharacterTokenizer` in these situations, as it would provide the same results with
     improved performance.
 
     In some scenarios, the user may choose to define an offset, which effectively
@@ -29,7 +27,7 @@ class WindowChunker(Chunker):
         window_size: StrictlyPositiveInteger,
         offset: PositiveInteger = 0,
     ) -> None:
-        """Define a window chunker with a window size and optionally an offset.
+        """Define a window tokenizer with a window size and optionally an offset.
 
         Args:
             window_size: The size of the chunks.
@@ -60,7 +58,7 @@ class WindowChunker(Chunker):
 
     @property
     def window_size(self) -> StrictlyPositiveInteger:
-        """Window size used by the chunker."""
+        """Window size used by the tokenizer."""
         return self.__window_size
 
     @property

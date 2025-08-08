@@ -2,70 +2,70 @@ import hypothesis.strategies as st
 import pytest
 from hypothesis import given
 
-from caspr.components.chunker import (
-    CharacterChunker,
-    Chunker,
-    PreTrainedChunker,
-    RandomChunker,
-    WindowChunker,
-    WordChunker,
+from caspr.components.tokenizer import (
+    CharacterTokenizer,
+    PreTrainedTokenizer,
+    RandomTokenizer,
+    Tokenizer,
+    WindowTokenizer,
+    WordTokenizer,
 )
 
 
 @pytest.mark.parametrize(
-    "chunker",
+    "tokenizer",
     [
-        CharacterChunker(),
-        WordChunker(),
-        WindowChunker(window_size=2),
-        WindowChunker(window_size=2, offset=1),
-        RandomChunker(max_length=2),
-        RandomChunker(max_length=1),
-        RandomChunker(min_length=100, max_length=200),
-        PreTrainedChunker("albert-base-v2"),
-        PreTrainedChunker("albert-large-v2"),
-        PreTrainedChunker("allenai/longformer-base-4096"),
-        PreTrainedChunker("allenai/longformer-large-4096"),
-        PreTrainedChunker("bert-base-cased"),
-        PreTrainedChunker("bert-base-multilingual-cased"),
-        PreTrainedChunker("bert-base-uncased"),
-        PreTrainedChunker("camembert-base"),
-        PreTrainedChunker("distilbert-base-cased"),
-        PreTrainedChunker("distilbert-base-uncased"),
-        PreTrainedChunker("EleutherAI/gpt-j-6B"),
-        PreTrainedChunker("EleutherAI/gpt-neo-125M"),
-        PreTrainedChunker("facebook/bart-base"),
-        PreTrainedChunker("facebook/bart-large"),
-        PreTrainedChunker("facebook/blenderbot-1B-distill"),
-        PreTrainedChunker("facebook/blenderbot-400M-distill"),
-        PreTrainedChunker("funnel-transformer/medium"),
-        PreTrainedChunker("funnel-transformer/small"),
-        PreTrainedChunker("google/electra-base-discriminator"),
-        PreTrainedChunker("google/electra-small-discriminator"),
-        PreTrainedChunker("google/mobilebert-uncased"),
-        PreTrainedChunker("google/rembert"),
-        PreTrainedChunker("gpt2-large"),
-        PreTrainedChunker("gpt2-medium"),
-        PreTrainedChunker("gpt2"),
-        PreTrainedChunker("microsoft/layoutlm-base-uncased"),
-        PreTrainedChunker("microsoft/layoutlm-large-uncased"),
-        PreTrainedChunker("nvidia/megatron-bert-cased-345m"),
-        PreTrainedChunker("nvidia/megatron-bert-uncased-345m"),
-        PreTrainedChunker("openai/clip-vit-base-patch16"),
-        PreTrainedChunker("openai/clip-vit-large-patch14"),
-        PreTrainedChunker("roberta-base"),
-        PreTrainedChunker("roberta-large"),
-        PreTrainedChunker("t5-base"),
-        PreTrainedChunker("t5-large"),
-        PreTrainedChunker("t5-small"),
-        PreTrainedChunker("xlm-roberta-base"),
-        PreTrainedChunker("xlm-roberta-large"),
-        PreTrainedChunker("xlnet-base-cased"),
-        PreTrainedChunker("xlnet-large-cased"),
+        CharacterTokenizer(),
+        WordTokenizer(),
+        WindowTokenizer(window_size=2),
+        WindowTokenizer(window_size=2, offset=1),
+        RandomTokenizer(max_length=2),
+        RandomTokenizer(max_length=1),
+        RandomTokenizer(min_length=100, max_length=200),
+        PreTrainedTokenizer("albert-base-v2"),
+        PreTrainedTokenizer("albert-large-v2"),
+        PreTrainedTokenizer("allenai/longformer-base-4096"),
+        PreTrainedTokenizer("allenai/longformer-large-4096"),
+        PreTrainedTokenizer("bert-base-cased"),
+        PreTrainedTokenizer("bert-base-multilingual-cased"),
+        PreTrainedTokenizer("bert-base-uncased"),
+        PreTrainedTokenizer("camembert-base"),
+        PreTrainedTokenizer("distilbert-base-cased"),
+        PreTrainedTokenizer("distilbert-base-uncased"),
+        PreTrainedTokenizer("EleutherAI/gpt-j-6B"),
+        PreTrainedTokenizer("EleutherAI/gpt-neo-125M"),
+        PreTrainedTokenizer("facebook/bart-base"),
+        PreTrainedTokenizer("facebook/bart-large"),
+        PreTrainedTokenizer("facebook/blenderbot-1B-distill"),
+        PreTrainedTokenizer("facebook/blenderbot-400M-distill"),
+        PreTrainedTokenizer("funnel-transformer/medium"),
+        PreTrainedTokenizer("funnel-transformer/small"),
+        PreTrainedTokenizer("google/electra-base-discriminator"),
+        PreTrainedTokenizer("google/electra-small-discriminator"),
+        PreTrainedTokenizer("google/mobilebert-uncased"),
+        PreTrainedTokenizer("google/rembert"),
+        PreTrainedTokenizer("gpt2-large"),
+        PreTrainedTokenizer("gpt2-medium"),
+        PreTrainedTokenizer("gpt2"),
+        PreTrainedTokenizer("microsoft/layoutlm-base-uncased"),
+        PreTrainedTokenizer("microsoft/layoutlm-large-uncased"),
+        PreTrainedTokenizer("nvidia/megatron-bert-cased-345m"),
+        PreTrainedTokenizer("nvidia/megatron-bert-uncased-345m"),
+        PreTrainedTokenizer("openai/clip-vit-base-patch16"),
+        PreTrainedTokenizer("openai/clip-vit-large-patch14"),
+        PreTrainedTokenizer("roberta-base"),
+        PreTrainedTokenizer("roberta-large"),
+        PreTrainedTokenizer("t5-base"),
+        PreTrainedTokenizer("t5-large"),
+        PreTrainedTokenizer("t5-small"),
+        PreTrainedTokenizer("xlm-roberta-base"),
+        PreTrainedTokenizer("xlm-roberta-large"),
+        PreTrainedTokenizer("xlnet-base-cased"),
+        PreTrainedTokenizer("xlnet-large-cased"),
     ],
     ids=str,
 )
-class ChunkerTests:  # noqa: D101
+class TokenizerTests:  # noqa: D101
     @pytest.mark.parametrize(
         "text",
         [
@@ -94,12 +94,12 @@ class ChunkerTests:  # noqa: D101
         ],
     )
     @staticmethod
-    def unit_tests(chunker: Chunker, text: str) -> None:
-        """Checks simple scenarios with a chunker."""
-        chunker(text)
+    def unit_tests(tokenizer: Tokenizer, text: str) -> None:
+        """Checks simple scenarios with a tokenizer."""
+        tokenizer(text)
 
     @staticmethod
     @given(text=st.text())
-    def edge_tests(chunker: Chunker, text: str) -> None:
-        """Checks simple scenarios with a chunker."""
-        chunker(text)
+    def edge_tests(tokenizer: Tokenizer, text: str) -> None:
+        """Checks simple scenarios with a tokenizer."""
+        tokenizer(text)

@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING
 from pydantic import ConfigDict, validate_call
 from torch import nn
 
-from caspr.types import StrictlyPositiveInteger
-
 if TYPE_CHECKING:
     from collections.abc import Sequence
 

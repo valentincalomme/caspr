@@ -5,18 +5,18 @@ from typing import override
 
 from tokenizers import Tokenizer
 
-from caspr.components.chunker.base import Chunker
+from caspr.components.tokenizer.base import Tokenizer
 
 
-class PreTrainedChunker(Chunker):
-    """A pre-trained chunker splits text using pre-trained tokenizers."""
+class PreTrainedTokenizer(Tokenizer):
+    """A pre-trained tokenizer splits text using pre-trained tokenizers."""
 
     __slots__ = ("__path", "__tokenizer")
 
     __cache_folder = Path(".cache/tokenizers")
 
     def __init__(self, /, path: str, *, cached: bool = True) -> None:
-        """Initialize the chunker with a pre-trained tokenization model."""
+        """Initialize the tokenizer with a pre-trained tokenization model."""
         self.__path = Path(path)
         cached_path = self.__cache_folder / self.__path.with_suffix(".json")
         cached_path.parent.mkdir(parents=True, exist_ok=True)

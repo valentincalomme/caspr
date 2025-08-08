@@ -4,12 +4,11 @@ from typing import override
 
 from pydantic import validate_call
 
-from caspr.components.chunker.base import Chunker
-from caspr.types import StrictlyPositiveInteger
+from caspr.components.tokenizer.base import Tokenizer
 
 
-class RandomChunker(Chunker):
-    """A random chunker splits text into substrings of random lengths."""
+class RandomTokenizer(Tokenizer):
+    """A random tokenizer splits text into substrings of random lengths."""
 
     __slots__ = ("__max_length", "__min_length", "__rnd", "__seed")
 
