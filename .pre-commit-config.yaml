@@ -5,7 +5,7 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.8.4
+    rev: 0.8.6
     hooks:
       # Compile requirements
       - id: uv-lock
@@ -61,7 +61,7 @@ repos:
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.12.7
+    rev: v0.12.8
     hooks:
       # Lint the code itself
       - id: ruff-check
