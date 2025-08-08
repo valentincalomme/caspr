@@ -16,14 +16,21 @@ class Token:
     class __Args(TypedDict, total=False):
         """Attributes whose value can be fixed at the class level.
 
-        NOTE: See `Token.__init_subclass__` for the full explanation about this design.
+        `total` is set to `False as none of the arguments are required. This is also why
+        the type of each argument is not optional. If provided, the value must be the
+        correct type.
+
+        NOTE: See `Token.__init_subclass__` for the full explanation of this design.
         """
 
         key: str
         features: AbstractSet[Feature]
 
-    __fixed_args__ = __Args()
-    """Dictionary containing class-level fixed attribute values. May be empty."""
+    __fixed_args__: __Args | None = None
+    """Dictionary containing class-level fixed attribute values. May be empty.
+
+    NOTE: the value is optional to save memory in the event no fixed values are set.
+    """
 
     def __init__(
         self,
@@ -32,15 +39,28 @@ class Token:
         key: str | None = None,
         features: AbstractSet[Feature] | None = None,
     ) -> None:
-        if "key" in self.__fixed_args__:
+        """Create a Token instance.
+
+        Only the `value` is a required value. If non-null arguments are passed for the
+        `key` and `features` arguments, the following happens:
+
+        - If the class already has a fixed value for that argument, the passed value is
+            ignored and the fixed one is used instead. A warning is also raised.
+        - If the value of any of the arguments is falsy, they are replaced by `None` to
+            save memory. The respective properties will handle returning the right empty
+            type.
+        """
+        fixed = self.__fixed_args__ or self.__Args()
+
+        if key is not None and "key" in fixed:
             warnings.warn("Attempted to modify a fixed key.", stacklevel=2)
 
-        if "features" in self.__fixed_args__:
+        if features is not None and "features" in fixed:
             warnings.warn("Attempted to modify fixed features.", stacklevel=2)
 
         self.__value = value or None
-        self.__key = self.__fixed_args__.get("key", key) or None
-        self.__features = self.__fixed_args__.get("features", features) or None
+        self.__key = fixed.get("key", key) or None
+        self.__features = fixed.get("features", features) or None
 
     def __init_subclass__(
         cls,
@@ -48,68 +68,32 @@ class Token:
         features: AbstractSet[Feature] | None = None,
         **kwargs: dict[str, Any],
     ) -> None:
-        """Allows fixing the values of some attributes at the class level.
+        """Optionally fix attribute defaults at the class level.
 
-        Whilst absolutely optional, this feature is meant improve developer experience
-        by allowing the easy creation of "partial-like" `Token` classes, which should
-        remove some boiler-plate code and improve overall readability when debugging.
-
-        Let's look at the following scenario: You want to create various task tokens.
-        All task tokens should have the same key, and you also want them to have some
-        features such as the task type (i.e. classification, sequence tagging, etc.)
-
-        ```
-        class Task(Token, key="Task"): ...
-
-
-        class TaskType(Token, key="TaskType"): ...
-
-
-        class ClassificationTask(
-            Task, features={Feature(TaskType("classification"))}
-        ): ...
-
-
-        language_detection = ClassificationTask("language_detection")
-        sentiment_analysis = ClassificationTask("sentiment_analysis")
-        ```
-
-        Instead of this:
-        ```
-        language_detection = Token(
-            "language_detection",
-            key="Task",
-            features={Feature(Token("classification", key="TaskType"))},
-        )
-
-        sentiment_analysis = Token(
-            "sentiment_analysis",
-            key="Task",
-            features={Feature(Token("classification", key="TaskType"))},
-        )
-        ```
-
-        Which means that once the `Token` subclasses have been defined, creating a new
-        specific token can be done as a one-liner as opposed to having to recreate the
-        full structure, which is convenient, especially if you deal with multiple
-        features each time.
-
-        And, on top of that, when debugging, the `language_detection` token will be
-        clearly shown as a `ClassificationTask` instead of just another `Token`, making
-        it more interpretable.
+        Subclasses may supply a `key` and/or `features` that become fixed defaults
+        for all instances. If a superclass already fixed one of these, attempting to
+        override it raises a `ValueError`.
         """
         super().__init_subclass__(**kwargs)
 
-        if key is None and features is None:
+        # Collect only the arguments that were explicitly provided
+        provided = cls.__Args()
+        if key is not None:
+            provided["key"] = key
+        if features is not None:
+            provided["features"] = features
+
+        if len(provided) == 0:
             return
 
-        cls.__fixed_args__ = cls.__Args(**cls.__fixed_args__)
+        # Shallow-copy the superclass' fixed args to avoid accidental mutation
+        cls.__fixed_args__ = cls.__Args(**(cls.__fixed_args__ or {}))
 
-        if key is not None:
-            cls.__fixed_args__["key"] = key
+        for name in set(cls.__fixed_args__).union(provided):
+            msg = f"`{name}` was already fixed by the superclass."
+            raise ValueError(msg)
 
-        if features is not None:
-            cls.__fixed_args__["features"] = features
+        cls.__fixed_args__.update(provided)
 
     @property
     def key(self) -> str:
@@ -127,7 +111,7 @@ class Token:
         Having a key also offers a natural way to point to a particular embedding table
         without needing additional logic on the token's value.
         """
-        return self.__fixed_args__.get("key", self.__key) or ""
+        return (self.__fixed_args__ or {}).get("key", self.__key) or ""
 
     @property
     def value(self) -> str:
@@ -153,7 +137,7 @@ class Token:
         As a `Feature` object contains a `Token`, features can be defined on multiple
         levels, and a feature itself can have features.
         """
-        return self.__fixed_args__.get("features", self.__features) or set()
+        return (self.__fixed_args__ or {}).get("features", self.__features) or set()
 
     @property
     def depth(self) -> int:
@@ -189,9 +173,7 @@ class Token:
 
     def add(self, features: Iterable[Feature]) -> Token:
         """Add features to the token."""
-        self.__features = set(*self.features, *features)
-        if len(self.__features) == 0:
-            self.__features = None  # release memory
+        self.__features = set(*self.features, *features) or None
         return self
 
 
