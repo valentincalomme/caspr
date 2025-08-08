@@ -9,17 +9,17 @@ from caspr.components.tokenizer.base import Tokenizer
 
 
 class PreTrainedTokenizer(Tokenizer):
-    """A pre-trained tokenizer splits text using pre-trained tokenizers."""
+    """Split text with a pre-trained Hugging Face tokenizer."""
 
     __slots__ = ("__path", "__tokenizer")
 
     __cache_folder = Path(".cache/tokenizers")
 
-    def __init__(self, /, path: str, *, cached: bool = True) -> None:
-        """Initialize the tokenizer with a pre-trained tokenization model."""
+    def __init__(self, /, path: Path | str, *, cached: bool = True) -> None:
         self.__path = Path(path)
         cached_path = self.__cache_folder / self.__path.with_suffix(".json")
         cached_path.parent.mkdir(parents=True, exist_ok=True)
+
         tokenizer_path = cached_path if cached_path.exists() else self.__path
 
         self.__tokenizer = (
@@ -32,11 +32,15 @@ class PreTrainedTokenizer(Tokenizer):
             self.__tokenizer.save(cached_path.as_posix())
 
     def __repr__(self) -> str:
-        return super().__str__() + f"[{self.__path}]"
+        return super().__repr__() + f"[{self.__path}]"
 
     @override
     def chunk(self, text: str) -> Iterable[int]:
-        """Split text into tokens based on the pre-trained tokenizer."""
+        """Split text into contiguous spans from the tokenizer offsets.
+
+        Overlapping offsets are merged. Characters not covered by the tokenizer
+        yield single-character spans. The order of spans follows the input.
+        """
         encoding = self.__tokenizer.encode(text)
 
         coverage: dict[int, tuple[int, int]] = {}

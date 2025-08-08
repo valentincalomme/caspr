@@ -12,10 +12,6 @@ class WindowTokenizer(Tokenizer):
     to reconstruct the original string. This means that the last chunk returned may be
     smaller than the provided window size.
 
-    Whilst a window size of 1 is technically permitted, it is advised to use a
-    `CharacterTokenizer` in these situations, as it would provide the same results with
-    improved performance.
-
     In some scenarios, the user may choose to define an offset, which effectively
     dictates how large the first chunk must be.
     """
@@ -50,7 +46,7 @@ class WindowTokenizer(Tokenizer):
             args["offset"] = self.offset
 
         return (
-            super().__str__()
+            super().__repr__()
             + "["
             + ", ".join([f"{key}={value}" for key, value in args.items()])
             + "]"

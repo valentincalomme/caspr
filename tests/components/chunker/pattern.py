@@ -22,6 +22,6 @@ class PatternTokenizerTests:
     ) -> None:
         """Checks simple scenarios with a tokenizer."""
         tokenizer = PatternTokenizer(pattern)
-        if list(chunks) != list(tokenizer(text)):
+        if list(chunks) != [token.value for token in tokenizer(text)]:
             msg = "Tokenizer returned unexpected chunks"
             raise ValueError(msg)

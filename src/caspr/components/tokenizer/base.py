@@ -34,16 +34,7 @@ class Tokenizer:
             yield 1
 
     def build_token(self, *, text: str, offset: int, chunk_size: int) -> Token | None:  # noqa: PLR6301
-        """Create a `Token` object out of a particular text chunk.
-
-        Args:
-            text (str): the string from which the chunk originates
-            offset (int): the chunk's start position in the `text`
-            chunk_size (int): the chunk's length
-
-        Returns:
-            (Token | None): The resulting token. None if the chunk is to be skipped.
-        """
+        """Create a `Token` object out of a particular text chunk."""
         return Token(text[offset : offset + chunk_size])
 
     @final

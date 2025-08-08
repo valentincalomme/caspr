@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING, Any, TypedDict
+from collections.abc import Set as AbstractSet
+from typing import TYPE_CHECKING, Any, Self, TypedDict, final
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-    from collections.abc import Set as AbstractSet
 
 
 class Token:
     """A token can represent inputs, targets, tasks, or even a feature's value."""
 
-    __slots__ = ("__features", "__key", "__value")
+    __slots__ = ("__features", "__fingerprint", "__key", "__value")
 
     class __Args(TypedDict, total=False):
         """Class-level defaults.
@@ -85,6 +85,35 @@ class Token:
 
         cls.__fixed_args__.update(provided)
 
+    def __eq__(self, other: object) -> bool:
+        if id(self) == id(other):  # object always equal to itself
+            return True
+        if not isinstance(other, Token):  # a token can only be equal to another token
+            return False
+        if self.key != other.key or self.value != other.value:
+            return False
+
+        return self.fingerprint == other.fingerprint
+
+    def __hash__(self) -> int:
+        # safe because your “add” produces a new Token
+        return hash(self.fingerprint)
+
+    Fingerprint = tuple[str, str, AbstractSet["Feature.Fingerprint"]]
+    """Type alias for the token's fingerprint."""
+
+    @final
+    @property
+    def fingerprint(self) -> Fingerprint:
+        """Token fingerprint, used to define the hash and check for equality."""
+        if not hasattr(self, "__fingerprint"):
+            self.__fingerprint = (
+                self.key,
+                self.value,
+                frozenset(f.fingerprint for f in self.features),
+            )
+        return self.__fingerprint
+
     @property
     def key(self) -> str:
         """Token key.
@@ -129,7 +158,7 @@ class Token:
 
         return self
 
-    def add(self, features: Iterable[Feature]) -> Token:
+    def add(self, features: Iterable[Feature]) -> Self:
         """Add features to the token."""
         self.__features = set(*self.features, *features) or None
         return self
@@ -138,12 +167,38 @@ class Token:
 class Feature:
     """A feature is an abstract token with a feature name and a weight."""
 
+    __slots__ = ("__fingerpint", "__name", "__token", "__weight")
+
     def __init__(
         self, token: Token, name: str | None = None, weight: float | None = None
     ) -> None:
         self.__token = token
         self.__name = name if name != "" else None
         self.__weight = weight if weight != 1.0 else None
+
+    Fingerprint = tuple[str, float, "Token.Fingerprint"]
+    """Type alias for the feature's fingerprint."""
+
+    @property
+    def fingerprint(self) -> Fingerprint:
+        """Feature fingerprint, used to define the hash and check for equality."""
+        if not hasattr(self, "__fingerprint"):
+            self.__fingerpint = (self.name, self.weight, self.token.fingerprint)
+        return self.__fingerpint
+
+    def __eq__(self, other: object) -> bool:
+        if id(self) == id(other):  # object always equal to itself
+            return True
+        if not isinstance(other, Feature):  # a feature can only be equal to another one
+            return False
+        if self.name != other.name or self.weight != other.weight:
+            return False
+
+        return self.fingerprint == other.fingerprint
+
+    def __hash__(self) -> int:
+        # safe because your “add” produces a new Token
+        return hash(self.fingerprint)
 
     @property
     def token(self) -> Token:

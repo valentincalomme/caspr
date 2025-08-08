@@ -16,6 +16,9 @@ class RandomTokenizer(Tokenizer):
         if min_length > max_length:
             msg = f"Invalid lengths: {min_length=} cannot be larger than {max_length=}"
             raise ValueError(msg)
+        if min_length <= 0 or max_length <= 0:
+            msg = f"Invalid length: {min_length=} and {max_length=} must be positive."
+            raise ValueError(msg)
 
         self.__min_length = min_length
         self.__max_length = max_length

@@ -36,18 +36,18 @@ class Embedder(ABC, nn.Module):
     @validate_call(config=ConfigDict(strict=True))
     def __init__(
         self,
-        size: StrictlyPositiveInteger,
+        size: int,
     ) -> None:
         """Initialize an Embedder with a particular dimension.
 
         Args:
-            size (StrictlyPositiveInteger): Dimensionality of the embeddings.
+            size (int): Dimensionality of the embeddings.
         """
         super(nn.Module, self).__init__()  # Required by PyTorch
         self.__size = size
 
     @property
-    def size(self) -> StrictlyPositiveInteger:
+    def size(self) -> int:
         """Size of the embeddings returned by the Embedder (e.g., 64)."""
         return self.__size
 

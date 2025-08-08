@@ -2,13 +2,13 @@ from collections.abc import Iterable
 
 import pytest
 
-from caspr.components.tokenizer import CharacterTokenizer
+from caspr.components.tokenizer import Tokenizer
 
 
 class CharacterTokenizerTests:
     """Tests specific to the character tokenizer."""
 
-    tokenizer = CharacterTokenizer()
+    tokenizer = Tokenizer()
 
     @pytest.mark.parametrize(
         ("text", "chunks"),
@@ -22,6 +22,6 @@ class CharacterTokenizerTests:
     )
     def positive_validation_tests(self, text: str, chunks: Iterable[str]) -> None:
         """Checks simple scenarios with a tokenizer."""
-        if list(chunks) != list(self.tokenizer(text)):
+        if list(chunks) != [token.value for token in self.tokenizer(text)]:
             msg = "Tokenizer returned unexpected chunks"
             raise ValueError(msg)

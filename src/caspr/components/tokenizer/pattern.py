@@ -11,11 +11,10 @@ class PatternTokenizer(Tokenizer):
     __slots__ = ("__pattern",)
 
     def __init__(self, pattern: re.Pattern[str] | str) -> None:
-        super().__init__()
         self.__pattern = re.compile(pattern)
 
     def __repr__(self) -> str:
-        return super().__str__() + f"[{self.__pattern.pattern}]"
+        return super().__repr__() + f"[{self.__pattern.pattern}]"
 
     @override
     def chunk(self, text: str) -> Iterable[int]:
@@ -26,6 +25,6 @@ class PatternTokenizer(Tokenizer):
     @override
     def validate(self, *, chunk: str, text: str, offset: int) -> None:
         """Ensure that all chunks are indeed characters."""
-        if self.__pattern.match(chunk) is None:
-            msg = f"A chunk doesn't match the defined pattern: {self.__pattern.pattern}"
+        if self.__pattern.fullmatch(chunk) is None:
+            msg = f"Chunk doesn't match pattern: {self.__pattern.pattern}"
             raise ValueError(msg)

@@ -1,7 +1,6 @@
 import sys
 
 import pytest
-from pydantic import ValidationError
 
 from caspr.components.vocabulary import (
     InvalidVocabularyItemError,
@@ -23,7 +22,7 @@ class TestVocabulary:
     @pytest.mark.parametrize("maximum_size", [0, -1, -sys.maxsize])
     def test_init_with_invalid_maximum_size(maximum_size: int) -> None:
         """Ensure that an invalid maximum size would raise an error."""
-        with pytest.raises(ValidationError):
+        with pytest.raises(ValueError, match="maximum_size"):
             Vocabulary[str](maximum_size=maximum_size)
 
     @staticmethod

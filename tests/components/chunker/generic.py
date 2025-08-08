@@ -3,7 +3,6 @@ import pytest
 from hypothesis import given
 
 from caspr.components.tokenizer import (
-    CharacterTokenizer,
     PreTrainedTokenizer,
     RandomTokenizer,
     Tokenizer,
@@ -15,7 +14,7 @@ from caspr.components.tokenizer import (
 @pytest.mark.parametrize(
     "tokenizer",
     [
-        CharacterTokenizer(),
+        Tokenizer(),
         WordTokenizer(),
         WindowTokenizer(window_size=2),
         WindowTokenizer(window_size=2, offset=1),

@@ -1,38 +1,38 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Hashable
+from collections.abc import Hashable
 from typing import TYPE_CHECKING, TypeVar
 
-from bidict import BidirectionalMapping, MutableBidirectionalMapping, bidict
-from pydantic import ConfigDict, validate_call
+from bidict import BidirectionalMapping, bidict
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
+
+    from bidict import MutableBidirectionalMapping
 
 T = TypeVar("T", bound=Hashable)
 
 
-class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
+class Vocabulary(BidirectionalMapping[T, int]):
     """A vocabulary is a bidirectional mapping between hashable items and integers."""
 
     __slots__ = ("__data", "__is_item_allowed", "__maximum_size")
 
-    @validate_call(config=ConfigDict(strict=True, arbitrary_types_allowed=True))
     def __init__(
         self,
         *,
-        maximum_size: StrictlyPositiveInteger = sys.maxsize,
-        items: BidirectionalMapping[T, PositiveInteger] | None = None,
+        maximum_size: int = sys.maxsize,
+        items: BidirectionalMapping[T, int] | None = None,
         is_item_allowed: Callable[[T], bool] = lambda _: True,
     ) -> None:
         """Initializes Vocabulary with a default out-of-vocabulary token.
 
         Args:
-            maximum_size (StrictlyPositiveInteger): Maximum size. By default, the
+            maximum_size (int): Maximum size. By default, the
                 maximum size is set to the maximum system integer, to make vocabulary
                 practically infinite by default.
-            items (BidirectionalMapping[T, PositiveInteger]): Items to populate the
+            items (BidirectionalMapping[T, int]): Items to populate the
                 vocabulary with. By default, the vocabulary is initialized empty.
             is_item_allowed (Callable[[T], bool], optional): Item validation method.
                 By default, all items are allowed.
@@ -42,27 +42,37 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
             InvalidVocabularyItemError: If invalid items are added to the vocabulary.
             InvalidVocabularyIndexError: If an invalid index is in the vocabulary.
         """
+        if maximum_size < 1:
+            msg = f"{maximum_size=} must be larger than 1."
+            raise ValueError(msg)
+
+        # Normalize inputs
         items = items or bidict()
 
-        if len(items) > maximum_size:
-            raise MaximumSizeExceededError(self.maximum_size)
-
+        # Set core configuration early
         self.__maximum_size = maximum_size
         self.__is_item_allowed = is_item_allowed
 
-        # If items are passed, we need to validate them
-        for item, index in items.items():
+        # Validate inputs
+        if len(items) > self.__maximum_size:
+            raise MaximumSizeExceededError(self.__maximum_size)
+
+        # Store data
+        self.__data: MutableBidirectionalMapping[T, int] = bidict(items)
+
+        self.validate()
+
+    def validate(self) -> None:
+        """Validate provided items for allowed-ness and index domain."""
+        for item, index in self.items():
             if not self.__is_item_allowed(item):
                 raise InvalidVocabularyItemError(item)
-            if index < 0 or index >= len(items):
+            if index >= (size := len(self)) or index < 0:
                 message = (
                     f"Invalid index encountered {index=}. A vocabulary with "
-                    f"{len(items)} items should only have indices between 0 and "
-                    f"{len(items) - 1}"
+                    f"{size} items should only have indices between 0 and {size - 1}"
                 )
                 raise InvalidVocabularyIndexError(message)
-
-        self.__data: MutableBidirectionalMapping[T, PositiveInteger] = bidict(items)
 
     def __iter__(self) -> Iterator[T]:
         return iter(self.__data)
@@ -70,11 +80,11 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
     def __len__(self) -> int:
         return len(self.__data)
 
-    def __getitem__(self, item: T) -> PositiveInteger:
+    def __getitem__(self, item: T) -> int:
         return self.__data[item]
 
     @property
-    def inverse(self) -> BidirectionalMapping[PositiveInteger, T]:
+    def inverse(self) -> BidirectionalMapping[int, T]:
         """Inverse vocabulary where the keys are positive integers."""
         return self.__data.inverse
 
@@ -84,15 +94,11 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
         return len(self) == self.maximum_size
 
     @property
-    def maximum_size(self) -> StrictlyPositiveInteger:
+    def maximum_size(self) -> int:
         """Maximum number of elements in the dictionary."""
         return self.__maximum_size
 
-    @validate_call(config=ConfigDict(strict=True), validate_return=True)
-    def add(
-        self,
-        item: T,
-    ) -> PositiveInteger:
+    def add(self, item: T) -> int:
         """Adds an item to the vocabulary and/or return its index.
 
         Args:
@@ -103,7 +109,7 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
             MaximumSizeExceededError: If the vocabulary has reached its maximum size.
 
         Returns:
-            PositiveInteger: The index of the item in the vocabulary.
+            int: The index of the item in the vocabulary.
         """
         # If the item already exists in the vocabulary
         if item in self:
@@ -124,7 +130,7 @@ class Vocabulary(BidirectionalMapping[T, PositiveInteger]):
         return self.__data[item]
 
 
-class MaximumSizeExceededError(CasprError):
+class MaximumSizeExceededError(ValueError):
     """Raise when adding an item to a vocabulary that has reached its maximum size."""
 
     def __init__(self, size: int, /) -> None:
@@ -135,7 +141,7 @@ class MaximumSizeExceededError(CasprError):
         super().__init__(message)
 
 
-class InvalidVocabularyItemError(CasprError):
+class InvalidVocabularyItemError(ValueError):
     """Raise when attempting to add an invalid item to a vocabulary."""
 
     def __init__(self, item: Hashable, /) -> None:
@@ -143,5 +149,5 @@ class InvalidVocabularyItemError(CasprError):
         super().__init__(message)
 
 
-class InvalidVocabularyIndexError(CasprError):
+class InvalidVocabularyIndexError(ValueError):
     """Raise when an index isn't between 0 and the vocabulary size."""
