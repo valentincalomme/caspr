@@ -167,7 +167,7 @@ class Token:
 class Feature:
     """A feature is an abstract token with a feature name and a weight."""
 
-    __slots__ = ("__fingerpint", "__name", "__token", "__weight")
+    __slots__ = ("__fingerprint", "__name", "__token", "__weight")
 
     class Fixed(TypedDict, total=False):
         """Class-level defaults.
@@ -238,8 +238,8 @@ class Feature:
     def fingerprint(self) -> Fingerprint:
         """Feature fingerprint, used to define the hash and check for equality."""
         if not hasattr(self, "__fingerprint"):
-            self.__fingerpint = (self.name, self.weight, self.token.fingerprint)
-        return self.__fingerpint
+            self.__fingerprint = (self.name, self.weight, self.token.fingerprint)
+        return self.__fingerprint
 
     def __eq__(self, other: object) -> bool:
         if id(self) == id(other):  # object always equal to itself
