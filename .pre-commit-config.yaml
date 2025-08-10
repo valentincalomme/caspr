@@ -17,7 +17,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       # Makes sure that no large files are added to the repository by mistake
       # By default, this means 500KB per file
