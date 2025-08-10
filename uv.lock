@@ -155,12 +155,12 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "bidict", specifier = ">=0.23.1" },
-    { name = "datasets", specifier = ">=3.0.1" },
-    { name = "lightning", specifier = ">=2.4.0" },
-    { name = "pydantic", specifier = ">=2.9.2" },
-    { name = "python-dotenv", specifier = ">=1.0.1" },
-    { name = "torch", specifier = ">=2.5.1" },
-    { name = "transformers", specifier = ">=4.45.2" },
+    { name = "datasets", specifier = ">=4.0.0" },
+    { name = "lightning", specifier = ">=2.5.2" },
+    { name = "pydantic", specifier = ">=2.11.7" },
+    { name = "python-dotenv", specifier = ">=1.1.1" },
+    { name = "torch", specifier = ">=2.8.0" },
+    { name = "transformers", specifier = ">=4.55.0" },
     { name = "typer", marker = "extra == 'cli'", specifier = ">=0.12.5" },
 ]
 provides-extras = ["cli"]
@@ -168,21 +168,21 @@ provides-extras = ["cli"]
 [package.metadata.requires-dev]
 dev = [
     { name = "hypothesis", specifier = ">=6.113.0" },
-    { name = "import-linter", specifier = ">=2.1" },
+    { name = "import-linter", specifier = ">=2.3" },
     { name = "mkdocs-material", specifier = ">=9.5.39" },
-    { name = "mypy", specifier = ">=1.11.2" },
-    { name = "pre-commit", specifier = ">=4.0.1" },
-    { name = "pyright", specifier = ">=1.1.383" },
+    { name = "mypy", specifier = ">=1.17.1" },
+    { name = "pre-commit", specifier = ">=4.3.0" },
+    { name = "pyright", specifier = ">=1.1.403" },
     { name = "pytest", specifier = ">=8.3.3" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
-    { name = "ruff", specifier = ">=0.12.7" },
+    { name = "ruff", specifier = ">=0.12.8" },
 ]
 docs = [{ name = "mkdocs-material", specifier = ">=9.5.39" }]
 qa = [
-    { name = "import-linter", specifier = ">=2.1" },
-    { name = "mypy", specifier = ">=1.11.2" },
-    { name = "pyright", specifier = ">=1.1.383" },
-    { name = "ruff", specifier = ">=0.12.7" },
+    { name = "import-linter", specifier = ">=2.3" },
+    { name = "mypy", specifier = ">=1.17.1" },
+    { name = "pyright", specifier = ">=1.1.403" },
+    { name = "ruff", specifier = ">=0.12.8" },
 ]
 test = [
     { name = "hypothesis", specifier = ">=6.113.0" },
