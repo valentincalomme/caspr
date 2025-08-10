@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from typing import final
+from typing import final, override
 
 from caspr.token import Token
 
@@ -25,6 +25,7 @@ class Tokenizer:
             msg = "Chunks do not cover the whole string"
             raise ValueError(msg)
 
+    @override
     def __repr__(self) -> str:
         return type(self).__name__
 

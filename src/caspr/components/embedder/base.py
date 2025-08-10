@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from pydantic import ConfigDict, validate_call
 from torch import nn
@@ -52,5 +52,6 @@ class Embedder(ABC, nn.Module):
         return self.__size
 
     @abstractmethod
+    @override
     def forward(self, tokens: Sequence[Token]) -> torch.Tensor:
         """Embeds a sequence of N tokens into a [NxH] tensor. (H = embedding size)."""

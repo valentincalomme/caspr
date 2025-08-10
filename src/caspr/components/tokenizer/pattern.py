@@ -13,6 +13,7 @@ class PatternTokenizer(Tokenizer):
     def __init__(self, pattern: re.Pattern[str] | str) -> None:
         self.__pattern = re.compile(pattern)
 
+    @override
     def __repr__(self) -> str:
         return super().__repr__() + f"[{self.__pattern.pattern}]"
 

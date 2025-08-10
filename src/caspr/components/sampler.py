@@ -1,6 +1,6 @@
 import random
 from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
-from typing import Annotated, Self, TypeVar
+from typing import Annotated, Self, TypeVar, override
 
 from pydantic import BeforeValidator, Field, validate_call
 
@@ -30,6 +30,7 @@ class Sampler(Iterator[T]):
     def __setitem__(self, key: T, value: float) -> None:
         self.__weights[key] = value
 
+    @override
     def __next__(self) -> T:
         return self.random_generator.choices(
             list(self.__weights.keys()),
@@ -37,6 +38,7 @@ class Sampler(Iterator[T]):
             k=1,
         )[0]
 
+    @override
     def __iter__(self) -> Self:
         return self
 

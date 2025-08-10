@@ -40,6 +40,7 @@ class WindowTokenizer(Tokenizer):
 
         self.__offset = offset
 
+    @override
     def __repr__(self) -> str:
         args = {"window": self.window_size}
         if self.offset > 0:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Hashable
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, TypeVar, override
 
 from bidict import BidirectionalMapping, bidict
 
@@ -74,16 +74,20 @@ class Vocabulary(BidirectionalMapping[T, int]):
                 )
                 raise InvalidVocabularyIndexError(message)
 
+    @override
     def __iter__(self) -> Iterator[T]:
         return iter(self.__data)
 
+    @override
     def __len__(self) -> int:
         return len(self.__data)
 
+    @override
     def __getitem__(self, item: T) -> int:
         return self.__data[item]
 
     @property
+    @override
     def inverse(self) -> BidirectionalMapping[int, T]:
         """Inverse vocabulary where the keys are positive integers."""
         return self.__data.inverse

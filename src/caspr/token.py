@@ -1,17 +1,19 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Any, Self, TypedDict, final
+from typing import TYPE_CHECKING, Self, TypedDict, override
+
+from caspr.mixins import FingerpintMixin
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from collections.abc import Set as AbstractSet
 
 
-class Token:
+class Token(FingerpintMixin):
     """A token can represent inputs, targets, tasks, or even a feature's value."""
 
-    __slots__ = ("__features", "__fingerprint", "__key", "__value")
+    __slots__ = ("__features", "__key", "__value")
 
     class Fixed(TypedDict, total=False):
         """Class-level defaults.
@@ -54,11 +56,13 @@ class Token:
         self.__key = k if (k := fixed.get("key", key)) != "" else None
         self.__features = f if (f := fixed.get("features", features)) != set() else None
 
+    @override
     def __init_subclass__(
         cls,
+        *,
         key: str | None = None,
         features: AbstractSet[Feature] | None = None,
-        **kwargs: dict[str, Any],
+        **kwargs: dict[str, object],
     ) -> None:
         """Optionally fix class-level values for `key` and `features`.
 
@@ -84,35 +88,6 @@ class Token:
             raise ValueError(msg)
 
         cls.__fixed_args__.update(provided)
-
-    def __eq__(self, other: object) -> bool:
-        if id(self) == id(other):  # object always equal to itself
-            return True
-        if not isinstance(other, Token):  # a token can only be equal to another token
-            return False
-        if self.key != other.key or self.value != other.value:
-            return False
-
-        return self.fingerprint == other.fingerprint
-
-    def __hash__(self) -> int:
-        # safe because your “add” produces a new Token
-        return hash(self.fingerprint)
-
-    Fingerprint = tuple[str, str, AbstractSet["Feature.Fingerprint"]]
-    """Type alias for the token's fingerprint."""
-
-    @final
-    @property
-    def fingerprint(self) -> Fingerprint:
-        """Token fingerprint, used to define the hash and check for equality."""
-        if not hasattr(self, "__fingerprint"):
-            self.__fingerprint = (
-                self.key,
-                self.value,
-                frozenset(f.fingerprint for f in self.features),
-            )
-        return self.__fingerprint
 
     @property
     def key(self) -> str:
@@ -164,10 +139,10 @@ class Token:
         return self
 
 
-class Feature:
+class Feature(FingerpintMixin):
     """A feature is an abstract token with a feature name and a weight."""
 
-    __slots__ = ("__fingerprint", "__name", "__token", "__weight")
+    __slots__ = ("__name", "__token", "__weight")
 
     class Fixed(TypedDict, total=False):
         """Class-level defaults.
@@ -200,11 +175,13 @@ class Feature:
         self.__name = n if (n := fixed.get("name", name)) != "" else None
         self.__weight = w if (w := fixed.get("weight", weight)) != 1.0 else None
 
+    @override
     def __init_subclass__(
         cls,
+        *,
         name: str | None = None,
         weight: float | None = None,
-        **kwargs: dict[str, Any],
+        **kwargs: dict[str, object],
     ) -> None:
         """Optionally fix class-level values for `name` and `weight`.
 
@@ -230,30 +207,6 @@ class Feature:
             raise ValueError(msg)
 
         cls.__fixed_args__.update(provided)
-
-    Fingerprint = tuple[str, float, "Token.Fingerprint"]
-    """Type alias for the feature's fingerprint."""
-
-    @property
-    def fingerprint(self) -> Fingerprint:
-        """Feature fingerprint, used to define the hash and check for equality."""
-        if not hasattr(self, "__fingerprint"):
-            self.__fingerprint = (self.name, self.weight, self.token.fingerprint)
-        return self.__fingerprint
-
-    def __eq__(self, other: object) -> bool:
-        if id(self) == id(other):  # object always equal to itself
-            return True
-        if not isinstance(other, Feature):  # a feature can only be equal to another one
-            return False
-        if self.name != other.name or self.weight != other.weight:
-            return False
-
-        return self.fingerprint == other.fingerprint
-
-    def __hash__(self) -> int:
-        # safe because your “add” produces a new Token
-        return hash(self.fingerprint)
 
     @property
     def token(self) -> Token:

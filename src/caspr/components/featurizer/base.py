@@ -1,6 +1,7 @@
 import sys
 from abc import ABC, abstractmethod
 from collections.abc import MutableMapping
+from typing import override
 
 from caspr.token import Token
 
@@ -32,6 +33,7 @@ class CachedFeaturizer(Featurizer):
             msg = "The provided cache cannot be larger than the maximum cache size."
             raise ValueError(msg)
 
+    @override
     def __call__(self, text: str) -> Token:
         """Turn a string into a featurized token."""
         if text in self.__cache:
@@ -45,5 +47,6 @@ class CachedFeaturizer(Featurizer):
         return token
 
     @abstractmethod
+    @override
     def featurize(self, text: str) -> Token:
         """Turn a string into a featurized token."""

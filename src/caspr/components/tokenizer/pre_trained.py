@@ -31,6 +31,7 @@ class PreTrainedTokenizer(Tokenizer):
         if cached:
             self.__tokenizer.save(cached_path.as_posix())
 
+    @override
     def __repr__(self) -> str:
         return super().__repr__() + f"[{self.__path}]"
 
