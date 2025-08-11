@@ -3,7 +3,7 @@ from __future__ import annotations
 import warnings
 from typing import TYPE_CHECKING, Self, TypedDict, override
 
-from caspr.mixins import FingerpintMixin
+from caspr._mixins import FingerpintMixin
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
