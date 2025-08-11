@@ -3,7 +3,7 @@ from __future__ import annotations
 import warnings
 from typing import TYPE_CHECKING, Self, TypedDict, override
 
-from caspr._mixins import FingerpintMixin
+from caspr.utils.mixins.fingerprint import FingerpintMixin
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -22,6 +22,7 @@ class Token(FingerpintMixin):
         correct values when provided.
         """
 
+        value: str
         key: str
         features: AbstractSet[Feature]
 
@@ -46,20 +47,31 @@ class Token(FingerpintMixin):
         """
         fixed = self.__fixed_args__ or self.Fixed()
 
+        if "value" in fixed:
+            warnings.warn("Attempted to modify a fixed value.", stacklevel=2)
+            value = fixed["value"]
+
         if key is not None and "key" in fixed:
             warnings.warn("Attempted to modify a fixed key.", stacklevel=2)
+            key = fixed["key"]
 
         if features is not None and "features" in fixed:
             warnings.warn("Attempted to modify fixed features.", stacklevel=2)
+            features = fixed["features"]
 
-        self.__value = value or None
-        self.__key = k if (k := fixed.get("key", key)) != "" else None
-        self.__features = f if (f := fixed.get("features", features)) != set() else None
+        self.__value = value if value != "" and value != fixed.get("value") else None
+        self.__key = key if key != "" and key != fixed.get("key") else None
+        self.__features = (
+            features
+            if features != set() and features != fixed.get("features")
+            else None
+        )
 
     @override
     def __init_subclass__(
         cls,
         *,
+        value: str | None = None,
         key: str | None = None,
         features: AbstractSet[Feature] | None = None,
         **kwargs: dict[str, object],
@@ -70,24 +82,26 @@ class Token(FingerpintMixin):
         """
         super().__init_subclass__(**kwargs)
 
+        # Start from inherited fixed args without mutating the parent
+        inherited = cls.Fixed(**(cls.__fixed_args__ or {}))
         # Collect only the arguments that were explicitly provided
         provided = cls.Fixed()
+
+        if value is not None:
+            provided["value"] = value
         if key is not None:
             provided["key"] = key
         if features is not None:
             provided["features"] = features
 
-        if len(provided) == 0:
-            return
-
-        # Shallow-copy the superclass' fixed args to avoid accidental mutation
-        cls.__fixed_args__ = cls.Fixed(**(cls.__fixed_args__ or {}))
-
-        for arg_name in set(cls.__fixed_args__).intersection(provided):
-            msg = f"`{arg_name}` was already fixed by the superclass."
+        # Detect any collisions with previously fixed keys
+        if len(conflicts := set(inherited).intersection(provided)) > 0:
+            names = ", ".join(sorted(conflicts))
+            msg = f"{names} already fixed by a superclass"
             raise ValueError(msg)
 
-        cls.__fixed_args__.update(provided)
+        inherited.update(provided)
+        cls.__fixed_args__ = inherited
 
     @property
     def key(self) -> str:
@@ -100,7 +114,7 @@ class Token(FingerpintMixin):
     @property
     def value(self) -> str:
         """Token value used to index embeddings. Ideally descriptive, may be empty."""
-        return self.__value or ""
+        return (self.__fixed_args__ or {}).get("value", self.__value) or ""
 
     @property
     def features(self) -> AbstractSet[Feature]:
@@ -133,10 +147,24 @@ class Token(FingerpintMixin):
 
         return self
 
-    def add(self, features: Iterable[Feature]) -> Self:
+    def add(self, features: Feature | Iterable[Feature], /) -> Self:
         """Add features to the token."""
-        self.__features = set(*self.features, *features) or None
-        return self
+        if isinstance(features, Feature):
+            features = [features]
+
+        if "features" in (self.__fixed_args__ or {}):
+            msg = "Cannot add features to a token whose features are fixed."
+            raise ValueError(msg)
+
+        new_args = Token.Fixed()
+        if "value" not in (self.__fixed_args__ or {}):
+            new_args["value"] = self.value
+        if "key" not in (self.__fixed_args__ or {}):
+            new_args["key"] = self.key
+
+        new_args["features"] = set(self.features).union(features)
+
+        return self.__class__(**new_args)
 
 
 class Feature(FingerpintMixin):

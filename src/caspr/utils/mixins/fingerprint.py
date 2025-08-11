@@ -1,5 +1,3 @@
-"""Mixins used throughout CASPr to prevent code duplication."""
-
 from collections.abc import Collection, Hashable, Iterable, Mapping, Sequence
 from typing import final, override
 
