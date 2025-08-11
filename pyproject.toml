@@ -49,6 +49,7 @@ dev = [
 ]
 docs = ["mkdocs-material >= 9.5.39"]
 qa = [
+    "deptry>=0.23.1",
     "import-linter >= 2.3",
     "mypy >= 1.17.1",
     "pyright>=1.1.403",
