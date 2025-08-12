@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import warnings
-from typing import TYPE_CHECKING, Self, TypedDict, override
+from collections.abc import Set as AbstractSet
+from typing import TYPE_CHECKING, Literal, Self, TypedDict, override
 
 from caspr.utils.mixins.fingerprint import FingerpintMixin
 
@@ -15,22 +15,36 @@ class Token(FingerpintMixin):
 
     __slots__ = ("__features", "__key", "__value")
 
-    class Fixed(TypedDict, total=False):
-        """Class-level defaults.
+    class Signature(TypedDict, total=False):
+        """Dictionary containing class-level fixed attribute values. May be empty.
 
-        `total=False` makes all fields optional. Types are non-optional to enforce
-        correct values when provided.
+        NOTE: the value is optional to save memory in the event no fixed values are set.
         """
 
         value: str
         key: str
         features: AbstractSet[Feature]
 
-    __fixed_args__: Fixed | None = None
-    """Dictionary containing class-level fixed attribute values. May be empty.
+    class Config(TypedDict, total=False):
+        """Token configuration."""
 
-    NOTE: the value is optional to save memory in the event no fixed values are set.
-    """
+        fixed: Token.Signature
+        """Arguments that are fixed at the class-level."""
+
+        max_depth: int | None
+        """Maximum feature depth allowed for the token."""
+
+        depth_mode: Literal["strict", "prune"]
+        """How to deal with tokens exceeding their defined max depth.
+
+        - `strict`: raise an error
+        - `prune`: prune the token to the maximum depth but do not raise an error
+        """
+
+        mutable_features: bool
+        """Whether fixed features are allowed to be extended."""
+
+    __config__ = Config()
 
     def __init__(
         self,
@@ -41,39 +55,25 @@ class Token(FingerpintMixin):
     ) -> None:
         """Create a token.
 
-        `value` is required. `key` and `features` are optional. If the class fixed a
-        value, it overrides the argument and a warning is raised. Falsy values are
-        stored as `None` to save memory.
+        `value` is required. `key` and `features` are optional. Falsy values are stored
+        as `None` to save memory. If a value is fixed, the instance will store it as
+        `None` and use the class value instead.
         """
-        fixed = self.__fixed_args__ or self.Fixed()
+        self.__validate_init_args(value=value, key=key, features=features)
 
-        if "value" in fixed:
-            warnings.warn("Attempted to modify a fixed value.", stacklevel=2)
-            value = fixed["value"]
+        fixed = self.__config__.get("fixed", {})
 
-        if key is not None and "key" in fixed:
-            warnings.warn("Attempted to modify a fixed key.", stacklevel=2)
-            key = fixed["key"]
+        self.__value = None if "value" in fixed or value == "" else value
+        self.__key = None if "key" in fixed or key == "" else key
+        self.__features = None if "features" in fixed or features == set() else features
 
-        if features is not None and "features" in fixed:
-            warnings.warn("Attempted to modify fixed features.", stacklevel=2)
-            features = fixed["features"]
-
-        self.__value = value if value != "" and value != fixed.get("value") else None
-        self.__key = key if key != "" and key != fixed.get("key") else None
-        self.__features = (
-            features
-            if features != set() and features != fixed.get("features")
-            else None
-        )
+        self.__validate_depth()
 
     @override
     def __init_subclass__(
         cls,
         *,
-        value: str | None = None,
-        key: str | None = None,
-        features: AbstractSet[Feature] | None = None,
+        config: Config | None = None,
         **kwargs: dict[str, object],
     ) -> None:
         """Optionally fix class-level values for `key` and `features`.
@@ -82,26 +82,19 @@ class Token(FingerpintMixin):
         """
         super().__init_subclass__(**kwargs)
 
+        if config is None:  # no need to do anything else
+            return
+
         # Start from inherited fixed args without mutating the parent
-        inherited = cls.Fixed(**(cls.__fixed_args__ or {}))
-        # Collect only the arguments that were explicitly provided
-        provided = cls.Fixed()
+        base = cls.__config__.copy()
 
-        if value is not None:
-            provided["value"] = value
-        if key is not None:
-            provided["key"] = key
-        if features is not None:
-            provided["features"] = features
-
-        # Detect any collisions with previously fixed keys
-        if len(conflicts := set(inherited).intersection(provided)) > 0:
-            names = ", ".join(sorted(conflicts))
-            msg = f"{names} already fixed by a superclass"
+        # Detect any clashes with previously fixed keys
+        if clashes := set(base.get("fixed", {})).intersection(config.get("fixed", {})):
+            msg = f"{', '.join(sorted(clashes))} already fixed by a superclass."
             raise ValueError(msg)
 
-        inherited.update(provided)
-        cls.__fixed_args__ = inherited
+        base.update(config)
+        cls.__config__ = base
 
     @property
     def key(self) -> str:
@@ -109,17 +102,19 @@ class Token(FingerpintMixin):
 
         Distinguishes identical `Token.value` and can select an embedding table.
         """
-        return (self.__fixed_args__ or {}).get("key", self.__key) or ""
+        return self.__config__.get("fixed", {}).get("key", self.__key or "")
 
     @property
     def value(self) -> str:
         """Token value used to index embeddings. Ideally descriptive, may be empty."""
-        return (self.__fixed_args__ or {}).get("value", self.__value) or ""
+        return self.__config__.get("fixed", {}).get("value", self.__value or "")
 
     @property
     def features(self) -> AbstractSet[Feature]:
         """Token features. May be empty. Features can themselves have features."""
-        return (self.__fixed_args__ or {}).get("features", self.__features) or set()
+        return self.__config__.get("fixed", {}).get(
+            "features", self.__features or set()
+        )
 
     @property
     def depth(self) -> int:
@@ -152,19 +147,53 @@ class Token(FingerpintMixin):
         if isinstance(features, Feature):
             features = [features]
 
-        if "features" in (self.__fixed_args__ or {}):
+        if not self.__config__.get(
+            "mutable_features", False
+        ) and "features" in self.__config__.get("fixed", {}):
             msg = "Cannot add features to a token whose features are fixed."
             raise ValueError(msg)
 
-        new_args = Token.Fixed()
-        if "value" not in (self.__fixed_args__ or {}):
-            new_args["value"] = self.value
-        if "key" not in (self.__fixed_args__ or {}):
-            new_args["key"] = self.key
+        signature = Token.Signature(features=set(self.features).union(features))
 
-        new_args["features"] = set(self.features).union(features)
+        if "value" not in self.__config__.get("fixed", {}):
+            signature["value"] = self.value
+        if "key" not in self.__config__.get("fixed", {}):
+            signature["key"] = self.key
 
-        return self.__class__(**new_args)
+        return self.__class__(**signature)
+
+    def __validate_init_args(
+        self, value: str, key: str | None, features: AbstractSet[Feature] | None = None
+    ) -> None:
+        # Collect only the arguments that were explicitly provided
+        provided = Token.Signature(value=value)
+        if key is not None:
+            provided["key"] = key
+        if features is not None:
+            provided["features"] = features
+
+        clashes = set(self.__config__.get("fixed", {})).intersection(provided)
+        # Remove features from clashes if we allow mutable features
+        if self.__config__.get("mutable_features", False):
+            clashes.remove("features")
+
+        # Detect any collisions with previously fixed keys
+        if clashes:
+            msg = f"Attempted to set fixed arguments: {', '.join(sorted(clashes))}."
+            raise ValueError(msg)
+
+    def __validate_depth(self) -> None:
+        """Validates whether the token has valid depth."""
+        if (max_depth := self.__config__.get("max_depth")) is None:
+            return
+
+        if self.depth > max_depth:
+            match self.__config__.get("depth_mode", "strict"):
+                case "strict":
+                    msg = f"Token exceeds allowed feature depth: {self.depth}"
+                    raise ValueError(msg)
+                case "prune":
+                    self.prune(depth=max_depth)
 
 
 class Feature(FingerpintMixin):
@@ -182,33 +211,35 @@ class Feature(FingerpintMixin):
         name: str
         weight: float
 
-    __fixed_args__: Fixed | None = None
+    __fixed__ = Fixed()
     """Dictionary containing class-level fixed attribute values. May be empty.
 
     NOTE: the value is optional to save memory in the event no fixed values are set.
     """
 
     def __init__(
-        self, token: Token, name: str | None = None, weight: float | None = None
+        self, token: Token, *, name: str | None = None, weight: float | None = None
     ) -> None:
-        fixed = self.__fixed_args__ or self.Fixed()
-
-        if name is not None and "name" in fixed:
-            warnings.warn("Attempted to modify a fixed `name`.", stacklevel=2)
-
-        if weight is not None and "weight" in fixed:
-            warnings.warn("Attempted to modify a fixed `weight`.", stacklevel=2)
-
         self.__token = token
-        self.__name = n if (n := fixed.get("name", name)) != "" else None
-        self.__weight = w if (w := fixed.get("weight", weight)) != 1.0 else None
+
+        clashes = set()
+        if name is not None and "name" in self.__fixed__:
+            clashes.add("name")
+        if name is not None and "weight" in self.__fixed__:
+            clashes.add("weight")
+
+        if clashes:
+            msg = f"{', '.join(sorted(clashes))} already fixed by a superclass."
+            raise ValueError(msg)
+
+        self.__name = None if "name" in self.__fixed__ or name == "" else name
+        self.__weight = None if "weight" in self.__fixed__ or weight == 1.0 else weight
 
     @override
     def __init_subclass__(
         cls,
         *,
-        name: str | None = None,
-        weight: float | None = None,
+        fixed: Fixed | None = None,
         **kwargs: dict[str, object],
     ) -> None:
         """Optionally fix class-level values for `name` and `weight`.
@@ -217,24 +248,19 @@ class Feature(FingerpintMixin):
         """
         super().__init_subclass__(**kwargs)
 
-        # Collect only the arguments that were explicitly provided
-        provided = cls.Fixed()
-        if name is not None:
-            provided["name"] = name
-        if weight is not None:
-            provided["weight"] = weight
-
-        if len(provided) == 0:
+        if fixed is None:
             return
 
-        # Shallow-copy the superclass' fixed args to avoid accidental mutation
-        cls.__fixed_args__ = cls.Fixed(**(cls.__fixed_args__ or {}))
+        # Start from inherited fixed args without mutating the parent
+        base = cls.__fixed__.copy()
 
-        for arg_name in set(cls.__fixed_args__).intersection(provided):
-            msg = f"`{arg_name}` was already fixed by the superclass."
+        # Detect any clashes with previously fixed keys
+        if clashes := set(base).intersection(fixed):
+            msg = f"{', '.join(sorted(clashes))} already fixed by a superclass."
             raise ValueError(msg)
 
-        cls.__fixed_args__.update(provided)
+        base.update(fixed)
+        cls.__fixed__ = base
 
     @property
     def token(self) -> Token:
