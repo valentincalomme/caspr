@@ -1,120 +1,114 @@
 from __future__ import annotations
 
 from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Literal, Self, TypedDict, override
-
-from caspr.utils.mixins.fingerprint import FingerpintMixin
+from typing import TYPE_CHECKING, Self, TypedDict, Unpack, override
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from collections.abc import Set as AbstractSet
 
 
-class Token(FingerpintMixin):
+class Token:
     """A token can represent inputs, targets, tasks, or even a feature's value."""
 
-    __slots__ = ("__features", "__key", "__value")
+    __slots__ = ("fields",)
 
-    class Signature(TypedDict, total=False):
-        """Dictionary containing class-level fixed attribute values. May be empty.
-
-        NOTE: the value is optional to save memory in the event no fixed values are set.
-        """
+    class Fields(TypedDict, total=False):
+        """Token fields."""
 
         value: str
         key: str
         features: AbstractSet[Feature]
 
-    class Config(TypedDict, total=False):
-        """Token configuration."""
-
-        fixed: Token.Signature
-        """Arguments that are fixed at the class-level."""
-
-        max_depth: int | None
-        """Maximum feature depth allowed for the token."""
-
-        depth_mode: Literal["strict", "prune"]
-        """How to deal with tokens exceeding their defined max depth.
-
-        - `strict`: raise an error
-        - `prune`: prune the token to the maximum depth but do not raise an error
-        """
-
-        mutable_features: bool
-        """Whether fixed features are allowed to be extended."""
-
-    __config__ = Config()
+    frozen = Fields()
+    """Fields whose value is set at the class level."""
 
     def __init__(
         self,
-        value: str,
+        value: str | None = None,
         *,
         key: str | None = None,
         features: AbstractSet[Feature] | None = None,
     ) -> None:
-        """Create a token.
+        """Create a token."""
+        if clashes := {
+            name
+            for name, conflict in {
+                "key": key is not None and key != self.frozen.get("key", key),
+                "value": value != self.frozen.get("value", value) and value is not None,
+                "features": features != self.frozen.get("features", features)
+                and features is not None,
+            }.items()
+            if conflict
+        }:
+            msg = f"Attempted to override frozen fields: {', '.join(sorted(clashes))}."
+            raise ValueError(msg)
 
-        `value` is required. `key` and `features` are optional. Falsy values are stored
-        as `None` to save memory. If a value is fixed, the instance will store it as
-        `None` and use the class value instead.
-        """
-        self.__validate_init_args(value=value, key=key, features=features)
+        self.fields = Token.Fields()
 
-        fixed = self.__config__.get("fixed", {})
+        if key is not None:
+            self.fields["key"] = key
+        if value is not None:
+            self.fields["value"] = value
+        if features is not None:
+            self.add(features)
 
-        self.__value = None if "value" in fixed or value == "" else value
-        self.__key = None if "key" in fixed or key == "" else key
-        self.__features = None if "features" in fixed or features == set() else features
-
-        self.__validate_depth()
+    @override
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}"
+            f"[value='{self.value}', "
+            f"key='{self.key}', "
+            f"{len(self.features)} features]"
+        )
 
     @override
     def __init_subclass__(
         cls,
-        *,
-        config: Config | None = None,
-        **kwargs: dict[str, object],
+        **frozen_fields: Unpack[Fields],
     ) -> None:
-        """Optionally fix class-level values for `key` and `features`.
+        """Allows setting class-level attributes using class arguments.
 
-        Trying to change a value already fixed by a superclass raises `ValueError`.
+        NOTE: As a rule-of-thumb, subclasses may only restrict class-level settings.
         """
-        super().__init_subclass__(**kwargs)
-
-        if config is None:  # no need to do anything else
-            return
-
-        # Start from inherited fixed args without mutating the parent
-        base = cls.__config__.copy()
-
-        # Detect any clashes with previously fixed keys
-        if clashes := set(base.get("fixed", {})).intersection(config.get("fixed", {})):
-            msg = f"{', '.join(sorted(clashes))} already fixed by a superclass."
+        inherited = cls.frozen.copy()
+        if clashes := set(frozen_fields).intersection(inherited):
+            msg = f"Attempted to freeze already frozen fields: {', '.join(clashes)}"
             raise ValueError(msg)
 
-        base.update(config)
-        cls.__config__ = base
+        inherited.update(frozen_fields)
+        cls.frozen = inherited
+
+    @override
+    def __hash__(self) -> int:
+        return hash((
+            self.value,
+            self.key,
+            frozenset(hash(f.token) for f in self.features),
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if not isinstance(other, Token):
+            return False
+        return hash(self) == hash(other)
 
     @property
     def key(self) -> str:
-        """Token key.
-
-        Distinguishes identical `Token.value` and can select an embedding table.
-        """
-        return self.__config__.get("fixed", {}).get("key", self.__key or "")
+        """Token key. Distinguishes identical `Token.value`."""
+        return self.frozen.get("key", self.fields.get("key")) or ""
 
     @property
     def value(self) -> str:
         """Token value used to index embeddings. Ideally descriptive, may be empty."""
-        return self.__config__.get("fixed", {}).get("value", self.__value or "")
+        return self.frozen.get("value", self.fields.get("value")) or ""
 
     @property
     def features(self) -> AbstractSet[Feature]:
         """Token features. May be empty. Features can themselves have features."""
-        return self.__config__.get("fixed", {}).get(
-            "features", self.__features or set()
-        )
+        return self.frozen.get("features", self.fields.get("features")) or set()
 
     @property
     def depth(self) -> int:
@@ -124,11 +118,13 @@ class Token(FingerpintMixin):
 
         return 1 + max(feature.token.depth for feature in self.features)
 
-    def prune(self, depth: int, *, _current_depth: int = 0) -> Token:
-        """Prune features to at most `depth` levels.
+    def add(self, features: Iterable[Feature]) -> Self:
+        """Add features to the token."""
+        self.fields["features"] = set(features).union(self.features)
+        return self
 
-        `depth=0` removes all features.
-        """
+    def prune(self, depth: int, *, _current_depth: int = 0) -> Self:
+        """Prune features to at most `depth` levels. `depth=0` removes all features."""
         if depth < 0:
             msg = f"Invalid {depth=}. Must be positive."
             raise ValueError(msg)
@@ -138,141 +134,105 @@ class Token(FingerpintMixin):
                 feature.token.prune(depth=depth, _current_depth=_current_depth + 1)
 
         if _current_depth == depth:
-            self.__features = None
+            self.fields.pop("features")
 
         return self
 
-    def add(self, features: Feature | Iterable[Feature], /) -> Self:
-        """Add features to the token."""
-        if isinstance(features, Feature):
-            features = [features]
 
-        if not self.__config__.get(
-            "mutable_features", False
-        ) and "features" in self.__config__.get("fixed", {}):
-            msg = "Cannot add features to a token whose features are fixed."
-            raise ValueError(msg)
-
-        signature = Token.Signature(features=set(self.features).union(features))
-
-        if "value" not in self.__config__.get("fixed", {}):
-            signature["value"] = self.value
-        if "key" not in self.__config__.get("fixed", {}):
-            signature["key"] = self.key
-
-        return self.__class__(**signature)
-
-    def __validate_init_args(
-        self, value: str, key: str | None, features: AbstractSet[Feature] | None = None
-    ) -> None:
-        # Collect only the arguments that were explicitly provided
-        provided = Token.Signature(value=value)
-        if key is not None:
-            provided["key"] = key
-        if features is not None:
-            provided["features"] = features
-
-        clashes = set(self.__config__.get("fixed", {})).intersection(provided)
-        # Remove features from clashes if we allow mutable features
-        if self.__config__.get("mutable_features", False):
-            clashes.remove("features")
-
-        # Detect any collisions with previously fixed keys
-        if clashes:
-            msg = f"Attempted to set fixed arguments: {', '.join(sorted(clashes))}."
-            raise ValueError(msg)
-
-    def __validate_depth(self) -> None:
-        """Validates whether the token has valid depth."""
-        if (max_depth := self.__config__.get("max_depth")) is None:
-            return
-
-        if self.depth > max_depth:
-            match self.__config__.get("depth_mode", "strict"):
-                case "strict":
-                    msg = f"Token exceeds allowed feature depth: {self.depth}"
-                    raise ValueError(msg)
-                case "prune":
-                    self.prune(depth=max_depth)
-
-
-class Feature(FingerpintMixin):
+class Feature:
     """A feature is an abstract token with a feature name and a weight."""
 
-    __slots__ = ("__name", "__token", "__weight")
+    __slots__ = ("fields",)
 
-    class Fixed(TypedDict, total=False):
-        """Class-level defaults.
-
-        `total=False` makes all fields optional. Types are non-optional to enforce
-        correct values when provided.
-        """
+    class Fields(TypedDict, total=False):
+        """Feature fields."""
 
         name: str
+        token: Token
         weight: float
 
-    __fixed__ = Fixed()
-    """Dictionary containing class-level fixed attribute values. May be empty.
-
-    NOTE: the value is optional to save memory in the event no fixed values are set.
-    """
+    frozen = Fields()
+    """Fields whose value is set at the class level."""
 
     def __init__(
-        self, token: Token, *, name: str | None = None, weight: float | None = None
+        self,
+        token: Token | None = None,
+        *,
+        name: str | None = None,
+        weight: float | None = None,
     ) -> None:
-        self.__token = token
-
-        clashes = set()
-        if name is not None and "name" in self.__fixed__:
-            clashes.add("name")
-        if name is not None and "weight" in self.__fixed__:
-            clashes.add("weight")
-
-        if clashes:
-            msg = f"{', '.join(sorted(clashes))} already fixed by a superclass."
+        if conflicts := {
+            "name": name != self.frozen.get("name", name),
+            "token": token != self.frozen.get("token", token),
+            "weight": weight != self.frozen.get("weight", weight),
+        }:
+            msg = f"Attempted to override frozen fields: {', '.join(conflicts)}."
             raise ValueError(msg)
 
-        self.__name = None if "name" in self.__fixed__ or name == "" else name
-        self.__weight = None if "weight" in self.__fixed__ or weight == 1.0 else weight
+        self.fields = Feature.Fields()
+
+        if name is not None:
+            self.fields["name"] = name
+        if token is not None:
+            self.fields["token"] = token
+        if weight is not None:
+            self.fields["weight"] = weight
 
     @override
-    def __init_subclass__(
-        cls,
-        *,
-        fixed: Fixed | None = None,
-        **kwargs: dict[str, object],
-    ) -> None:
-        """Optionally fix class-level values for `name` and `weight`.
-
-        Trying to change a value already fixed by a superclass raises `ValueError`.
-        """
-        super().__init_subclass__(**kwargs)
-
-        if fixed is None:
-            return
-
-        # Start from inherited fixed args without mutating the parent
-        base = cls.__fixed__.copy()
-
-        # Detect any clashes with previously fixed keys
-        if clashes := set(base).intersection(fixed):
-            msg = f"{', '.join(sorted(clashes))} already fixed by a superclass."
-            raise ValueError(msg)
-
-        base.update(fixed)
-        cls.__fixed__ = base
-
-    @property
-    def token(self) -> Token:
-        """The feature's 'value' represented by a token."""
-        return self.__token
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}"
+            f"[name='{self.name}', "
+            f"{self.token}, "
+            f"weight='{self.weight}']"
+        )
 
     @property
     def name(self) -> str:
         """Feature name. Defaults to `token.key`."""
-        return self.__name if self.__name is not None else self.token.key
+        return self.frozen.get("name", self.fields.get("name", self.token.key))
+
+    @property
+    def token(self) -> Token:
+        """The feature's 'value' represented by a token."""
+        return self.frozen.get("token", self.fields.get("token", Token()))
 
     @property
     def weight(self) -> float:
         """Non-negative weight. Defaults to 1.0."""
-        return self.__weight if self.__weight is not None else 1.0
+        return self.frozen.get("weight", self.fields.get("weight", 1.0))
+
+    @override
+    def __hash__(self) -> int:
+        return hash((self.name, self.weight, hash(self.token)))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if not isinstance(other, Feature):
+            return False
+        return hash(self) == hash(other)
+
+
+if __name__ == "__main__":
+    # Example usage
+    # ruff: noqa: S101
+
+    Token()  # Empty tokens are valid
+
+    # value can be passed with or without a keyword argument
+    a = Token("Hello")
+    b = Token(value="Hello")
+    assert a == b
+
+    class Task(Token, key="TASK"):
+        """Task token."""
+
+        def __init__(
+            self, value: str, *, features: AbstractSet[Feature] | None = None
+        ) -> None:
+            super().__init__(value=value, features=features)
+
+    class SentimentAnalysis(Task, value="Sentiment Analysis"):
+        """Sentiment analysis."""
