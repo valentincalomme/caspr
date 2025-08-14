@@ -203,6 +203,8 @@ ignore = [
     "D212",
     # Enforce explicit boolean checks on strings,
     "PLC1901",
+    # Allow the use of collections.abc.Set without being aliased
+    "PYI025",
 ]
 
 # The following codes aren't ignored, but their fixes are disabled

@@ -2,7 +2,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.token import Feature, Token
+from caspr.feature import Feature
+from caspr.token import Token
 
 
 class TestSimpleTokenInitialization:

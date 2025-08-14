@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Self, TypedDict, Unpack, override
+from typing import TYPE_CHECKING, Self, TypedDict, cast, override
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-    from collections.abc import Set as AbstractSet
+    from collections.abc import Iterable, Set
+
+    from caspr.feature import Feature
 
 
 class Token:
@@ -18,40 +18,30 @@ class Token:
 
         value: str
         key: str
-        features: AbstractSet[Feature]
+        features: Set[Feature]
 
     frozen = Fields()
-    """Fields whose value is set at the class level."""
+    """Fields whose value is set at the class level. Allowed to be empty."""
 
     def __init__(
         self,
         value: str | None = None,
         *,
         key: str | None = None,
-        features: AbstractSet[Feature] | None = None,
+        features: Set[Feature] | None = None,
     ) -> None:
         """Create a token."""
-        if clashes := {
-            name
-            for name, conflict in {
-                "key": key is not None and key != self.frozen.get("key", key),
-                "value": value != self.frozen.get("value", value) and value is not None,
-                "features": features != self.frozen.get("features", features)
-                and features is not None,
-            }.items()
-            if conflict
-        }:
+        self.fields = cast(
+            "Token.Fields",
+            {
+                k: v
+                for k, v in {"key": key, "value": value, "features": features}.items()
+                if v is not None
+            },
+        )
+        if clashes := set(self.frozen).intersection(self.fields):
             msg = f"Attempted to override frozen fields: {', '.join(sorted(clashes))}."
             raise ValueError(msg)
-
-        self.fields = Token.Fields()
-
-        if key is not None:
-            self.fields["key"] = key
-        if value is not None:
-            self.fields["value"] = value
-        if features is not None:
-            self.add(features)
 
     @override
     def __repr__(self) -> str:
@@ -63,20 +53,35 @@ class Token:
         )
 
     @override
+    @classmethod
     def __init_subclass__(
         cls,
-        **frozen_fields: Unpack[Fields],
+        *,
+        key: str | None = None,
+        value: str | None = None,
+        features: Set[Feature] | None = None,
+        **kwargs: object,
     ) -> None:
         """Allows setting class-level attributes using class arguments.
 
         NOTE: As a rule-of-thumb, subclasses may only restrict class-level settings.
         """
-        inherited = cls.frozen.copy()
-        if clashes := set(frozen_fields).intersection(inherited):
+        super().__init_subclass__(**kwargs)
+
+        frozen = cast(
+            "Token.Fields",
+            {
+                k: v
+                for k, v in {"key": key, "value": value, "features": features}.items()
+                if v is not None
+            },
+        )
+
+        if clashes := set(frozen).intersection(inherited := cls.frozen.copy()):
             msg = f"Attempted to freeze already frozen fields: {', '.join(clashes)}"
             raise ValueError(msg)
 
-        inherited.update(frozen_fields)
+        inherited.update(frozen)
         cls.frozen = inherited
 
     @override
@@ -98,17 +103,17 @@ class Token:
     @property
     def key(self) -> str:
         """Token key. Distinguishes identical `Token.value`."""
-        return self.frozen.get("key", self.fields.get("key")) or ""
+        return self.frozen.get("key", self.fields.get("key", ""))
 
     @property
     def value(self) -> str:
         """Token value used to index embeddings. Ideally descriptive, may be empty."""
-        return self.frozen.get("value", self.fields.get("value")) or ""
+        return self.frozen.get("value", self.fields.get("value", ""))
 
     @property
-    def features(self) -> AbstractSet[Feature]:
+    def features(self) -> Set[Feature]:
         """Token features. May be empty. Features can themselves have features."""
-        return self.frozen.get("features", self.fields.get("features")) or set()
+        return self.frozen.get("features", self.fields.get("features", set()))
 
     @property
     def depth(self) -> int:
@@ -137,102 +142,3 @@ class Token:
             self.fields.pop("features")
 
         return self
-
-
-class Feature:
-    """A feature is an abstract token with a feature name and a weight."""
-
-    __slots__ = ("fields",)
-
-    class Fields(TypedDict, total=False):
-        """Feature fields."""
-
-        name: str
-        token: Token
-        weight: float
-
-    frozen = Fields()
-    """Fields whose value is set at the class level."""
-
-    def __init__(
-        self,
-        token: Token | None = None,
-        *,
-        name: str | None = None,
-        weight: float | None = None,
-    ) -> None:
-        if conflicts := {
-            "name": name != self.frozen.get("name", name),
-            "token": token != self.frozen.get("token", token),
-            "weight": weight != self.frozen.get("weight", weight),
-        }:
-            msg = f"Attempted to override frozen fields: {', '.join(conflicts)}."
-            raise ValueError(msg)
-
-        self.fields = Feature.Fields()
-
-        if name is not None:
-            self.fields["name"] = name
-        if token is not None:
-            self.fields["token"] = token
-        if weight is not None:
-            self.fields["weight"] = weight
-
-    @override
-    def __repr__(self) -> str:
-        return (
-            f"{type(self).__name__}"
-            f"[name='{self.name}', "
-            f"{self.token}, "
-            f"weight='{self.weight}']"
-        )
-
-    @property
-    def name(self) -> str:
-        """Feature name. Defaults to `token.key`."""
-        return self.frozen.get("name", self.fields.get("name", self.token.key))
-
-    @property
-    def token(self) -> Token:
-        """The feature's 'value' represented by a token."""
-        return self.frozen.get("token", self.fields.get("token", Token()))
-
-    @property
-    def weight(self) -> float:
-        """Non-negative weight. Defaults to 1.0."""
-        return self.frozen.get("weight", self.fields.get("weight", 1.0))
-
-    @override
-    def __hash__(self) -> int:
-        return hash((self.name, self.weight, hash(self.token)))
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        if self is other:
-            return True
-        if not isinstance(other, Feature):
-            return False
-        return hash(self) == hash(other)
-
-
-if __name__ == "__main__":
-    # Example usage
-    # ruff: noqa: S101
-
-    Token()  # Empty tokens are valid
-
-    # value can be passed with or without a keyword argument
-    a = Token("Hello")
-    b = Token(value="Hello")
-    assert a == b
-
-    class Task(Token, key="TASK"):
-        """Task token."""
-
-        def __init__(
-            self, value: str, *, features: AbstractSet[Feature] | None = None
-        ) -> None:
-            super().__init__(value=value, features=features)
-
-    class SentimentAnalysis(Task, value="Sentiment Analysis"):
-        """Sentiment analysis."""
