@@ -15,8 +15,8 @@ class Tokenizer:
         offset = 0
         for chunk_size in self.chunk(text):
             if safe:
-                self._validate_chunk(chunk_size=chunk_size, text=text, offset=offset)
-            token = self.build_token(chunk_size=chunk_size, text=text, offset=offset)
+                self._validate_chunk(size=chunk_size, text=text, offset=offset)
+            token = self.build_token(size=chunk_size, text=text, offset=offset)
             if token is not None:
                 yield token
             offset += chunk_size
@@ -29,33 +29,39 @@ class Tokenizer:
     def __repr__(self) -> str:
         return type(self).__name__
 
-    def chunk(self, text: str) -> Iterable[int]:  # noqa: PLR6301
+    def chunk(self, text: str) -> Iterable[int]:
         """Yield text chunk sizes. By default, individual characters."""
-        for _ in text:
-            yield 1
+        yield from self.__default_chunk(text)
 
-    def build_token(self, *, text: str, offset: int, chunk_size: int) -> Token | None:  # noqa: PLR6301
+    def build_token(self, *, size: int, text: str, offset: int) -> Token | None:
         """Create a `Token` object out of a particular text chunk."""
-        return Token(text[offset : offset + chunk_size])
+        return self.__default_build_token(size=size, text=text, offset=offset)
 
     @final
-    def _validate_chunk(self, *, chunk_size: int, text: str, offset: int) -> None:
+    def _validate_chunk(self, *, size: int, text: str, offset: int) -> None:
         """Validate whether the `chunk` method yielded a valid chunk."""
-        if not (1 <= chunk_size <= len(text)):
-            msg = f"Invalid {chunk_size=}"
+        if not (1 <= size <= len(text)):
+            msg = f"Invalid {size=}. Must be within 1 and the length of the text."
             raise ValueError(msg)
 
         if not (0 <= offset <= len(text)):
-            msg = f"Invalid {offset=}"
+            msg = f"Invalid {offset=}. Must be between 0 and the length of the text."
             raise ValueError(msg)
 
-        if offset + chunk_size > len(text):
-            msg = "Chunk outside of the text's length."
+        if offset + size > len(text):
+            msg = "Chunk spanning beyond the text's length."
             raise ValueError(msg)
 
-        self.validate(
-            chunk=text[offset : offset + chunk_size], text=text, offset=offset
-        )
+        self.validate(chunk=text[offset : offset + size], text=text, offset=offset)
 
     def validate(self, *, chunk: str, text: str, offset: int) -> None:
         """Hook allowing subclasses to extend the default chunk validation behaviour."""
+
+    @staticmethod
+    def __default_build_token(*, size: int, text: str, offset: int) -> Token | None:
+        return Token(text[offset : offset + size])
+
+    @staticmethod
+    def __default_chunk(text: str) -> Iterable[int]:
+        for _ in text:
+            yield 1

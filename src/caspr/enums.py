@@ -218,5 +218,5 @@ class CharacterType(StrEnum):
 class SpecialToken(StrEnum):
     """Enum of special tokens used throughout CASPr."""
 
-    OOV = "#<OOV>"
+    OOV = "<OOV>"
     """Out-of-vocabulary token."""

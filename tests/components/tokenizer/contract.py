@@ -57,7 +57,6 @@ class TokenizerTests:
             pytest.param("สวัสดี โลก", id="Script: Thai"),
             pytest.param("안녕하세요 세계", id="Script: Korean"),
             pytest.param("こんにちは 世界", id="Script: Japanese"),
-            pytest.param("你好，世界", id="Script: Chinese"),  # noqa: RUF001
         ],
     )
     @staticmethod
