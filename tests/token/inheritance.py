@@ -18,13 +18,13 @@ FIELD_NAME = Literal["key", "value", "features"]
 
 def test_no_frozen_fields_by_default() -> None:
     """Test that no fields are frozen by default."""
-    assert Token.frozen_fields() == Token.Fields()
+    assert len(Token.frozen_fields()) == 0
 
 
 @given(token=tokens())
 def test_no_frozen_fields_in_base_class(token: Token) -> None:
     """Test that no fields are frozen in a `Token` instance."""
-    assert token.frozen_fields() == Token.Fields()
+    assert len(token.frozen_fields()) == 0
 
 
 @given(key=text() | none(), value=text() | none(), features=features() | none())
