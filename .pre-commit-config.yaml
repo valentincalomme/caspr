@@ -5,7 +5,7 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.8.10
+    rev: 0.8.11
     hooks:
       # Compile requirements
       - id: uv-lock
@@ -54,14 +54,14 @@ repos:
       - id: checkmake
 
   - repo: https://github.com/seddonym/import-linter
-    rev: "v2.3"
+    rev: "v2.4"
     hooks:
       # Validate the import structure of the code
       - id: import-linter
         language: system
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.12.8
+    rev: v0.12.9
     hooks:
       # Lint the code itself
       - id: ruff-check
