@@ -1,11 +1,11 @@
 """Implementations of the `Tokenizer` protocol."""
 
-from .base import Tokenizer
-from .pattern import PatternTokenizer
-from .pre_trained import PreTrainedTokenizer
-from .random_tokenizer import RandomTokenizer
-from .window import WindowTokenizer
-from .word import WordTokenizer
+from ._base import Tokenizer
+from ._pattern import PatternTokenizer
+from ._pre_trained import PreTrainedTokenizer
+from ._random import RandomTokenizer
+from ._window import WindowTokenizer
+from ._word import WordTokenizer
 
 __all__ = [
     "PatternTokenizer",

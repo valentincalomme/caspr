@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterable
 from typing import override
 
-from caspr.components.tokenizer.base import Tokenizer
+from caspr.components.tokenizer import Tokenizer
 
 
 class PatternTokenizer(Tokenizer):
@@ -10,8 +10,9 @@ class PatternTokenizer(Tokenizer):
 
     __slots__ = ("__pattern",)
 
-    def __init__(self, pattern: re.Pattern[str] | str) -> None:
-        self.__pattern = re.compile(pattern)
+    def __init__(self, pattern: re.Pattern[str] | str, *, safe: bool = False) -> None:
+        pattern = re.compile(pattern).pattern
+        self.__pattern = re.compile(f"(?:{pattern}|.)") if safe else re.compile(pattern)
 
     @override
     def __repr__(self) -> str:

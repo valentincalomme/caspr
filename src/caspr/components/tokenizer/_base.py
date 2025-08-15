@@ -54,9 +54,7 @@ class Tokenizer:
             raise ValueError(msg)
 
         self.validate(
-            chunk=text[offset : offset + chunk_size],
-            text=text,
-            offset=offset,
+            chunk=text[offset : offset + chunk_size], text=text, offset=offset
         )
 
     def validate(self, *, chunk: str, text: str, offset: int) -> None:

@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.components.tokenizer.window import WindowTokenizer
+from caspr.components.tokenizer import WindowTokenizer
 
 
 class RandomTokenizerTests:

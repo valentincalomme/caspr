@@ -241,8 +241,6 @@ max-complexity = 5
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]
 # Allow assert in tests
-"src/caspr/experiments/**/*.py" = ["RUF001"]
-# Ambiguous characters are allowed in experiments
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

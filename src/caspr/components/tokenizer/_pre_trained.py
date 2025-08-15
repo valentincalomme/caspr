@@ -5,7 +5,7 @@ from typing import override
 
 from tokenizers import Tokenizer as HFTokenizer
 
-from caspr.components.tokenizer.base import Tokenizer
+from caspr.components.tokenizer import Tokenizer
 
 
 class PreTrainedTokenizer(Tokenizer):

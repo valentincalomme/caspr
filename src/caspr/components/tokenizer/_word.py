@@ -1,6 +1,6 @@
 from typing import override
 
-from caspr.components.tokenizer.pattern import PatternTokenizer
+from caspr.components.tokenizer import PatternTokenizer
 from caspr.patterns import SPLIT_ON_WHITESPACE_PATTERN
 
 
