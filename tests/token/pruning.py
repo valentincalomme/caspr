@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis.strategies import integers
 
-from caspr.token import PruningError, Token
+from caspr.token import Token
 from tests.strategies import tokens
 
 
@@ -46,5 +46,5 @@ def test_token_depth(token: Token) -> None:
 @given(token=tokens(), depth=integers(max_value=-1))
 def test_prune_token_with_invalid_depth(token: Token, depth: int) -> None:
     """Ensure that passing a negative depth in pruning raises an error."""
-    with pytest.raises(PruningError):
+    with pytest.raises(ValueError, match="depth"):
         token.prune(depth)

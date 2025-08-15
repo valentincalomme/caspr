@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Final, ReadOnly, Self, TypedDict, Unpack, over
 if TYPE_CHECKING:
     from collections.abc import Iterable, Set
 
-    from caspr.feature import Feature
+    from caspr.token import Feature
 
 
 class Token:
@@ -42,7 +42,7 @@ class Token:
         self.__fields = Token.build_fields(value=value, key=key, features=features)
 
         if clashes := set(self.fields).intersection(self.__frozen):
-            msg = f"Attempted to override frozen fields: {', '.join(sorted(clashes))}."
+            msg = f"Values provided for frozen fields: {', '.join(sorted(clashes))}."
             raise ValueError(msg)
 
     @override
@@ -64,16 +64,12 @@ class Token:
         features: Set[Feature] | None = None,
         **kwargs: object,
     ) -> None:
-        """Allows setting class-level attributes using class arguments.
-
-        NOTE: As a rule-of-thumb, subclasses may only restrict class-level settings.
-        """
+        """Allows setting class-level attributes using class arguments."""
         super().__init_subclass__(**kwargs)
 
         frozen = Token.build_fields(value=value, key=key, features=features)
-        inherited = cls.__frozen.copy()
 
-        if clashes := set(frozen).intersection(inherited):
+        if clashes := set(frozen).intersection(inherited := cls.__frozen.copy()):
             msg = f"Attempted to freeze already frozen fields: {', '.join(clashes)}"
             raise ValueError(msg)
 
@@ -81,19 +77,12 @@ class Token:
 
     @override
     def __hash__(self) -> int:
-        return hash((
-            self.value,
-            self.key,
-            frozenset(hash(f.token) for f in self.features),
-        ))
+        cfg = (self.value, self.key, frozenset(hash(f.token) for f in self.features))
+        return hash(cfg)
 
     @override
     def __eq__(self, other: object) -> bool:
-        if self is other:
-            return True
-        if not isinstance(other, Token):
-            return False
-        return hash(self) == hash(other)
+        return isinstance(other, Token) and (self.fields == other.fields)
 
     @property
     def fields(self) -> Fields:
@@ -120,7 +109,6 @@ class Token:
         """Maximum feature nesting depth. Ideally kept low."""
         if len(self.features) == 0:
             return 0
-
         return 1 + max(feature.token.depth for feature in self.features)
 
     def update(self, **fields: Unpack[Fields]) -> Self:
@@ -131,24 +119,23 @@ class Token:
             features=fields.get("features", self.fields.get("features")),
         )
 
-    def add(self, features: Iterable[Feature]) -> Token:
+    def add(self, features: Iterable[Feature]) -> Self:
         """Create a new token with the additional features."""
         return self.update(features=set(features).union(self.features))
 
-    def prune(self, depth: int, *, _current_depth: int = 0) -> Token:
+    def prune(self, depth: int, *, _current_depth: int = 0) -> Self:
         """Prune features to at most `depth` levels. `depth=0` removes all features."""
         if depth < 0:
-            msg = f"Invalid {depth=}. Must be positive."
-            raise PruningError(msg)
-
-        if depth == _current_depth:
-            return self.update(features=set())
+            msg = f"Depth must be positive when pruning, instead got: {depth=}."
+            raise ValueError(msg)
 
         return self.update(
             features={
                 f.update(token=f.token.prune(depth, _current_depth=_current_depth + 1))
                 for f in self.features
             }
+            if depth > _current_depth
+            else set()
         )
 
     @staticmethod
@@ -159,15 +146,9 @@ class Token:
         features: Set[Feature] | None = None,
     ) -> Fields:
         """Build a Fields dictionary by filtering the null values."""
-        value_fields = (
-            Token.Fields(value=value) if value is not None else Token.Fields()
-        )
-        key_fields = Token.Fields(key=key) if key is not None else Token.Fields()
-        features_fields = (
-            Token.Fields(features=features) if features is not None else Token.Fields()
-        )
-        return {**value_fields, **key_fields, **features_fields}
-
-
-class PruningError(ValueError):
-    """Raise for issues related to pruning token instances."""
+        empty = Token.Fields()
+        return {
+            **(Token.Fields(value=value) if value is not None else empty),
+            **(Token.Fields(key=key) if key is not None else empty),
+            **(Token.Fields(features=features) if features is not None else empty),
+        }

@@ -139,8 +139,8 @@ class MaximumSizeExceededError(ValueError):
 
     def __init__(self, size: int, /) -> None:
         message = (
-            "Attempted to add an item to a vocabulary that has already reached its"
-            f" maximum size: {size=}"
+            f"Attempted to add an item to a vocabulary that has already reached "
+            f"its maximum size: {size=}"
         )
         super().__init__(message)
 

@@ -68,9 +68,8 @@ class Feature:
         super().__init_subclass__(**kwargs)
 
         frozen = Feature.build_fields(token=token, name=name, weight=weight)
-        inherited = cls.__frozen.copy()
 
-        if clashes := set(frozen).intersection(inherited):
+        if clashes := set(frozen).intersection(inherited := cls.__frozen.copy()):
             msg = f"Attempted to freeze already frozen fields: {', '.join(clashes)}"
             raise ValueError(msg)
 
@@ -82,11 +81,7 @@ class Feature:
 
     @override
     def __eq__(self, other: object) -> bool:
-        if self is other:
-            return True
-        if not isinstance(other, Feature):
-            return False
-        return hash(self) == hash(other)
+        return isinstance(other, Feature) and (self.fields == other.fields)
 
     @property
     def fields(self) -> Fields:
@@ -127,13 +122,9 @@ class Feature:
         weight: float | None = None,
     ) -> Fields:
         """Build a Fields dictionary by filtering the null values."""
-        name_fields = (
-            Feature.Fields(name=name) if name is not None else Feature.Fields()
-        )
-        token_fields = (
-            Feature.Fields(token=token) if token is not None else Feature.Fields()
-        )
-        weight_fields = (
-            Feature.Fields(weight=weight) if weight is not None else Feature.Fields()
-        )
-        return {**name_fields, **token_fields, **weight_fields}
+        empty = Feature.Fields()
+        return {
+            **(Feature.Fields(name=name) if name is not None else empty),
+            **(Feature.Fields(token=token) if token is not None else empty),
+            **(Feature.Fields(weight=weight) if weight is not None else empty),
+        }

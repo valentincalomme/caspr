@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Literal, TypedDict, Unpack
 
 from hypothesis import strategies as st
 
-from caspr.feature import Feature
-from caspr.token import Token
+from caspr.token import Feature, Token
 
 if TYPE_CHECKING:
     from collections.abc import Collection

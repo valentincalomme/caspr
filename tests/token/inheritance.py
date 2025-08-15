@@ -9,8 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis.strategies import none, text
 
-from caspr.feature import Feature
-from caspr.token import Token
+from caspr.token import Feature, Token
 from tests.strategies import features, tokens
 
 FIELD_NAME = Literal["key", "value", "features"]
