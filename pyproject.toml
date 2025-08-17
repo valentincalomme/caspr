@@ -35,7 +35,6 @@ dependencies = [
     "datasets >= 4.0.0",
     "lightning >= 2.5.2",
     "pydantic >= 2.11.7",
-    "python-dotenv >= 1.1.1",
     "torch>=2.8.0",
     "transformers >= 4.55.0",
 ]
