@@ -119,20 +119,20 @@ class Token:
             features=fields.get("features", self.fields.get("features")),
         )
 
-    def add(self, features: Iterable[Feature]) -> Self:
+    def augment(self, features: Iterable[Feature]) -> Self:
         """Create a new token with the additional features."""
         return self.update(features=set(features).union(self.features))
 
-    def prune(self, depth: int) -> Self:
+    def prune(self, depth: int = 0) -> Self:
         """Prune features to at most `depth` levels. `depth=0` removes all features."""
         if depth < 0:
             msg = f"Depth must be positive when pruning, instead got: {depth=}."
             raise ValueError(msg)
 
         return self.update(
-            features=set()
-            if depth == 0
-            else {f.update(token=f.token.prune(depth - 1)) for f in self.features}
+            features={
+                f.update(token=f.token.prune(max(0, depth - 1))) for f in self.features
+            }
         )
 
     @staticmethod
