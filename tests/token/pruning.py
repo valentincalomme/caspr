@@ -1,6 +1,5 @@
 """Tests related to pruning tokens."""
 
-import pytest
 from hypothesis import given
 from hypothesis.strategies import integers
 
@@ -8,10 +7,11 @@ from caspr.token import Token
 from tests.strategies import tokens
 
 
-@given(token=tokens(), depth=integers(min_value=0))
+@given(token=tokens(), depth=integers())
 def test_prune_token(token: Token, depth: int) -> None:
     """Ensure that tokens get pruned to the correct depth."""
     pruned = token.prune(depth)
+    depth = max(0, depth)
 
     assert token is not pruned
     """A pruned token must be a new instance, even if the content hasn't changed."""
@@ -41,10 +41,3 @@ def test_prune_token(token: Token, depth: int) -> None:
 def test_token_depth(token: Token) -> None:
     """Checks that tokens never have negative depth."""
     assert token.depth >= 0
-
-
-@given(token=tokens(), depth=integers(max_value=-1))
-def test_prune_token_with_invalid_depth(token: Token, depth: int) -> None:
-    """Ensure that passing a negative depth in pruning raises an error."""
-    with pytest.raises(ValueError, match="depth"):
-        token.prune(depth)
