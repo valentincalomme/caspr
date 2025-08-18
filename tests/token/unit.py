@@ -9,6 +9,24 @@ from caspr.token import Feature, Token
 from tests.strategies import features, tokens
 
 
+@given(token=tokens())
+def test_no_empty_fields_by_default(token: Token) -> None:
+    """Test that no fields are frozen in an instance of the `Token` base class."""
+    assert len(token.frozen_fields()) == 0
+
+
+@given(token=tokens())
+def test_non_negative_token_depth(token: Token) -> None:
+    """Checks that tokens never have negative depth."""
+    assert token.depth >= 0
+
+
+@given(token=tokens())
+def test_token_is_hashable(token: Token) -> None:
+    """Checks that token instances are hashable."""
+    hash(token)
+
+
 @given(value=text() | none(), key=text() | none(), features=features() | none())
 def test_initialization(
     value: str | None, key: str | None, features: Set[Feature] | None

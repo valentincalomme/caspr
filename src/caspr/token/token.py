@@ -101,7 +101,7 @@ class Token:
             features=fields.get("features", self.fields.get("features")),
         )
 
-    def augment(self, features: Iterable[Feature]) -> Self:
+    def augment(self, features: Iterable[Feature] = []) -> Self:
         """Create a new token with the additional features."""
         return self.update(features=set(features).union(self.features))
 
@@ -144,4 +144,9 @@ class Token:
 
     @override
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, Token) and (self.fields == other.fields)
+        return (
+            isinstance(other, Token)
+            and (self.value == other.value)
+            and (self.key == other.key)
+            and (self.features == other.features)
+        )

@@ -1,10 +1,29 @@
 """Tests related to pruning tokens."""
 
+import pytest
 from hypothesis import given
 from hypothesis.strategies import integers
 
 from caspr.token import Token
 from tests.strategies import tokens
+
+
+@pytest.mark.parametrize(
+    "method", [Token.update.__name__, Token.augment.__name__, Token.prune.__name__]
+)
+def test_mutations_return_new_instance_of_self(method: str) -> None:
+    """Ensure that mutation methods return a new instance of the same subclas."""
+
+    class Subclass(Token):
+        """Some subclass."""
+
+    token = Subclass()
+    updated_token = getattr(token, method)()
+
+    assert type(token) is Subclass
+    assert type(updated_token) is Subclass
+    assert token is not updated_token
+    assert token == updated_token
 
 
 @given(token=tokens(), depth=integers())
@@ -35,9 +54,3 @@ def test_prune_token(token: Token, depth: int) -> None:
         """If the token is already within the desired depth ..."""
         assert pruned == token
         """ .. its content must remain the same, even if it's a new instance."""
-
-
-@given(token=tokens())
-def test_token_depth(token: Token) -> None:
-    """Checks that tokens never have negative depth."""
-    assert token.depth >= 0
