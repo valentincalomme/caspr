@@ -46,15 +46,6 @@ class Token:
             raise ValueError(msg)
 
     @override
-    def __repr__(self) -> str:
-        return (
-            f"{type(self).__name__}"
-            f"[value='{self.value}', "
-            f"key='{self.key}', "
-            f"{len(self.features)} features]"
-        )
-
-    @override
     @classmethod
     def __init_subclass__(
         cls,
@@ -74,6 +65,15 @@ class Token:
             raise ValueError(msg)
 
         cls.__frozen = {**inherited, **frozen}
+
+    @override
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}"
+            f"[value='{self.value}', "
+            f"key='{self.key}', "
+            f"{len(self.features)} features]"
+        )
 
     @override
     def __hash__(self) -> int:
@@ -123,19 +123,16 @@ class Token:
         """Create a new token with the additional features."""
         return self.update(features=set(features).union(self.features))
 
-    def prune(self, depth: int, *, _current_depth: int = 0) -> Self:
+    def prune(self, depth: int) -> Self:
         """Prune features to at most `depth` levels. `depth=0` removes all features."""
         if depth < 0:
             msg = f"Depth must be positive when pruning, instead got: {depth=}."
             raise ValueError(msg)
 
         return self.update(
-            features={
-                f.update(token=f.token.prune(depth, _current_depth=_current_depth + 1))
-                for f in self.features
-            }
-            if depth > _current_depth
-            else set()
+            features=set()
+            if depth == 0
+            else {f.update(token=f.token.prune(depth - 1)) for f in self.features}
         )
 
     @staticmethod
