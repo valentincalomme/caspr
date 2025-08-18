@@ -1,24 +1,24 @@
 """Tests related to pruning tokens."""
 
+from types import FunctionType
+
 import pytest
 from hypothesis import given
 from hypothesis.strategies import integers
 
 from caspr.token import Token
-from tests.strategies import tokens
+from tests.utils.strategies.token import tokens
 
 
-@pytest.mark.parametrize(
-    "method", [Token.update.__name__, Token.augment.__name__, Token.prune.__name__]
-)
-def test_mutations_return_new_instance_of_self(method: str) -> None:
+@pytest.mark.parametrize("method", [Token.update, Token.augment, Token.prune])
+def test_mutations_return_new_instance_of_self(method: FunctionType) -> None:
     """Ensure that mutation methods return a new instance of the same subclas."""
 
     class Subclass(Token):
         """Some subclass."""
 
     token = Subclass()
-    updated_token = getattr(token, method)()
+    updated_token = getattr(token, method.__name__)()
 
     assert type(token) is Subclass
     assert type(updated_token) is Subclass
