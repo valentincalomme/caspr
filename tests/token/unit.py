@@ -6,7 +6,7 @@ from hypothesis import given
 from hypothesis.strategies import just, none, text
 
 from caspr.token import Feature, Token
-from tests.utils.strategies.token import features, tokens
+from tests.strategies import features, tokens
 
 
 @given(token=tokens() | just(Token()))

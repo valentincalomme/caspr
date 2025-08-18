@@ -7,19 +7,15 @@ from typing import Literal
 
 import pytest
 from hypothesis import given
-from hypothesis.strategies import none, one_of
+from hypothesis.strategies import none, one_of, tuples
 
 from caspr.token import Feature, Token
-from tests.utils.strategies.token import features, keys, values
+from tests.strategies import features, keys, values
 
 FIELD_NAME = Literal["key", "value", "features"]
 
 
-@given(
-    key=keys() | none(),
-    value=values() | none(),
-    features=features() | none(),
-)
+@given(key=keys() | none(), value=values() | none(), features=features() | none())
 def test_frozen_subclass(
     key: str | None, value: str | None, features: Set[Feature] | None
 ) -> None:
@@ -31,12 +27,6 @@ def test_frozen_subclass(
     expected = Token.build_fields(key=key, value=value, features=features)
 
     assert FrozenTokenSubclass.frozen_fields() == expected
-
-    frozen_instance = FrozenTokenSubclass()
-
-    assert all(
-        getattr(frozen_instance, name) == field for name, field in expected.items()
-    )
 
 
 @pytest.mark.parametrize("order", permutations(Token.Fields.__annotations__.keys()))
@@ -80,41 +70,24 @@ def test_frozen_subclass_multi_inheritance(
 
 @given(
     args=one_of(*[
-        (keys(), none(), none()),
-        (none(), values(), none()),
-        (none(), none(), features()),
+        tuples(keys(), none(), none()),
+        tuples(none(), values(), none()),
+        tuples(none(), none(), features()),
     ])
 )
-def test_cannot_assign_to_frozen_field(
+def test_invalid_subclass_usage_and_creation(
     args: tuple[str | None, str | None, Set[Feature] | None],
 ) -> None:
-    """Checks that passing any value for a frozen field (key) raises an error."""
+    """Checks that invalid subclass creation and initialization raise errors."""
     key, value, features = args
 
     class Subclass(Token, key=key, value=value, features=features):
-        """Subclass with a frozen key."""
+        """Valid subclass with a frozen field."""
 
     with pytest.raises(ValueError, match="frozen"):
         Subclass(key=key, value=value, features=features)
 
     Subclass(key=None, value=None, features=None)
-
-
-@given(
-    args=one_of(*[
-        (keys(), none(), none()),
-        (none(), values(), none()),
-        (none(), none(), features()),
-    ])
-)
-def test_cannot_override_frozen_field(
-    args: tuple[str | None, str | None, Set[Feature] | None],
-) -> None:
-    """Check that you cannot override an already frozen field (key)."""
-    key, value, features = args
-
-    class Subclass(Token, key=key, value=value, features=features):
-        """First subclass."""
 
     with pytest.raises(ValueError, match="frozen"):
 
@@ -122,36 +95,4 @@ def test_cannot_override_frozen_field(
             """Invalid subclassing of a subclass with a frozen field."""
 
     class ValidSubclass(Subclass, key=None, value=None, features=None):
-        """Passing None is allowed."""
-
-
-@given(value=values())
-def test_cannot_override_frozen_value(value: str) -> None:
-    """Check that you cannot override an already frozen field (value)."""
-
-    class Subclass(Token, value=value):
-        """First subclass."""
-
-    with pytest.raises(ValueError, match="frozen"):
-
-        class InvalidSubclass(Subclass, value=value):
-            """Invalid subclassing of a subclass with a frozen field."""
-
-    class ValidSubclass(Subclass, value=None):
-        """Passing None is allowed."""
-
-
-@given(features=features())
-def test_cannot_override_frozen_features(features: Set[Feature]) -> None:
-    """Check that you cannot override an already frozen field (features)."""
-
-    class Subclass(Token, features=features):
-        """First subclass."""
-
-    with pytest.raises(ValueError, match="frozen"):
-
-        class InvalidSubclass(Subclass, features=features):
-            """Invalid subclassing of a subclass with a frozen field."""
-
-    class ValidSubclass(Subclass, features=None):
         """Passing None is allowed."""

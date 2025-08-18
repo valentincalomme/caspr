@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis.strategies import integers
 
 from caspr.token import Token
-from tests.utils.strategies.token import tokens
+from tests.strategies import tokens
 
 
 @pytest.mark.parametrize("method", [Token.update, Token.augment, Token.prune])

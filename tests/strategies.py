@@ -107,3 +107,23 @@ def features(
         )
 
     return _feature()
+
+
+def keys() -> st.SearchStrategy[str]:
+    """Strategy to generate `key` argument for tokens."""
+    return st.text() | st.just("")
+
+
+def values() -> st.SearchStrategy[str]:
+    """Strategy to generate `value` argument for tokens."""
+    return st.text() | st.just("")
+
+
+def names() -> st.SearchStrategy[str]:
+    """Strategy to generate `name` argument for features."""
+    return st.text() | st.just("")
+
+
+def weights() -> st.SearchStrategy[float]:
+    """Strategy to generate `weight` argument for features."""
+    return st.floats() | st.just(1.0) | st.just(0.0) | st.just(-1.0)
