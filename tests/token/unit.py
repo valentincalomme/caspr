@@ -2,7 +2,7 @@
 
 from collections.abc import Set
 
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis.strategies import none, text
 
 from caspr.token import Feature, Token
@@ -10,24 +10,30 @@ from tests.strategies import features, tokens
 
 
 @given(token=tokens())
+@example(token=Token())
 def test_no_empty_fields_by_default(token: Token) -> None:
     """Test that no fields are frozen in an instance of the `Token` base class."""
     assert len(token.frozen_fields()) == 0
 
 
 @given(token=tokens())
+@example(token=Token())
 def test_non_negative_token_depth(token: Token) -> None:
     """Checks that tokens never have negative depth."""
     assert token.depth >= 0
 
 
 @given(token=tokens())
+@example(token=Token())
 def test_token_is_hashable(token: Token) -> None:
     """Checks that token instances are hashable."""
     hash(token)
 
 
 @given(value=text() | none(), key=text() | none(), features=features() | none())
+@example(value=None, key=None, features=None)
+@example(value="", key="", features=set())
+@example(value="", key="", features=frozenset())
 def test_initialization(
     value: str | None, key: str | None, features: Set[Feature] | None
 ) -> None:
@@ -40,6 +46,9 @@ def test_initialization(
 
 
 @given(key=text() | none(), value=text() | none(), features=features() | none())
+@example(value=None, key=None, features=None)
+@example(value="", key="", features=set())
+@example(value="", key="", features=frozenset())
 def test_token_build_fields(
     key: str | None, value: str | None, features: Set[Feature] | None
 ) -> None:
@@ -52,6 +61,7 @@ def test_token_build_fields(
 
 
 @given(token=tokens())
+@example(token=Token())
 def test_equality_happens_by_value(token: Token) -> None:
     """Checks that different tokens are considered equal if their values are equal."""
     other = token.update()
