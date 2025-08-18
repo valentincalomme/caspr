@@ -1,13 +1,13 @@
 """Tests related to creating subclasses from Token objects."""
 
-import itertools
 from collections.abc import Set
+from itertools import permutations
 from types import new_class
 from typing import Literal
 
 import pytest
 from hypothesis import given
-from hypothesis.strategies import none, text
+from hypothesis.strategies import just, none, text
 
 from caspr.token import Feature, Token
 from tests.strategies import features
@@ -15,7 +15,11 @@ from tests.strategies import features
 FIELD_NAME = Literal["key", "value", "features"]
 
 
-@given(key=text() | none(), value=text() | none(), features=features() | none())
+@given(
+    key=text() | none() | just(""),
+    value=text() | none() | just(""),
+    features=features() | none() | just(set()),
+)
 def test_frozen_subclass(
     key: str | None, value: str | None, features: Set[Feature] | None
 ) -> None:
@@ -35,10 +39,14 @@ def test_frozen_subclass(
     )
 
 
-@pytest.mark.parametrize("order", itertools.permutations(["key", "value", "features"]))
-@given(key=text() | none(), value=text() | none(), features=features() | none())
+@pytest.mark.parametrize("order", permutations(Token.Fields.__annotations__.keys()))
+@given(
+    key=text() | none() | just(""),
+    value=text() | none() | just(""),
+    features=features() | none() | just(set()),
+)
 def test_frozen_subclass_multi_inheritance(
-    order: tuple[FIELD_NAME, FIELD_NAME, FIELD_NAME],
+    order: tuple[str, ...],
     key: str | None,
     value: str | None,
     features: Set[Feature] | None,
@@ -70,7 +78,7 @@ def test_frozen_subclass_multi_inheritance(
         )
 
 
-@given(key=text())
+@given(key=text() | just(""))
 def test_cannot_assign_to_frozen_key(key: str) -> None:
     """Checks that passing any value for a frozen field (key) raises an error."""
 
@@ -83,7 +91,7 @@ def test_cannot_assign_to_frozen_key(key: str) -> None:
     Subclass(key=None)
 
 
-@given(value=text())
+@given(value=text() | just(""))
 def test_cannot_assign_to_frozen_value(value: str) -> None:
     """Checks that passing any value for a frozen field (value) raises an error."""
 
@@ -95,7 +103,7 @@ def test_cannot_assign_to_frozen_value(value: str) -> None:
     Subclass(value=None)
 
 
-@given(features=features())
+@given(features=features() | just(set()))
 def test_cannot_assign_to_frozen_features(features: Set[Feature]) -> None:
     """Checks that passing any value for a frozen field (features) raises an error."""
 
@@ -108,7 +116,7 @@ def test_cannot_assign_to_frozen_features(features: Set[Feature]) -> None:
     Subclass(features=None)
 
 
-@given(key=text())
+@given(key=text() | just(""))
 def test_cannot_override_frozen_key(key: str) -> None:
     """Check that you cannot override an already frozen field (key)."""
 
@@ -124,7 +132,7 @@ def test_cannot_override_frozen_key(key: str) -> None:
         """Passing None is allowed."""
 
 
-@given(value=text())
+@given(value=text() | just(""))
 def test_cannot_override_frozen_value(value: str) -> None:
     """Check that you cannot override an already frozen field (value)."""
 
@@ -140,7 +148,7 @@ def test_cannot_override_frozen_value(value: str) -> None:
         """Passing None is allowed."""
 
 
-@given(features=features())
+@given(features=features() | just(set()))
 def test_cannot_override_frozen_features(features: Set[Feature]) -> None:
     """Check that you cannot override an already frozen field (features)."""
 

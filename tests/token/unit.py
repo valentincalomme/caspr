@@ -2,38 +2,36 @@
 
 from collections.abc import Set
 
-from hypothesis import example, given
-from hypothesis.strategies import none, text
+from hypothesis import given
+from hypothesis.strategies import just, none, text
 
 from caspr.token import Feature, Token
 from tests.strategies import features, tokens
 
 
-@given(token=tokens())
-@example(token=Token())
+@given(token=tokens() | just(Token()))
 def test_no_empty_fields_by_default(token: Token) -> None:
     """Test that no fields are frozen in an instance of the `Token` base class."""
     assert len(token.frozen_fields()) == 0
 
 
-@given(token=tokens())
-@example(token=Token())
+@given(token=tokens() | just(Token()))
 def test_non_negative_token_depth(token: Token) -> None:
     """Checks that tokens never have negative depth."""
     assert token.depth >= 0
 
 
-@given(token=tokens())
-@example(token=Token())
+@given(token=tokens() | just(Token()))
 def test_token_is_hashable(token: Token) -> None:
     """Checks that token instances are hashable."""
     hash(token)
 
 
-@given(value=text() | none(), key=text() | none(), features=features() | none())
-@example(value=None, key=None, features=None)
-@example(value="", key="", features=set())
-@example(value="", key="", features=frozenset())
+@given(
+    key=text() | none() | just(""),
+    value=text() | none() | just(""),
+    features=features() | none() | just(set()),
+)
 def test_initialization(
     value: str | None, key: str | None, features: Set[Feature] | None
 ) -> None:
@@ -45,10 +43,11 @@ def test_initialization(
     assert token.features == (features if features is not None else set())
 
 
-@given(key=text() | none(), value=text() | none(), features=features() | none())
-@example(value=None, key=None, features=None)
-@example(value="", key="", features=set())
-@example(value="", key="", features=frozenset())
+@given(
+    key=text() | none() | just(""),
+    value=text() | none() | just(""),
+    features=features() | none() | just(set()),
+)
 def test_token_build_fields(
     key: str | None, value: str | None, features: Set[Feature] | None
 ) -> None:
@@ -60,8 +59,7 @@ def test_token_build_fields(
     assert fields.get("features") == features
 
 
-@given(token=tokens())
-@example(token=Token())
+@given(token=tokens() | just(Token()))
 def test_equality_happens_by_value(token: Token) -> None:
     """Checks that different tokens are considered equal if their values are equal."""
     other = token.update()
