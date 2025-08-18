@@ -26,11 +26,6 @@ class Token:
     __frozen: Fields = Fields()
     """Class variable holding the frozen values of the fields."""
 
-    @classmethod
-    def frozen_fields(cls) -> Fields:
-        """Fields frozen at the class level."""
-        return cls.__frozen
-
     def __init__(
         self,
         value: str | None = None,
@@ -66,27 +61,14 @@ class Token:
 
         cls.__frozen = {**inherited, **frozen}
 
-    @override
-    def __repr__(self) -> str:
-        return (
-            f"{type(self).__name__}"
-            f"[value='{self.value}', "
-            f"key='{self.key}', "
-            f"{len(self.features)} features]"
-        )
-
-    @override
-    def __hash__(self) -> int:
-        cfg = (self.value, self.key, frozenset(hash(f.token) for f in self.features))
-        return hash(cfg)
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, Token) and (self.fields == other.fields)
+    @classmethod
+    def frozen_fields(cls) -> Fields:
+        """Fields frozen at the class level."""
+        return cls.__frozen
 
     @property
     def fields(self) -> Fields:
-        """The token's fields."""
+        """The token's instance-level fields."""
         return self.__fields
 
     @property
@@ -145,3 +127,21 @@ class Token:
             **(Token.Fields(key=key) if key is not None else empty),
             **(Token.Fields(features=features) if features is not None else empty),
         }
+
+    @override
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}"
+            f"[value='{self.value}', "
+            f"key='{self.key}', "
+            f"{len(self.features)} features]"
+        )
+
+    @override
+    def __hash__(self) -> int:
+        cfg = (self.value, self.key, frozenset(hash(f.token) for f in self.features))
+        return hash(cfg)
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Token) and (self.fields == other.fields)

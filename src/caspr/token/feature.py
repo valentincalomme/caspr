@@ -24,11 +24,6 @@ class Feature:
     __frozen: Fields = Fields()
     """Fields whose value is set at the class level."""
 
-    @classmethod
-    def frozen_fields(cls) -> Fields:
-        """Fields frozen at the class level."""
-        return cls.__frozen
-
     def __init__(
         self,
         token: Token | None = None,
@@ -41,15 +36,6 @@ class Feature:
         if clashes := set(self.fields).intersection(self.__frozen):
             msg = f"Attempted to override frozen fields: {', '.join(sorted(clashes))}."
             raise ValueError(msg)
-
-    @override
-    def __repr__(self) -> str:
-        return (
-            f"{type(self).__name__}"
-            f"[name='{self.name}', "
-            f"{self.token}, "
-            f"weight='{self.weight}']"
-        )
 
     @override
     @classmethod
@@ -75,13 +61,10 @@ class Feature:
 
         cls.__frozen = {**inherited, **frozen}
 
-    @override
-    def __hash__(self) -> int:
-        return hash((self.name, self.weight, hash(self.token)))
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, Feature) and (self.fields == other.fields)
+    @classmethod
+    def frozen_fields(cls) -> Fields:
+        """Fields frozen at the class level."""
+        return cls.__frozen
 
     @property
     def fields(self) -> Fields:
@@ -128,3 +111,20 @@ class Feature:
             **(Feature.Fields(token=token) if token is not None else empty),
             **(Feature.Fields(weight=weight) if weight is not None else empty),
         }
+
+    @override
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}"
+            f"[name='{self.name}', "
+            f"{self.token}, "
+            f"weight='{self.weight}']"
+        )
+
+    @override
+    def __hash__(self) -> int:
+        return hash((self.name, self.weight, hash(self.token)))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Feature) and (self.fields == other.fields)
