@@ -74,6 +74,8 @@ def test_cannot_override_frozen_fields(
     with pytest.raises(ValueError, match="frozen"):
         Subclass(key=key, value=value, features=features)
 
+    Subclass()
+
     with pytest.raises(ValueError, match="frozen"):
 
         class InvalidSubclass(Subclass, key=key, value=value, features=features):
