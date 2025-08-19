@@ -53,6 +53,9 @@ class Token:
         """Allows setting class-level attributes using class arguments."""
         super().__init_subclass__(**kwargs)
 
+        if all([key is None, value is None, features is None]):
+            return
+
         frozen = Token.build_fields(value=value, key=key, features=features)
 
         if clashes := set(frozen).intersection(inherited := cls.__frozen.copy()):
@@ -74,17 +77,17 @@ class Token:
     @property
     def key(self) -> str:
         """Token key. Distinguishes identical `Token.value`."""
-        return self.fields.get("key", self.__frozen.get("key", ""))
+        return self.fields.get("key", self.frozen_fields().get("key", ""))
 
     @property
     def value(self) -> str:
         """Token value used to index embeddings. Ideally descriptive, may be empty."""
-        return self.fields.get("value", self.__frozen.get("value", ""))
+        return self.fields.get("value", self.frozen_fields().get("value", ""))
 
     @property
     def features(self) -> Set[Feature]:
         """Token features. May be empty. Features can themselves have features."""
-        return self.fields.get("features", self.__frozen.get("features", set()))
+        return self.fields.get("features", self.frozen_fields().get("features", set()))
 
     @property
     def depth(self) -> int:
