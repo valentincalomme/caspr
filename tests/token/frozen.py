@@ -3,16 +3,13 @@
 from collections.abc import Set
 from itertools import permutations
 from types import new_class
-from typing import Literal
 
 import pytest
-from hypothesis import given
-from hypothesis.strategies import none, one_of, tuples
+from hypothesis import assume, given
+from hypothesis.strategies import none, sampled_from
 
 from caspr.token import Feature, Token
 from tests.strategies import features, keys, values
-
-FIELD_NAME = Literal["key", "value", "features"]
 
 
 @given(key=keys() | none(), value=values() | none(), features=features() | none())
@@ -20,79 +17,59 @@ def test_frozen_subclass(
     key: str | None, value: str | None, features: Set[Feature] | None
 ) -> None:
     """Create a subclass with frozen values and ensure that they are indeed frozen."""
-
-    class FrozenTokenSubclass(Token, key=key, value=value, features=features):
-        """Token subclass with frozen fields."""
-
-    expected = Token.build_fields(key=key, value=value, features=features)
-
-    assert FrozenTokenSubclass.frozen_fields() == expected
-
-
-@pytest.mark.parametrize("order", permutations(Token.Fields.__annotations__.keys()))
-@given(
-    key=keys() | none(),
-    value=values() | none(),
-    features=features() | none(),
-)
-def test_frozen_subclass_multi_inheritance(
-    order: tuple[str, ...],
-    key: str | None,
-    value: str | None,
-    features: Set[Feature] | None,
-) -> None:
-    """Create multiple subclasses and validates the frozen fields at each level."""
-    base_type: type[Token] = Token
-
-    frozen = Token.build_fields(key=key, value=value, features=features)
-    idx = 0
-
-    for idx, field_name in enumerate(order):
-        base_type = new_class(
-            f"SubclassLevel_{idx}",
-            bases=(base_type,),
-            kwds={field_name: frozen.get(field_name)},
-        )
-
-        expected = {
-            name: frozen_value
-            for name in order[: idx + 1]
-            if (frozen_value := frozen.get(name)) is not None
-        }
-        assert dict(base_type.frozen_fields()) == expected
-
-        frozen_instance = base_type()
-
-        assert all(
-            getattr(frozen_instance, name) == field for name, field in expected.items()
-        )
-
-
-@given(
-    args=one_of(*[
-        tuples(keys(), none(), none()),
-        tuples(none(), values(), none()),
-        tuples(none(), none(), features()),
-    ])
-)
-def test_invalid_subclass_usage_and_creation(
-    args: tuple[str | None, str | None, Set[Feature] | None],
-) -> None:
-    """Checks that invalid subclass creation and initialization raise errors."""
-    key, value, features = args
+    assume(any((key is not None, value is not None, features is not None)))
 
     class Subclass(Token, key=key, value=value, features=features):
-        """Valid subclass with a frozen field."""
+        """Token subclass with some frozen fields."""
+
+    frozen = Subclass.frozen_fields()
+
+    assert frozen.get("key") == key
+    assert frozen.get("value") == value
+    assert frozen.get("features") == features
 
     with pytest.raises(ValueError, match="frozen"):
         Subclass(key=key, value=value, features=features)
 
-    Subclass(key=None, value=None, features=None)
+    instance = Subclass(key=None, value=None, features=None)
+    assert len(instance.fields) == 0
+    assert instance.frozen_fields() == frozen
 
     with pytest.raises(ValueError, match="frozen"):
 
         class InvalidSubclass(Subclass, key=key, value=value, features=features):
-            """Invalid subclassing of a subclass with a frozen field."""
+            """Invalid subclassing of a subclass with already frozen fields."""
 
     class ValidSubclass(Subclass, key=None, value=None, features=None):
         """Passing None is allowed."""
+
+    assert ValidSubclass.frozen_fields() == Subclass.frozen_fields()
+
+
+@given(
+    fields=sampled_from(list(permutations(["key", "value", "features"]))),
+    key=keys(),
+    value=values(),
+    features=features(),
+)
+def test_frozen_subclass_multiple_inheritance(
+    fields: tuple[str, str, str], key: str, value: str, features: Set[Feature]
+) -> None:
+    """Create multiple subclasses and validates the frozen fields at each level."""
+    base_type: type[Token] = Token
+
+    frozen = Token.Fields(key=key, value=value, features=features)
+    idx = 0
+
+    for idx, n in enumerate(fields):
+        base_type = new_class(f"T{idx}", bases=(base_type,), kwds={n: frozen.get(n)})
+
+        expected = {field: frozen.get(field) for field in fields[: idx + 1]}
+
+        assert dict(base_type.frozen_fields()) == expected
+        assert len(base_type.frozen_fields()) == idx + 1
+
+        frozen_instance = base_type()
+
+        assert len(frozen_instance.fields) == 0
+        assert dict(frozen_instance.frozen_fields()) == expected

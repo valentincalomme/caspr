@@ -61,15 +61,15 @@ class Token:
 
         cls.__frozen = {**inherited, **frozen}
 
-    @classmethod
-    def frozen_fields(cls) -> Fields:
-        """Fields frozen at the class level."""
-        return cls.__frozen
-
     @property
     def fields(self) -> Fields:
-        """The token's instance-level fields."""
+        """Instance-level field values."""
         return self.__fields
+
+    @classmethod
+    def frozen_fields(cls) -> Fields:
+        """Class-level frozen field values.."""
+        return cls.__frozen
 
     @property
     def key(self) -> str:
