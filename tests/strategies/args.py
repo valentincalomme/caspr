@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING, Literal, TypedDict
 if TYPE_CHECKING:
     from collections.abc import Collection
 
-    from hypothesis.strategies import SearchStrategy
+    from hypothesis import strategies as st
 
 
 class TextArgs(TypedDict, total=False):
     """Arguments to pass to modify the behaviour of 'st.text'."""
 
-    alphabet: Collection[str] | SearchStrategy[str]
+    alphabet: Collection[str] | st.SearchStrategy[str]
     min_size: int
     max_size: int | None
 

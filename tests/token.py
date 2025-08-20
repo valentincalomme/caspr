@@ -3,13 +3,13 @@
 from collections.abc import Set
 
 from hypothesis import given
-from hypothesis.strategies import integers, sampled_from, sets
+from hypothesis import strategies as st
 
 from caspr.token import Feature, Token
 from tests.strategies.token import features, keys, tokens, values
 
 
-@given(sets(sampled_from(tuple(Token.model_fields))))
+@given(st.sets(st.sampled_from(tuple(Token.model_fields))))
 def test_default_constructor(fields: Set[str]) -> None:
     """Ensure the default constructor for Token works in all configuration."""
     token = Token(**dict.fromkeys(fields))
@@ -27,7 +27,7 @@ def test_signature(token: Token) -> None:
     assert token.signature == (token.key, token.value)
 
 
-@given(key=keys(), value=values(), features=sets(features()))
+@given(key=keys(), value=values(), features=st.sets(features()))
 def test_token_signatures(value: str, key: str, features: Set[Feature]) -> None:
     """Test various constructor signatures."""
     token = Token(key=key, value=value, features=features)
@@ -58,7 +58,7 @@ def test_equality_happens_by_value(token: Token) -> None:
     assert token.features == other.features
 
 
-@given(token=tokens(), features=sets(features()))
+@given(token=tokens(), features=st.sets(features()))
 def test_augmentation_is_idempotent(token: Token, features: Set[Feature]) -> None:
     """Adding the same features twice should not modify the object."""
     augmented = token.augment(features)
@@ -69,7 +69,7 @@ def test_augmentation_is_idempotent(token: Token, features: Set[Feature]) -> Non
     assert augmented == augmented_again
 
 
-@given(token=tokens(), features=sets(features()))
+@given(token=tokens(), features=st.sets(features()))
 def test_augment_keeps_existing_features(token: Token, features: Set[Feature]) -> None:
     """Ensure that when augmenting a token, the existing features remain."""
     augmented = token.augment(features)
@@ -87,7 +87,7 @@ def test_non_negative_token_depth(token: Token) -> None:
     assert token.depth >= 0
 
 
-@given(token=tokens(), depth=integers())
+@given(token=tokens(), depth=st.integers())
 def test_prune_token(token: Token, depth: int) -> None:
     """Ensure that tokens get pruned to the correct depth."""
     pruned = token.prune(depth)

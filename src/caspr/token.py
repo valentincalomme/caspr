@@ -50,15 +50,17 @@ class Token(BaseModel):
         key: str | None = None,
         features: Iterable[Feature] | None = None,
     ) -> None:
-        super().__init__(**{
-            k: v
-            for k, v in {
-                "key": key,
-                "value": value,
-                "features": frozenset(features or ()),
-            }.items()
-            if v is not None
-        })
+        super().__init__(
+            **{
+                k: v
+                for k, v in {
+                    "key": key,
+                    "value": value,
+                    "features": frozenset(features or ()),
+                }.items()
+                if v is not None
+            }
+        )
 
     @property
     def signature(self) -> tuple[str, str]:
@@ -132,12 +134,14 @@ class Feature(BaseModel):
     def __init__(
         self, token: Token, *, name: str | None = None, weight: float | None = None
     ) -> None:
-        super().__init__(**{
-            key: value
-            for key, value in {
-                "token": token,
-                "name": name,
-                "weight": weight,
-            }.items()
-            if value is not None
-        })
+        super().__init__(
+            **{
+                key: value
+                for key, value in {
+                    "token": token,
+                    "name": name,
+                    "weight": weight,
+                }.items()
+                if value is not None
+            }
+        )

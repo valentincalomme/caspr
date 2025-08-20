@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypedDict, Unpack
+from typing import TypedDict, Unpack
 
 from hypothesis import strategies as st
 
 from caspr.token import Feature, Token
 from tests.strategies.args import FloatsArgs, TextArgs
-
-if TYPE_CHECKING:
-    from hypothesis.strategies import SearchStrategy
 
 
 class TokenStratArgs(TypedDict, total=False):
@@ -46,7 +43,7 @@ def tokens(
     max_depth: int = 2,
     max_features: int = 3,
     **kwargs: Unpack[TokenStratArgs],
-) -> SearchStrategy[Token]:
+) -> st.SearchStrategy[Token]:
     """Generate Tokens with nested Features up to max_depth."""
     kwargs = {**DEFAULT_STRAT_ARGS, **kwargs}
 
@@ -71,7 +68,7 @@ def features(
     max_depth: int = 1,
     max_features: int = 1,
     **kwargs: Unpack[TokenStratArgs],
-) -> SearchStrategy[Feature]:
+) -> st.SearchStrategy[Feature]:
     """Generate Features that reference a provided Token strategy."""
     kwargs = {**DEFAULT_STRAT_ARGS, **kwargs}
 

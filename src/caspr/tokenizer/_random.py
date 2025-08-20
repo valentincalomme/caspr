@@ -13,12 +13,11 @@ class RandomTokenizer(Tokenizer):
     def __init__(
         self, max_length: int, min_length: int = 1, seed: float | str | None = None
     ) -> None:
-        if min_length > max_length:
-            msg = f"Invalid lengths: {min_length=} cannot be larger than {max_length=}"
-            raise ValueError(msg)
-
-        if min_length <= 0 or max_length <= 0:
-            msg = f"Invalid length: {min_length=} and {max_length=} must be positive."
+        if not (min_length >= 0 and min_length <= max_length and max_length >= 1):
+            msg = (
+                f"Invalid lengths: {min_length=}, {max_length=}. "
+                "Must satisfy: 0 <= min, min <= max, and 1 <= max"
+            )
             raise ValueError(msg)
 
         self.__min_length = min_length
@@ -57,11 +56,7 @@ class RandomTokenizer(Tokenizer):
 
     @override
     def __repr__(self) -> str:
-        args = {"min_length": self.min_length, "max_lenght": self.max_length}
-
         return (
             super().__repr__()
-            + "["
-            + ", ".join([f"{key}={value}" for key, value in args.items()])
-            + "]"
+            + f"[min_length={self.min_length}, max_length={self.max_length}]"
         )

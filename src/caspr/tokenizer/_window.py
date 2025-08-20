@@ -18,12 +18,7 @@ class WindowTokenizer(Tokenizer):
         window_size: int,
         offset: int = 0,
     ) -> None:
-        """Define a window tokenizer with a window size and optionally an offset.
-
-        Args:
-            window_size: The size of the chunks.
-            offset: The size of the first chunk. Defaults to 0.
-        """
+        """Define a window tokenizer with a window size and optionally an offset."""
         if window_size <= 0:
             msg = f"Invalid window size ({window_size=}). Must be > 0."
             raise ValueError(msg)
@@ -59,13 +54,7 @@ class WindowTokenizer(Tokenizer):
 
     @override
     def __repr__(self) -> str:
-        args = {"window": self.window_size}
-        if self.offset > 0:
-            args["offset"] = self.offset
-
         return (
             super().__repr__()
-            + "["
-            + ", ".join([f"{key}={value}" for key, value in args.items()])
-            + "]"
+            + f"[window_size={self.window_size}, offset={self.offset}]"
         )

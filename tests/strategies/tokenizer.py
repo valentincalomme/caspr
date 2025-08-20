@@ -9,20 +9,16 @@ from caspr.tokenizer import (
 )
 
 
-def tokenizers() -> st.SearchStrategy[Tokenizer]:
+def tokenizers(*, include_pre_trained: bool = False) -> st.SearchStrategy[Tokenizer]:
     """Sample tokenizers."""
-    return st.one_of(
+    strats = [
         st.just(Tokenizer()),
-        word_tokenizers(),
+        st.just(WordTokenizer()),
         random_tokenizers(),
         window_tokenizers(),
-        pre_trained_tokenizers(),
-    )
+    ] + [pre_trained_tokenizers()] * include_pre_trained
 
-
-def word_tokenizers() -> st.SearchStrategy[WordTokenizer]:
-    """Sample word tokenizers."""
-    return st.just(WordTokenizer())
+    return st.one_of(strats)
 
 
 def window_tokenizers() -> st.SearchStrategy[WindowTokenizer]:
