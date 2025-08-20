@@ -44,6 +44,24 @@ class StratArgs(TypedDict, total=False):
     weight: FloatsArgs
 
 
+DEFAULT_TEXT_ARGS = TextArgs(alphabet=st.characters())
+DEFAULT_FLOATS_ARGS = FloatsArgs()
+
+weight_allow_inf_nan = all(
+    getattr(meta, "allow_inf_nan", True)
+    for meta in Feature.model_fields["weight"].metadata
+)
+
+DEFAULT_STRAT_ARGS = StratArgs(
+    key=DEFAULT_TEXT_ARGS,
+    value=DEFAULT_TEXT_ARGS,
+    name=DEFAULT_TEXT_ARGS,
+    weight=FloatsArgs(
+        allow_nan=weight_allow_inf_nan, allow_infinity=weight_allow_inf_nan
+    ),
+)
+
+
 def tokens(
     *,
     token_type: type[Token] = Token,
@@ -52,35 +70,19 @@ def tokens(
     **kwargs: Unpack[StratArgs],
 ) -> SearchStrategy[Token]:
     """Generate Tokens with nested Features up to max_depth."""
-    if max_depth < 0:
-        msg = "Max depth must be positive."
-        raise ValueError(msg)
-
-    value_strat = st.text(**kwargs.get("value", {}))
-    key_strat = st.text(**kwargs.get("key", {}))
+    kwargs = {**DEFAULT_STRAT_ARGS, **kwargs}
 
     @st.composite
     def _token(draw: st.DrawFn, depth: int, max_features: int) -> Token:
-        value = draw(value_strat)
-        key = draw(key_strat)
-
-        frozen = token_type.frozen_fields()
-
-        if depth == 0:
-            return token_type(
-                value=value if "value" not in frozen else None,
-                key=key if "key" not in frozen else None,
-                features=set() if "features" not in frozen else None,
-            )
-
-        feat = features(max_depth=depth - 1, max_features=max_features, **kwargs)
-
         return token_type(
-            value=value if "value" not in frozen else None,
-            key=key if "key" not in frozen else None,
-            features=draw(st.sets(feat, max_size=max_features))
-            if "features" not in frozen
-            else None,
+            value=draw(values(**kwargs.get("value", {}))),
+            key=draw(keys(**kwargs.get("key", {}))),
+            features=draw(
+                st.sets(
+                    features(max_depth=depth - 1, max_features=max_features, **kwargs),
+                    max_size=max_features if depth > 0 else 0,
+                )
+            ),
         )
 
     return _token(depth=max_depth, max_features=max_features)
@@ -93,37 +95,44 @@ def features(
     **kwargs: Unpack[StratArgs],
 ) -> SearchStrategy[Feature]:
     """Generate Features that reference a provided Token strategy."""
-    name = st.text(**kwargs.get("name", {}))
-    weight = st.floats(**kwargs.get("weight", {}))
-    token = tokens(max_depth=max_depth, max_features=max_features)
+    kwargs = {**DEFAULT_STRAT_ARGS, **kwargs}
 
     @st.composite
     def _feature(draw: st.DrawFn) -> Feature:
-        frozen = feature_type.frozen_fields()
         return feature_type(
-            name=draw(name) if "name" not in frozen else None,
-            weight=draw(weight) if "weight" not in frozen else None,
-            token=draw(token) if "token" not in frozen else None,
+            name=draw(names(**kwargs.get("name", {}))),
+            weight=draw(weights(**kwargs.get("weight", {}))),
+            token=draw(tokens(max_depth=max_depth, max_features=max_features)),
         )
 
     return _feature()
 
 
-def keys() -> st.SearchStrategy[str]:
+def keys(**kwargs: Unpack[TextArgs]) -> st.SearchStrategy[str]:
     """Strategy to generate `key` argument for tokens."""
-    return st.text() | st.just("")
+    kwargs = {**DEFAULT_STRAT_ARGS.get("key", {}), **kwargs}
+    return st.text(**kwargs) | st.sampled_from(Token.model_fields["key"].examples or [])
 
 
-def values() -> st.SearchStrategy[str]:
+def values(**kwargs: Unpack[TextArgs]) -> st.SearchStrategy[str]:
     """Strategy to generate `value` argument for tokens."""
-    return st.text() | st.just("")
+    kwargs = {**DEFAULT_STRAT_ARGS.get("value", {}), **kwargs}
+    return st.text(**kwargs) | st.sampled_from(
+        Token.model_fields["value"].examples or []
+    )
 
 
-def names() -> st.SearchStrategy[str]:
+def names(**kwargs: Unpack[TextArgs]) -> st.SearchStrategy[str]:
     """Strategy to generate `name` argument for features."""
-    return st.text() | st.just("")
+    kwargs = {**DEFAULT_STRAT_ARGS.get("name", {}), **kwargs}
+    return st.text(**kwargs) | st.sampled_from(
+        Feature.model_fields["name"].examples or []
+    )
 
 
-def weights() -> st.SearchStrategy[float]:
+def weights(**kwargs: Unpack[FloatsArgs]) -> st.SearchStrategy[float]:
     """Strategy to generate `weight` argument for features."""
-    return st.floats() | st.just(1.0) | st.just(0.0) | st.just(-1.0)
+    kwargs = {**DEFAULT_STRAT_ARGS.get("weight", {}), **kwargs}
+    return st.floats(**kwargs) | st.sampled_from(
+        Feature.model_fields["weight"].examples or []
+    )

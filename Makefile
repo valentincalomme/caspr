@@ -55,7 +55,7 @@ qa:
 
 # Run tests (including doctests) and compute coverage
 test:
-	uv run pytest --cov=${SRC_DIR} --doctest-modules --cov-report=html
+	uv run pytest --cov=${SRC_DIR} --cov=${TESTS_DIR} --doctest-modules
 
 # Build the documentation and break on any warnings/errors
 docs:

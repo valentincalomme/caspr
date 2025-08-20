@@ -1,17 +1,16 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Hashable
 from typing import TYPE_CHECKING, TypeVar, override
 
 from bidict import BidirectionalMapping, bidict
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Hashable, Iterator
 
     from bidict import MutableBidirectionalMapping
 
-T = TypeVar("T", bound=Hashable)
+T = TypeVar("T")
 
 
 class Vocabulary(BidirectionalMapping[T, int]):
