@@ -1,19 +1,18 @@
 """Tests related to the default tokenizer."""
 
 from hypothesis import given
-from hypothesis.strategies import builds, characters, text
+from hypothesis.strategies import characters, text
 
 from caspr.tokenizer import RandomTokenizer, Tokenizer, WindowTokenizer, WordTokenizer
-from tests.strategies.tokenizer import random_tokenizers, window_tokenizers
-
-
-@given(
-    tokenizer=builds(Tokenizer)
-    | builds(WordTokenizer)
-    | window_tokenizers()
-    | random_tokenizers(),
-    text=text(characters()),
+from tests.strategies.tokenizer import (
+    random_tokenizers,
+    tokenizers,
+    window_tokenizers,
+    word_tokenizers,
 )
+
+
+@given(tokenizer=tokenizers(), text=text(characters()))
 def test_lossless_tokenization(tokenizer: Tokenizer, text: str) -> None:
     """Ensure that tokenization is lossless."""
     tokens = list(tokenizer(text, safe=True))
@@ -29,18 +28,18 @@ def test_default_tokenizer(text: str) -> None:
         assert len(token.value) == 1
 
 
-@given(text=text(characters(), min_size=1))
-def test_word_tokenizer(text: str) -> None:
+@given(tokenizer=word_tokenizers(), text=text(characters(), min_size=1))
+def test_word_tokenizer(tokenizer: WordTokenizer, text: str) -> None:
     """Ensures that tokens don't contain whitespaces or are individual whitespaces."""
-    for token in WordTokenizer()(text):
+    for token in tokenizer(text):
         if token.value.isspace():
             assert len(token.value) == 1
         else:
             assert all(not char.isspace() for char in token.value)
 
 
-@given(text=text(characters(), min_size=1), tokenizer=random_tokenizers())
-def test_random_tokenizer(text: str, tokenizer: RandomTokenizer) -> None:
+@given(tokenizer=random_tokenizers(), text=text(characters(), min_size=1))
+def test_random_tokenizer(tokenizer: RandomTokenizer, text: str) -> None:
     """Checks the tokenizer's determinism and that tokens are the right size."""
     tokens = list(tokenizer(text))
     for token in tokens:
@@ -55,8 +54,8 @@ def test_random_tokenizer(text: str, tokenizer: RandomTokenizer) -> None:
     assert tokens == list(tokenizer(text))
 
 
-@given(text=text(characters(), min_size=1), tokenizer=window_tokenizers())
-def test_window_tokenizer(text: str, tokenizer: WindowTokenizer) -> None:
+@given(tokenizer=window_tokenizers(), text=text(characters(), min_size=1))
+def test_window_tokenizer(tokenizer: WindowTokenizer, text: str) -> None:
     """Checks that the returned tokens are the right size."""
     tokens = list(tokenizer(text))
 

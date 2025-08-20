@@ -1,11 +1,15 @@
+from __future__ import annotations
+
 import operator
-from collections.abc import Iterable
 from pathlib import Path
-from typing import override
+from typing import TYPE_CHECKING, Literal, get_args, override
 
 from tokenizers import Tokenizer as HFTokenizer
 
 from caspr.tokenizer import Tokenizer
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class PreTrainedTokenizer(Tokenizer):
@@ -17,7 +21,9 @@ class PreTrainedTokenizer(Tokenizer):
 
     __cache_folder = Path(".cache/tokenizers")
 
-    def __init__(self, /, path: Path | str, *, cached: bool = True) -> None:
+    def __init__(
+        self, /, path: PRE_TRAINED_MODELS | Path | str, *, cached: bool = True
+    ) -> None:
         """If `cached`, the tokenizer will be fetched from the cache, if available."""
         self.__path = Path(path)
         cached_path = self.__cache_folder / self.__path.with_suffix(".json")
@@ -76,3 +82,51 @@ class PreTrainedTokenizer(Tokenizer):
     @override
     def __repr__(self) -> str:
         return super().__repr__() + f"[{self.__path}]"
+
+    @staticmethod
+    def supported_models() -> Iterable[PRE_TRAINED_MODELS]:
+        yield from get_args(PRE_TRAINED_MODELS)
+
+
+PRE_TRAINED_MODELS = Literal[
+    "albert-base-v2",
+    "albert-large-v2",
+    "allenai/longformer-base-4096",
+    "allenai/longformer-large-4096",
+    "bert-base-cased",
+    "bert-base-multilingual-cased",
+    "bert-base-uncased",
+    "camembert-base",
+    "distilbert-base-cased",
+    "distilbert-base-uncased",
+    "EleutherAI/gpt-j-6B",
+    "EleutherAI/gpt-neo-125M",
+    "facebook/bart-base",
+    "facebook/bart-large",
+    "facebook/blenderbot-1B-distill",
+    "facebook/blenderbot-400M-distill",
+    "funnel-transformer/medium",
+    "funnel-transformer/small",
+    "google/electra-base-discriminator",
+    "google/electra-small-discriminator",
+    "google/mobilebert-uncased",
+    "google/rembert",
+    "gpt2-large",
+    "gpt2-medium",
+    "gpt2",
+    "microsoft/layoutlm-base-uncased",
+    "microsoft/layoutlm-large-uncased",
+    "nvidia/megatron-bert-cased-345m",
+    "nvidia/megatron-bert-uncased-345m",
+    "openai/clip-vit-base-patch16",
+    "openai/clip-vit-large-patch14",
+    "roberta-base",
+    "roberta-large",
+    "t5-base",
+    "t5-large",
+    "t5-small",
+    "xlm-roberta-base",
+    "xlm-roberta-large",
+    "xlnet-base-cased",
+    "xlnet-large-cased",
+]
