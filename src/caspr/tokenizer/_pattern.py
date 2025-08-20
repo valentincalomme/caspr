@@ -11,7 +11,7 @@ class PatternTokenizer(Tokenizer):
     __slots__ = ("__pattern", "__safe")
 
     def __init__(self, pattern: re.Pattern[str] | str, *, safe: bool = True) -> None:
-        """If `safe=True`, the pattern will have fallback of any character."""
+        """If `safe=True`, the pattern will fallback to matching any character."""
         self.__safe = safe
         self.__pattern = re.compile(pattern)
 
