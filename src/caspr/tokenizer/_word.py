@@ -1,7 +1,7 @@
 import re
-from typing import Final, override
+from typing import Final
 
-from caspr.components.tokenizer import PatternTokenizer
+from caspr.tokenizer import PatternTokenizer
 
 SPLIT_ON_WHITESPACE_PATTERN: Final[re.Pattern[str]] = re.compile(r"\w+|\s|[^\w\s]")
 r"""Pattern used to split on whitespaces and punctuation.
@@ -19,12 +19,3 @@ class WordTokenizer(PatternTokenizer):
     def __init__(self) -> None:
         super().__init__(pattern=SPLIT_ON_WHITESPACE_PATTERN)
         """NOTE: using a regex pattern ends up being faster."""
-
-    @override
-    def validate(self, *, chunk: str, text: str, offset: int) -> None:
-        if chunk.isspace() and len(chunk) != 1:
-            msg = "Whitespace chunks must be individual characters."
-            raise ValueError(msg)
-        if len(chunk) > 1 and any(map(str.isspace, chunk)):
-            msg = "A chunk cannot contain a whitespace character."
-            raise ValueError(msg)

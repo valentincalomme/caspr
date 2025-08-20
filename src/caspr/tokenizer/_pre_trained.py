@@ -5,7 +5,7 @@ from typing import override
 
 from tokenizers import Tokenizer as HFTokenizer
 
-from caspr.components.tokenizer import Tokenizer
+from caspr.tokenizer import Tokenizer
 
 
 class PreTrainedTokenizer(Tokenizer):
@@ -13,27 +13,27 @@ class PreTrainedTokenizer(Tokenizer):
 
     __slots__ = ("__path", "__tokenizer")
 
+    __tokenizer: HFTokenizer
+
     __cache_folder = Path(".cache/tokenizers")
 
     def __init__(self, /, path: Path | str, *, cached: bool = True) -> None:
+        """If `cached`, the tokenizer will be fetched from the cache, if available."""
         self.__path = Path(path)
         cached_path = self.__cache_folder / self.__path.with_suffix(".json")
-        cached_path.parent.mkdir(parents=True, exist_ok=True)
 
-        tokenizer_path = cached_path if cached_path.exists() else self.__path
+        loaded: bool = False
 
-        self.__tokenizer = (
-            HFTokenizer.from_pretrained(tokenizer_path.as_posix())
-            if tokenizer_path == self.__path
-            else HFTokenizer.from_file(tokenizer_path.as_posix())
-        )
+        if cached and cached_path.exists():
+            self.__tokenizer = HFTokenizer.from_file(cached_path.as_posix())
+            loaded = True
 
-        if cached:
+        if not loaded:
+            self.__tokenizer = HFTokenizer.from_pretrained(self.__path.as_posix())
+
+        if cached and not cached_path.exists():
+            cached_path.parent.mkdir(parents=True, exist_ok=True)
             self.__tokenizer.save(cached_path.as_posix())
-
-    @override
-    def __repr__(self) -> str:
-        return super().__repr__() + f"[{self.__path}]"
 
     @override
     def chunk(self, text: str) -> Iterable[int]:
@@ -72,3 +72,7 @@ class PreTrainedTokenizer(Tokenizer):
                 key=operator.itemgetter(0),
             )
         )
+
+    @override
+    def __repr__(self) -> str:
+        return super().__repr__() + f"[{self.__path}]"

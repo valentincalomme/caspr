@@ -2,7 +2,7 @@ from collections.abc import Iterable
 
 import pytest
 
-from caspr.components.tokenizer import PatternTokenizer
+from caspr.tokenizer import PatternTokenizer
 
 
 class PatternTokenizerTests:

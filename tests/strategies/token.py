@@ -2,40 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, TypedDict, Unpack
+from typing import TYPE_CHECKING, TypedDict, Unpack
 
 from hypothesis import strategies as st
 
 from caspr.token import Feature, Token
+from tests.strategies.args import FloatsArgs, TextArgs
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
-
     from hypothesis.strategies import SearchStrategy
 
 
-class TextArgs(TypedDict, total=False):
-    """Arguments to pass to modify the behaviour of 'st.text'."""
-
-    alphabet: Collection[str] | SearchStrategy[str]
-    min_size: int
-    max_size: int | None
-
-
-class FloatsArgs(TypedDict, total=False):
-    """Arguments to pass to modify the behaviour of 'st.floats'."""
-
-    min_value: float | None
-    max_value: float | None
-    allow_nan: bool | None
-    allow_infinity: bool | None
-    allow_subnormal: bool | None
-    width: Literal[16, 32, 64]
-    exclude_min: bool
-    exclude_max: bool
-
-
-class StratArgs(TypedDict, total=False):
+class TokenStratArgs(TypedDict, total=False):
     """Arguments to pass to modify how tokens are generated."""
 
     key: TextArgs
@@ -52,7 +30,7 @@ weight_allow_inf_nan = all(
     for meta in Feature.model_fields["weight"].metadata
 )
 
-DEFAULT_STRAT_ARGS = StratArgs(
+DEFAULT_STRAT_ARGS = TokenStratArgs(
     key=DEFAULT_TEXT_ARGS,
     value=DEFAULT_TEXT_ARGS,
     name=DEFAULT_TEXT_ARGS,
@@ -67,7 +45,7 @@ def tokens(
     token_type: type[Token] = Token,
     max_depth: int = 2,
     max_features: int = 3,
-    **kwargs: Unpack[StratArgs],
+    **kwargs: Unpack[TokenStratArgs],
 ) -> SearchStrategy[Token]:
     """Generate Tokens with nested Features up to max_depth."""
     kwargs = {**DEFAULT_STRAT_ARGS, **kwargs}
@@ -92,7 +70,7 @@ def features(
     feature_type: type[Feature] = Feature,
     max_depth: int = 1,
     max_features: int = 1,
-    **kwargs: Unpack[StratArgs],
+    **kwargs: Unpack[TokenStratArgs],
 ) -> SearchStrategy[Feature]:
     """Generate Features that reference a provided Token strategy."""
     kwargs = {**DEFAULT_STRAT_ARGS, **kwargs}

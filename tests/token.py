@@ -6,7 +6,7 @@ from hypothesis import given
 from hypothesis.strategies import integers, sampled_from, sets
 
 from caspr.token import Feature, Token
-from tests.strategies import features, keys, tokens, values
+from tests.strategies.token import features, keys, tokens, values
 
 
 @given(sets(sampled_from(tuple(Token.model_fields))))
