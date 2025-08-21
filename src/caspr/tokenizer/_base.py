@@ -9,7 +9,6 @@ class Tokenizer:
 
     __slots__ = ()
 
-    @final
     def __call__(self, text: str, *, safe: bool = True) -> Iterable[Token]:
         """Turn text into token objects."""
         offset = 0
@@ -23,7 +22,7 @@ class Tokenizer:
             offset += chunk_size
 
         if offset < len(text) and safe:
-            msg = "Chunks do not cover the whole string"
+            msg = "Invalid token coverage: chunks do not cover the whole string."
             raise ValueError(msg)
 
     def chunk(self, text: str) -> Iterable[int]:
@@ -42,12 +41,8 @@ class Tokenizer:
             msg = f"Invalid {size=}. Must be within 1 and the length of the text."
             raise ValueError(msg)
 
-        if not (0 <= offset <= len(text)):
-            msg = f"Invalid {offset=}. Must be between 0 and the length of the text."
-            raise ValueError(msg)
-
-        if offset + size > len(text):
-            msg = "Chunk spanning beyond the text's length."
+        if not (0 <= offset + size <= len(text)):
+            msg = "Invalid token coverage: chunks spanning beyond the text."
             raise ValueError(msg)
 
     @final

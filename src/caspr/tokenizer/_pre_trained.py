@@ -17,8 +17,6 @@ class PreTrainedTokenizer(Tokenizer):
 
     __slots__ = ("__path", "__tokenizer")
 
-    __tokenizer: HFTokenizer
-
     cache_folder = Path(".cache/tokenizers")
 
     def __init__(

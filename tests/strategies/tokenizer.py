@@ -49,12 +49,23 @@ def random_tokenizers() -> st.SearchStrategy[RandomTokenizer]:
     return _random_tokenizer()
 
 
-def pre_trained_tokenizers() -> st.SearchStrategy[PreTrainedTokenizer]:
+def pre_trained_tokenizers(top_n: int = -1) -> st.SearchStrategy[PreTrainedTokenizer]:
     """Sample pre-trained tokenizers."""
+    supported_models = st.sampled_from(
+        sorted(
+            PreTrainedTokenizer.supported_models(),
+            key=lambda path: (PreTrainedTokenizer.cache_folder / path)
+            .with_suffix(".json")
+            .stat()
+            .st_size,
+        )[:top_n]
+    )
+
+    cache: dict[str, PreTrainedTokenizer] = {}
 
     @st.composite
     def _pre_trained_tokenizer(draw: st.DrawFn) -> PreTrainedTokenizer:
-        path = draw(st.sampled_from(list(PreTrainedTokenizer.supported_models())))
-        return PreTrainedTokenizer(path=path, cached=True)
+        path = draw(supported_models)
+        return cache.setdefault(path, PreTrainedTokenizer(path=path, cached=True))
 
     return _pre_trained_tokenizer()
