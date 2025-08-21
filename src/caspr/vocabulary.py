@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, TypeVar, override
 from bidict import BidirectionalMapping, bidict
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Iterator
+    from collections.abc import Callable, Iterator
 
     from bidict import MutableBidirectionalMapping
 
@@ -54,7 +54,8 @@ class Vocabulary(BidirectionalMapping[T, int]):
 
         # Validate inputs
         if len(items) > self.__maximum_size:
-            raise MaximumSizeExceededError(self.__maximum_size)
+            msg = "maximum size exceeded"
+            raise ValueError(msg)
 
         # Store data
         self.__data: MutableBidirectionalMapping[T, int] = bidict(items)
@@ -65,13 +66,14 @@ class Vocabulary(BidirectionalMapping[T, int]):
         """Validate provided items for allowed-ness and index domain."""
         for item, index in self.items():
             if not self.__is_item_allowed(item):
-                raise InvalidVocabularyItemError(item)
+                msg = "Invalid item"
+                raise ValueError(msg)
             if index >= (size := len(self)) or index < 0:
-                message = (
+                msg = (
                     f"Invalid index encountered {index=}. A vocabulary with "
                     f"{size} items should only have indices between 0 and {size - 1}"
                 )
-                raise InvalidVocabularyIndexError(message)
+                raise ValueError(msg)
 
     @override
     def __iter__(self) -> Iterator[T]:
@@ -102,55 +104,23 @@ class Vocabulary(BidirectionalMapping[T, int]):
         return self.__maximum_size
 
     def add(self, item: T) -> int:
-        """Adds an item to the vocabulary and/or return its index.
-
-        Args:
-            item (T): Item to add to the vocabulary.
-
-        Raises:
-            InvalidVocabularyItemError: If the item is not allowed in the vocabulary.
-            MaximumSizeExceededError: If the vocabulary has reached its maximum size.
-
-        Returns:
-            int: The index of the item in the vocabulary.
-        """
+        """Adds an item to the vocabulary and/or return its index."""
         # If the item already exists in the vocabulary
         if item in self:
             return self[item]
 
         # Otherwise, we first check whether we are allowed to add it
         if not self.__is_item_allowed(item):
-            raise InvalidVocabularyItemError(item)
+            msg = "item not allowed in vocabulary."
+            raise ValueError(msg)
 
         # if we've reached the maximum size of the vocabulary, we cannot add the item
         if self.is_full:
-            raise MaximumSizeExceededError(self.maximum_size)
+            msg = "vocab is full"
+            raise ValueError(msg)
 
         # We incrementally generate indices. The first item gets index 0, then 1, and so
         # on until we reach the maximum size.
         self.__data[item] = len(self)
 
         return self.__data[item]
-
-
-class MaximumSizeExceededError(ValueError):
-    """Raise when adding an item to a vocabulary that has reached its maximum size."""
-
-    def __init__(self, size: int, /) -> None:
-        message = (
-            f"Attempted to add an item to a vocabulary that has already reached "
-            f"its maximum size: {size=}"
-        )
-        super().__init__(message)
-
-
-class InvalidVocabularyItemError(ValueError):
-    """Raise when attempting to add an invalid item to a vocabulary."""
-
-    def __init__(self, item: Hashable, /) -> None:
-        message = f"{item=} is an invalid vocabulary item."
-        super().__init__(message)
-
-
-class InvalidVocabularyIndexError(ValueError):
-    """Raise when an index isn't between 0 and the vocabulary size."""

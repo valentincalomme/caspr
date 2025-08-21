@@ -4,34 +4,38 @@ from typing import override
 import torch
 from torch import nn
 
-from caspr.embedder.base import Embedder
 from caspr.token import Token
 from caspr.vocabulary import Vocabulary
 
-DEFAULT = "DEFAULT"
 
-
-class NaiveEmbedder(Embedder):
-    """A naive embedder will embed tokens based on their unique hash.
-
-    It means that any unique combination of key, value, and features will map to a
-    different embedding.
-    """
+class Embedder(nn.Module):
+    """Maps tokens to a continuous space of fixed dimension."""
 
     __slots__ = ("__embedding", "__size", "__vocabulary")
 
-    def __init__(self, size: int, vocabulary: Vocabulary[Token] | None = None) -> None:
+    def __init__(
+        self, size: int = 32, vocabulary: Vocabulary[Token] | None = None
+    ) -> None:
         """Initialize a NaiveEmbedder instance."""
-        super().__init__(size=size)
+        super().__init__()  # Required by PyTorch
 
+        if size <= 0:
+            msg = "Invalid embedder size: must be strictly positive."
+            raise ValueError(msg)
+
+        self.__size = size
         self.__vocabulary = vocabulary or Vocabulary[Token]()
 
-        # Initialize an embedding module that has enough items to account for all
-        # vocabulary items AND one unknown token per vocabulary.
+        # Initialize an embedding module with as many entries as the vocabulary
         self.__embedding = nn.Embedding(
             num_embeddings=1 + len(self.__vocabulary),
             embedding_dim=self.size,
         )
+
+    @property
+    def size(self) -> int:
+        """Dimension of the embeddings returned by the Embedder (e.g., 64)."""
+        return self.__size
 
     @override
     def forward(self, tokens: Sequence[Token]) -> torch.Tensor:
