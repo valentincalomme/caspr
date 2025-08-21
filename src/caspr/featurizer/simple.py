@@ -1,6 +1,6 @@
 from typing import override
 
-from caspr.components.featurizer.base import CachedFeaturizer
+from caspr.featurizer.base import CachedFeaturizer
 from caspr.token import Token
 
 

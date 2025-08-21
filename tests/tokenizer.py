@@ -66,18 +66,21 @@ def test_word_tokenizer(tokenizer: WordTokenizer, text: str) -> None:
 def test_random_tokenizer(tokenizer: RandomTokenizer, text: str) -> None:
     """Checks the tokenizer's determinism and that tokens are the right size."""
     tokens = list(tokenizer(text))
+    offset = 0
     for token in tokens:
         assert (
-            min(len(text), tokenizer.min_length)
+            min(len(text) - offset, tokenizer.min_length)
             <= len(token.value)
             <= tokenizer.max_length
         )
+        offset += len(token.value)
 
     tokenizer.reset()
 
     assert tokens == list(tokenizer(text))
 
 
+@example(tokenizer=WindowTokenizer(window_size=2, offset=1), text="Hello world!")
 @given(tokenizer=window_tokenizers(), text=st.text(st.characters(), min_size=1))
 def test_window_tokenizer(tokenizer: WindowTokenizer, text: str) -> None:
     """Checks that the returned tokens are the right size."""

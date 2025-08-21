@@ -4,9 +4,9 @@ from typing import override
 import torch
 from torch import nn
 
-from caspr.components.embedder.base import Embedder
-from caspr.components.vocabulary import Vocabulary
+from caspr.embedder.base import Embedder
 from caspr.token import Token
+from caspr.vocabulary import Vocabulary
 
 DEFAULT = "DEFAULT"
 

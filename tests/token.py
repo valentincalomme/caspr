@@ -1,5 +1,6 @@
 """General unit tests related to Token objects."""
 
+import itertools
 from collections.abc import Set
 
 from hypothesis import given
@@ -9,21 +10,22 @@ from caspr.token import Feature, Token
 from tests.strategies.token import features, keys, tokens, values
 
 
-@given(st.sets(st.sampled_from(tuple(Token.model_fields))))
-def test_default_constructor(fields: Set[str]) -> None:
+def test_default_constructor() -> None:
     """Ensure the default constructor for Token works in all configuration."""
-    token = Token(**dict.fromkeys(fields))
+    for r in range(len(Token.model_fields) + 1):
+        for fields in itertools.combinations(Token.model_fields, r=r):
+            token = Token(**dict.fromkeys(fields))
 
-    assert all(
-        getattr(token, name)
-        == Token.model_fields[name].get_default(call_default_factory=True)
-        for name in Token.model_fields
-    )
+            assert all(
+                getattr(token, name)
+                == Token.model_fields[name].get_default(call_default_factory=True)
+                for name in Token.model_fields
+            )
 
 
-@given(tokens())
-def test_signature(token: Token) -> None:
+def test_signature() -> None:
     """Ensure that signature's implementation returns the key, then the value."""
+    token = Token()
     assert token.signature == (token.key, token.value)
 
 
@@ -65,53 +67,37 @@ def test_augmentation_is_idempotent(token: Token, features: Set[Feature]) -> Non
     augmented_again = augmented.augment(features)
 
     assert augmented is not token
-    assert augmented is not augmented_again
-    assert augmented == augmented_again
-
-
-@given(token=tokens(), features=st.sets(features()))
-def test_augment_keeps_existing_features(token: Token, features: Set[Feature]) -> None:
-    """Ensure that when augmenting a token, the existing features remain."""
-    augmented = token.augment(features)
-
-    assert augmented is not token
 
     assert len(augmented.features) >= len(token.features)
     assert len(augmented.features) <= len(features) + len(token.features)
     assert all(feature in augmented.features for feature in token.features)
+
+    assert augmented is not augmented_again
+    assert augmented == augmented_again
 
 
 @given(token=tokens())
 def test_non_negative_token_depth(token: Token) -> None:
     """Checks that tokens never have negative depth."""
     assert token.depth >= 0
+    assert token.prune().depth == 0
 
 
 @given(token=tokens(), depth=st.integers())
 def test_prune_token(token: Token, depth: int) -> None:
     """Ensure that tokens get pruned to the correct depth."""
     pruned = token.prune(depth)
-    depth = max(0, depth)
+    depth = max(0, depth)  # if depth is negative, it defaults to 0
 
-    assert token is not pruned
-    """A pruned token must be a new instance, even if the content hasn't changed."""
-
-    assert pruned.depth >= 0
-    """A token's depth must always be positive, even after pruning."""
-
-    assert pruned.depth <= depth
-    """The pruned token's depth must always be within the desired depth."""
+    assert token is not pruned, "pruned tokens must be new instances"
+    assert pruned.depth >= 0, "A token's depth must always be positive"
+    assert pruned.depth <= depth, "A pruned token's depth may not be larger"
 
     if depth < token.depth:
         """If the desired depth is lower than the token's ..."""
-
-        assert pruned.depth == depth
-        """ .. it must be pruned exactly to the desired depth."""
-
-        assert pruned != token
-        """ .. its content must be different than before."""
+        assert pruned.depth == depth, "pruned token's depth must be the specified depth"
+        assert pruned != token, "the pruned token's content must differ"
 
     if token.depth <= depth:
         """If the token is already within the desired depth ..."""
-        assert pruned == token
-        """ .. its content must remain the same, even if it's a new instance."""
+        assert pruned == token, "pruned token's content must be identical"

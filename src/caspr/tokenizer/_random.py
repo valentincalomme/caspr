@@ -58,5 +58,6 @@ class RandomTokenizer(Tokenizer):
     def __repr__(self) -> str:
         return (
             super().__repr__()
+            + f"[seed={self.__seed}]"
             + f"[min_length={self.min_length}, max_length={self.max_length}]"
         )
