@@ -1,4 +1,5 @@
 #---------------------------------------- Setup ---------------------------------------#
+include scripts/*.mk
 
 SRC_DIR = src/
 TESTS_DIR = tests/
@@ -65,9 +66,3 @@ docs:
 fix:
 	uv run ruff check ${MODULES} --fix --preview
 	uv run ruff format ${MODULES}
-
-#----------------------------------- Utility scripts ----------------------------------#
-
-# Make a wip push without triggering the CI
-wip-push:
-	git add . && git commit -m "wip [no ci]" && git push

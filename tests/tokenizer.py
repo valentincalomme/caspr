@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import override
 
 import pytest
-from hypothesis import example, given
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 from caspr.token import Token
@@ -23,6 +23,7 @@ from caspr.tokenizer import (
 from tests.strategies.tokenizer import random_tokenizers, tokenizers, window_tokenizers
 
 
+@settings(suppress_health_check=[HealthCheck.too_slow])
 @example(
     tokenizer=PreTrainedTokenizer(
         path="Noctiro/Randeng-T5-784M-MultiTask-Chinese-with-tokenizer-json"

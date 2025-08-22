@@ -1,126 +1,54 @@
 from __future__ import annotations
 
 import sys
-from typing import TYPE_CHECKING, TypeVar, override
+from typing import TYPE_CHECKING, Self
 
-from bidict import BidirectionalMapping, bidict
+from bidict import bidict
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Iterable
 
-    from bidict import MutableBidirectionalMapping
-
-T = TypeVar("T")
+    from bidict import BidirectionalMapping, MutableBidirectionalMapping
 
 
-class Vocabulary(BidirectionalMapping[T, int]):
+class Vocabulary[T]:
     """A vocabulary is a bidirectional mapping between hashable items and integers."""
 
-    __slots__ = ("__data", "__is_item_allowed", "__maximum_size")
+    __slots__ = ("__data", "__max_size")
 
     def __init__(
-        self,
-        *,
-        maximum_size: int = sys.maxsize,
-        items: BidirectionalMapping[T, int] | None = None,
-        is_item_allowed: Callable[[T], bool] = lambda _: True,
+        self, data: Iterable[T] | None = None, *, max_size: int | None = None
     ) -> None:
-        """Initializes Vocabulary with a default out-of-vocabulary token.
-
-        Args:
-            maximum_size (int): Maximum size. By default, the
-                maximum size is set to the maximum system integer, to make vocabulary
-                practically infinite by default.
-            items (BidirectionalMapping[T, int]): Items to populate the
-                vocabulary with. By default, the vocabulary is initialized empty.
-            is_item_allowed (Callable[[T], bool], optional): Item validation method.
-                By default, all items are allowed.
-
-        Raises:
-            MaximumSizeExceededError: If more items than the maximum size are passed.
-            InvalidVocabularyItemError: If invalid items are added to the vocabulary.
-            InvalidVocabularyIndexError: If an invalid index is in the vocabulary.
-        """
-        if maximum_size < 1:
-            msg = f"{maximum_size=} must be larger than 1."
+        if max_size is not None and max_size < 1:
+            msg = f"{max_size=} must be strictly positive."
             raise ValueError(msg)
 
-        # Normalize inputs
-        items = items or bidict()
+        self.__max_size = max_size or sys.maxsize
+        self.__data: MutableBidirectionalMapping[T, int] = bidict()
 
-        # Set core configuration early
-        self.__maximum_size = maximum_size
-        self.__is_item_allowed = is_item_allowed
+        if data is not None:
+            self.add(data)
 
-        # Validate inputs
-        if len(items) > self.__maximum_size:
-            msg = "maximum size exceeded"
-            raise ValueError(msg)
-
-        # Store data
-        self.__data: MutableBidirectionalMapping[T, int] = bidict(items)
-
-        self.validate()
-
-    def validate(self) -> None:
-        """Validate provided items for allowed-ness and index domain."""
-        for item, index in self.items():
-            if not self.__is_item_allowed(item):
-                msg = "Invalid item"
-                raise ValueError(msg)
-            if index >= (size := len(self)) or index < 0:
-                msg = (
-                    f"Invalid index encountered {index=}. A vocabulary with "
-                    f"{size} items should only have indices between 0 and {size - 1}"
-                )
-                raise ValueError(msg)
-
-    @override
-    def __iter__(self) -> Iterator[T]:
-        return iter(self.__data)
-
-    @override
-    def __len__(self) -> int:
-        return len(self.__data)
-
-    @override
-    def __getitem__(self, item: T) -> int:
-        return self.__data[item]
-
-    @property
-    @override
-    def inverse(self) -> BidirectionalMapping[int, T]:
-        """Inverse vocabulary where the keys are positive integers."""
-        return self.__data.inverse
-
-    @property
-    def is_full(self) -> bool:
-        """Whether the vocabulary has reached its maximum size."""
-        return len(self) == self.maximum_size
-
-    @property
-    def maximum_size(self) -> int:
-        """Maximum number of elements in the dictionary."""
-        return self.__maximum_size
-
-    def add(self, item: T) -> int:
+    def add(self, data: Iterable[T]) -> Self:
         """Adds an item to the vocabulary and/or return its index."""
-        # If the item already exists in the vocabulary
-        if item in self:
-            return self[item]
+        for item in data:
+            if item in self.data:
+                continue
 
-        # Otherwise, we first check whether we are allowed to add it
-        if not self.__is_item_allowed(item):
-            msg = "item not allowed in vocabulary."
-            raise ValueError(msg)
+            if not len(self.data) <= self.max_size:
+                msg = "Vocabulary reached its maximum size."
+                raise ValueError(msg)
 
-        # if we've reached the maximum size of the vocabulary, we cannot add the item
-        if self.is_full:
-            msg = "vocab is full"
-            raise ValueError(msg)
+            self.__data[item] = len(self.data)
 
-        # We incrementally generate indices. The first item gets index 0, then 1, and so
-        # on until we reach the maximum size.
-        self.__data[item] = len(self)
+        return self
 
-        return self.__data[item]
+    @property
+    def data(self) -> BidirectionalMapping[T, int]:
+        """The vocabulary's data."""
+        return self.__data
+
+    @property
+    def max_size(self) -> int:
+        """The vocabulary's allowed size."""
+        return self.__max_size

@@ -28,7 +28,7 @@ class Embedder(nn.Module):
 
         # Initialize an embedding module with as many entries as the vocabulary
         self.__embedding = nn.Embedding(
-            num_embeddings=1 + len(self.__vocabulary),
+            num_embeddings=1 + len(self.__vocabulary.data),
             embedding_dim=self.size,
         )
 
@@ -41,32 +41,8 @@ class Embedder(nn.Module):
     def forward(self, tokens: Sequence[Token]) -> torch.Tensor:
         """Embed tokens based on their unique hash."""
         embeddings: torch.Tensor = self.__embedding(
-            torch.LongTensor(
-                [
-                    self.__vocabulary.get(token) or self.__vocabulary.add(token)
-                    for token in tokens
-                ],
-            ),
+            torch.LongTensor([
+                self.__vocabulary.add(tokens).data.get(token) for token in tokens
+            ])
         )
         return embeddings
-
-    def get_index(self, token: Token) -> int:
-        """Get a token's index relevant to the embedder.
-
-        There are 3 scenarios:
-        - the token exists in the vocabulary and we return its index
-        - the token doesn't exist in the vocabulary and we can add
-
-        Args:
-            token (Token): _description_
-
-        Returns:
-            int: _description_
-        """
-        if (index := self.__vocabulary.get(token)) is not None:
-            return index + 1
-
-        if self.__vocabulary.is_full:
-            return 0  # unknown token
-
-        return self.__vocabulary.add(token) + 1
