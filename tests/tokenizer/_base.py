@@ -4,15 +4,19 @@ from collections.abc import Iterable
 from typing import override
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 from caspr.token import Token
-from caspr.tokenizer import Tokenizer
+from caspr.tokenizer import PreTrainedTokenizer, Tokenizer
 from tests.strategies.tokenizer import tokenizers
 
 
 @settings(suppress_health_check=[HealthCheck.too_slow])
+@example(
+    text="lorem لا بسم الله ipsum 你好1234你好",
+    tokenizer=PreTrainedTokenizer("camembert-base"),
+).via("This example ensures full code coverage.")
 @given(
     tokenizer=tokenizers(include_pre_trained=True),
     text=st.text(st.characters(blacklist_categories=["Cs"])),
