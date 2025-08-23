@@ -2,7 +2,7 @@ import random
 from collections.abc import Iterable
 from typing import Self, override
 
-from caspr.tokenizer import Tokenizer
+from caspr.tokenizer._base import Tokenizer
 
 
 class RandomTokenizer(Tokenizer):

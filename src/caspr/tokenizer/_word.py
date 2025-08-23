@@ -1,7 +1,7 @@
 import re
 from typing import Final
 
-from caspr.tokenizer import PatternTokenizer
+from caspr.tokenizer._pattern import PatternTokenizer
 
 SPLIT_ON_WHITESPACE_PATTERN: Final[re.Pattern[str]] = re.compile(r"\w+|\s|[^\w\s]")
 r"""Pattern used to split on whitespaces and punctuation.

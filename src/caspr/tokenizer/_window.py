@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import override
 
-from caspr.tokenizer import Tokenizer
+from caspr.tokenizer._base import Tokenizer
 
 
 class WindowTokenizer(Tokenizer):
