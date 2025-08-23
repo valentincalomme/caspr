@@ -142,24 +142,31 @@ def test_invalid_initialization_hashed_embedder() -> None:
 
 
 @settings(deadline=None)
+@pytest.mark.parametrize("binds", [True, False])
 @given(
     table=st.builds(EmbeddingTable, dim=st.integers(min_value=1, max_value=32)),
     text=st.text(),
 )
-def test_embedding_table_learns(table: EmbeddingTable, text: str) -> None:
+def test_embedding_table_learns(
+    table: EmbeddingTable, text: str, *, binds: bool
+) -> None:
     """Checks that embeddings are learned when added after the optimizer is defined."""
     target = torch.rand(table.out_dim)
 
+    # The optimizer is defined before the table contains any embeddings
+    assert table.num_embeddings == 0
     opt = torch.optim.SGD(table.parameters(), lr=0.1)
 
-    table.bind_optimizer(opt)
+    if binds:
+        table.bind_optimizer(opt)
 
     loss_fn = nn.MSELoss()
 
     initial_embedding = table(text).clone()
     initial_loss = loss_fn(initial_embedding, target).clone()
 
-    assume(not torch.equal(target, initial_embedding) and float(initial_loss) != 0)
+    # although rare, it wouldn't be interesting as the loss would be 0.0
+    assume(not torch.equal(target, initial_embedding))
 
     opt.zero_grad()
     initial_loss.backward()
@@ -168,5 +175,10 @@ def test_embedding_table_learns(table: EmbeddingTable, text: str) -> None:
     final_embedding = table(text).clone()
     final_loss = loss_fn(final_embedding, target).clone()
 
-    assert not torch.equal(initial_embedding, final_embedding)
-    assert float(final_loss) < float(initial_loss)
+    # Show that whether we bind is responsible for the success of the test
+    if binds:
+        assert not torch.equal(initial_embedding, final_embedding)
+        assert float(final_loss.detach()) < float(initial_loss.detach())
+    else:
+        assert torch.equal(initial_embedding, final_embedding)
+        assert float(final_loss.detach()) == float(initial_loss.detach())
