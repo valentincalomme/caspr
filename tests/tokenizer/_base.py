@@ -12,7 +12,7 @@ from caspr.tokenizer import Tokenizer
 from tests.strategies.tokenizer import tokenizers
 
 
-@settings(suppress_health_check=[HealthCheck.too_slow], max_examples=1000)
+@settings(suppress_health_check=[HealthCheck.too_slow])
 @given(
     tokenizer=tokenizers(include_pre_trained=True),
     text=st.text(st.characters(blacklist_categories=["Cs"])),

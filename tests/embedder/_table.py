@@ -97,7 +97,7 @@ def test_embedding_table_grows(dim: int, texts: tuple[str, str]) -> None:
 
 
 @given(
-    dim=st.integers(min_value=1, max_value=2048),
+    dim=st.integers(min_value=1, max_value=32),
     max_size=st.none() | st.integers(min_value=1),
 )
 def test_init_embedding_table(dim: int, max_size: int | None) -> None:

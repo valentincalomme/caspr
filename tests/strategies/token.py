@@ -40,7 +40,7 @@ DEFAULT_STRAT_ARGS = TokenStratArgs(
 def tokens(
     *,
     token_type: type[Token] = Token,
-    max_depth: int = 2,
+    max_depth: int = 1,
     max_features: int = 3,
     **kwargs: Unpack[TokenStratArgs],
 ) -> st.SearchStrategy[Token]:

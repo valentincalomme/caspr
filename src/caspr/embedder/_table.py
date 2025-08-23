@@ -27,7 +27,7 @@ class EmbeddingTable(nn.Module):
         self.__dim = dim
         self.__mapping: MutableBidirectionalMapping[str, int] = bidict()
         self.__max_size = max_size
-        self.__oov = nn.Parameter(torch.normal(mean=0.0, std=0.2, size=(self.__dim,)))
+        self.__oov = nn.Parameter(torch.zeros(self.__dim))
         self.__table = nn.ParameterDict()
 
         self.__optimizer: torch.optim.Optimizer | None = None
@@ -74,18 +74,14 @@ class EmbeddingTable(nn.Module):
         """Binds an optimizer and adds all untracked parameters."""
         self.__optimizer = optimizer
 
-        self.__optimizer.add_param_group(
-            {
-                "params": list(
-                    set(self.parameters()).difference(
-                        {
-                            parameter
-                            for group in optimizer.param_groups
-                            for parameter in group["params"]
-                        }
-                    )
-                )
-            }
-        )
+        self.__optimizer.add_param_group({
+            "params": list(
+                set(self.parameters()).difference({
+                    parameter
+                    for group in optimizer.param_groups
+                    for parameter in group["params"]
+                })
+            )
+        })
 
         return self
