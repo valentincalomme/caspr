@@ -1,4 +1,5 @@
-from typing import Literal, Self, TypedDict, Unpack, override
+from collections.abc import Iterable
+from typing import Literal, TypedDict, Unpack, override
 
 import torch
 from torch import nn
@@ -105,18 +106,12 @@ class TransformerEmbedder(Embedder):
         )
         return embedding
 
-    def bind_optimizer(self, optimizer: torch.optim.Optimizer) -> Self:
+    @property
+    @override
+    def tables(self) -> Iterable[EmbeddingTable]:
         """Binds an optimizer to the embedder."""
-        # Bind all existing embedding tables.
-        self.__table_feature.bind_optimizer(optimizer)
-        self.__table_key.bind_optimizer(optimizer)
-        self.__tables.update({
-            key: table.bind_optimizer(optimizer)
-            for key, table in self.__tables.items()
-            if isinstance(table, EmbeddingTable)
-        })
-
-        # Store it to be able to bind new tables at run-time in the `embed` method.
-        self.__optimizer = optimizer
-
-        return self
+        yield self.__table_feature
+        yield self.__table_key
+        for table in self.__tables.values():
+            if isinstance(table, EmbeddingTable):
+                yield table

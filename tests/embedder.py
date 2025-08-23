@@ -4,9 +4,7 @@ from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from torch import nn
 
-from caspr.embedder import EmbeddingTable, HashedEmbedder
-from caspr.token import Token
-from tests.strategies.token import tokens
+from caspr.embedder import EmbeddingTable
 
 
 @given(
@@ -49,9 +47,14 @@ def test_embedding_table_exceeds_max_size(dim: int, texts: tuple[str, str]) -> N
     assert table.num_embeddings == table.max_size
     assert tuple(another.shape) == (dim,)
 
+    # Because the embeddings haven't been learned yet, all embeddings will be equal
     assert torch.equal(other, another)
-    assert not torch.equal(embedding, other)
-    assert not torch.equal(embedding, another)
+    assert torch.equal(embedding, other)
+
+    # But the tensors themselves won't be the same
+    assert embedding is not other
+    # unless the vectors are both out-of-vocabulary
+    assert other is another
 
 
 @given(
@@ -85,7 +88,10 @@ def test_embedding_table_grows(dim: int, texts: tuple[str, str]) -> None:
     assert table.num_embeddings == len(texts)
 
     assert torch.equal(embedding, same)
-    assert not torch.equal(embedding, other)
+    assert torch.equal(embedding, other)
+
+    assert embedding is same
+    assert embedding is not other
 
 
 @given(
@@ -110,35 +116,6 @@ def test_init_embedding_table(dim: int, max_size: int | None) -> None:
 
     with pytest.raises(ValueError, match="must be strictly positive"):
         EmbeddingTable(max_size=-1)
-
-
-@given(
-    token=tokens(),
-    kernel_dim=st.integers(min_value=1, max_value=32),
-    out_dim=st.integers(min_value=1, max_value=32),
-)
-def test_hashed_embedder(token: Token, out_dim: int, kernel_dim: int) -> None:
-    """Simple pass through a default hashed embedder."""
-    embedder = HashedEmbedder(out_dim=out_dim, kernel_dim=kernel_dim)
-
-    assert embedder.out_dim == out_dim
-
-    embedding: torch.Tensor = embedder([token])
-    other: torch.Tensor = embedder([token])
-
-    assert tuple(embedding.shape) == (1, out_dim)
-
-    assert torch.equal(embedding, other)
-
-
-def test_invalid_initialization_hashed_embedder() -> None:
-    """Check that dimensions passed to the HashedEmbedder must be strictly positive."""
-    with pytest.raises(ValueError, match="must be strictly positive"):
-        HashedEmbedder(out_dim=1, kernel_dim=0)
-    with pytest.raises(ValueError, match="must be strictly positive"):
-        HashedEmbedder(out_dim=0, kernel_dim=1)
-    with pytest.raises(ValueError, match="must be strictly positive"):
-        HashedEmbedder(out_dim=0, kernel_dim=0)
 
 
 @settings(deadline=None)
