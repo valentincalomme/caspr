@@ -92,10 +92,12 @@ class TransformerEmbedder(Embedder):
             [query]
             + [
                 self.__projection_kv(
-                    torch.cat((
-                        self.__table_feature(feature.name),
-                        self.embed(feature.token) * feature.weight,
-                    ))
+                    torch.cat(
+                        (
+                            self.__table_feature(feature.name),
+                            self.embed(feature.token) * feature.weight,
+                        )
+                    )
                 )
                 for feature in token.features
             ]

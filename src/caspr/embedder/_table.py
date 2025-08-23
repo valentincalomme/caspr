@@ -74,14 +74,18 @@ class EmbeddingTable(nn.Module):
         """Binds an optimizer and adds all untracked parameters."""
         self.__optimizer = optimizer
 
-        self.__optimizer.add_param_group({
-            "params": list(
-                set(self.parameters()).difference({
-                    parameter
-                    for group in optimizer.param_groups
-                    for parameter in group["params"]
-                })
-            )
-        })
+        self.__optimizer.add_param_group(
+            {
+                "params": list(
+                    set(self.parameters()).difference(
+                        {
+                            parameter
+                            for group in optimizer.param_groups
+                            for parameter in group["params"]
+                        }
+                    )
+                )
+            }
+        )
 
         return self
