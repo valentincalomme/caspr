@@ -8,7 +8,7 @@ from caspr.tokenizer._base import Tokenizer
 class RandomTokenizer(Tokenizer):
     """A random tokenizer splits text into substrings of random lengths."""
 
-    __slots__ = ("__max_length", "__min_length", "__rnd", "__seed")
+    __slots__ = ("__initial_random_state", "__max_length", "__min_length", "__rnd")
 
     def __init__(
         self, max_length: int, min_length: int = 1, seed: float | str | None = None
@@ -20,10 +20,10 @@ class RandomTokenizer(Tokenizer):
             )
             raise ValueError(msg)
 
-        self.__min_length = min_length
         self.__max_length = max_length
-
-        self.seed(seed)
+        self.__min_length = min_length
+        self.__rnd = random.Random(seed)
+        self.__initial_random_state = self.__rnd.getstate()
 
     @override
     def chunk(self, text: str) -> Iterable[int]:
@@ -36,13 +36,8 @@ class RandomTokenizer(Tokenizer):
 
     def reset(self) -> Self:
         """Resets the tokenizer's random state to its original seed."""
-        self.__rnd = random.Random(self.__seed)
+        self.__rnd.setstate(self.__initial_random_state)
         return self
-
-    def seed(self, /, _seed: float | str | None = None) -> Self:
-        """Set, or reset, the seed for this sampler."""
-        self.__seed = _seed
-        return self.reset()
 
     @property
     def min_length(self) -> int:
@@ -58,6 +53,5 @@ class RandomTokenizer(Tokenizer):
     def __repr__(self) -> str:
         return (
             super().__repr__()
-            + f"[seed={self.__seed}]"
             + f"[min_length={self.min_length}, max_length={self.max_length}]"
         )

@@ -25,14 +25,14 @@ class TransformerEmbedder(Embedder):
         "__tables",
     )
 
-    class KwArgs(TypedDict, total=False):
+    class Args(TypedDict, total=False):
         n_head: int
         feedforward_multiplier: int
         dropout: float
         activation: Literal["gelu", "relu"]
 
     def __init__(
-        self, *, out_dim: int = 32, kernel_dim: int = 32, **kwargs: Unpack[KwArgs]
+        self, *, out_dim: int = 32, kernel_dim: int = 32, **kwargs: Unpack[Args]
     ) -> None:
         super().__init__()
 
