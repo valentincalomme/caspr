@@ -1,6 +1,8 @@
+from itertools import starmap
+
 import pytest
 import torch
-from hypothesis import assume, given, settings
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from torch import nn
 
@@ -119,43 +121,82 @@ def test_init_embedding_table(dim: int, max_size: int | None) -> None:
 
 
 @settings(deadline=None)
-@pytest.mark.parametrize("binds", [True, False])
 @given(
-    table=st.builds(EmbeddingTable, dim=st.integers(min_value=1, max_value=32)),
-    text=st.text(),
+    table=st.builds(
+        EmbeddingTable, dim=st.integers(min_value=1, max_value=32), max_size=st.just(2)
+    ),
+    texts=st.tuples(st.text(), st.text(), st.text()).filter(
+        lambda x: len(set(x)) == len(x)
+    ),
 )
 def test_embedding_table_learns(
-    table: EmbeddingTable, text: str, *, binds: bool
+    table: EmbeddingTable, texts: tuple[str, str, str]
 ) -> None:
     """Checks that embeddings are learned when added after the optimizer is defined."""
-    target = torch.rand(table.out_dim)
+    first, second, oov = texts
+    targets = torch.rand((len(texts), table.out_dim))
 
     # The optimizer is defined before the table contains any embeddings
-    assert table.num_embeddings == 0
     opt = torch.optim.SGD(table.parameters(), lr=0.1)
-
-    if binds:
-        table.bind_optimizer(opt)
+    assert table.num_embeddings == 0
 
     loss_fn = nn.MSELoss()
 
-    initial_embedding = table(text).clone()
-    initial_loss = loss_fn(initial_embedding, target).clone()
+    table.bind_optimizer(opt)
 
-    # although rare, it wouldn't be interesting as the loss would be 0.0
-    assume(not torch.equal(target, initial_embedding))
+    # We get the embeddings for the first item
+    embeddings = [table(first)]
+    # And check that the table now contains 1 embedding
+    assert table.num_embeddings == len(embeddings)
+
+    # we then process the second item, and check that there are 2 embeddings
+    embeddings.append(table(second))
+    assert table.num_embeddings == table.max_size
+
+    # now that we've reached the max size, all new tokens will map to the oov embedding
+    embeddings.append(table(oov))
+    assert table.num_embeddings == table.max_size
+
+    initial_embeddings = tuple(item.clone() for item in embeddings)
+
+    # Before we've optimized anything, all embeddings should have the same value
+    assert torch.equal(initial_embeddings[0], initial_embeddings[1])
+    assert torch.equal(initial_embeddings[1], initial_embeddings[2])
+
+    # But should be 3 distinct tensors
+    assert initial_embeddings[0] is not initial_embeddings[1]
+    assert initial_embeddings[0] is not initial_embeddings[2]
+
+    initial_loss = (
+        loss_fn(embeddings[0], targets[0])
+        + loss_fn(embeddings[1], targets[1])
+        + loss_fn(embeddings[2], targets[2])
+    )
 
     opt.zero_grad()
     initial_loss.backward()
     opt.step()
 
-    final_embedding = table(text).clone()
-    final_loss = loss_fn(final_embedding, target).clone()
+    final_embeddings = tuple(table(item) for item in texts)
 
-    # Show that whether we bind is responsible for the success of the test
-    if binds:
-        assert not torch.equal(initial_embedding, final_embedding)
-        assert float(final_loss.detach()) < float(initial_loss.detach())
-    else:
-        assert torch.equal(initial_embedding, final_embedding)
-        assert float(final_loss.detach()) == float(initial_loss.detach())
+    final_loss = (
+        loss_fn(final_embeddings[0], targets[0])
+        + loss_fn(final_embeddings[1], targets[1])
+        + loss_fn(final_embeddings[2], targets[2])
+    )
+
+    # Check that none of the initial embeddings are equal to the final embeddings
+    # which shows that all embeddings have been updated, including the oov one
+    assert not any(
+        starmap(torch.equal, zip(initial_embeddings, final_embeddings, strict=True))
+    )
+
+    # and we also check that all 3 embeddings, after being learned, are different
+    # because they all had different targets. So, even though they had the same
+    # initial values, they all ended up being updated in different directions
+    assert not torch.equal(final_embeddings[0], final_embeddings[1])
+    assert not torch.equal(final_embeddings[0], final_embeddings[2])
+    assert not torch.equal(final_embeddings[1], final_embeddings[2])
+
+    # And we make sure that learning actually resulted in a lower loss
+    assert float(final_loss.detach()) < float(initial_loss.detach())

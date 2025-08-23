@@ -1,24 +1,14 @@
 import random
-from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
-from typing import Annotated, Self, TypeVar, override
-
-from pydantic import BeforeValidator, Field, validate_call
-
-T = TypeVar("T", bound=Hashable)
+from collections.abc import Hashable, Iterable, Mapping, Sequence
+from typing import Self
 
 
-class Sampler(Iterator[T]):
+class Sampler[T: Hashable]:
     """A sampler object can return objects given particular sampling weights."""
 
     __slots__ = ("__rnd", "__weights")
 
-    @validate_call
-    def __init__(
-        self,
-        items: Annotated[Iterable[T], Field(min_length=1), BeforeValidator(set)],
-        *,
-        seed: float | str | None = None,
-    ) -> None:
+    def __init__(self, items: Iterable[T], *, seed: float | str | None = None) -> None:
         self.seed(seed)
         self.__weights: dict[T, float] = {
             item: self.random_generator.random() for item in items
@@ -30,7 +20,6 @@ class Sampler(Iterator[T]):
     def __setitem__(self, key: T, value: float) -> None:
         self.__weights[key] = value
 
-    @override
     def __next__(self) -> T:
         return self.random_generator.choices(
             list(self.__weights.keys()),
@@ -38,7 +27,6 @@ class Sampler(Iterator[T]):
             k=1,
         )[0]
 
-    @override
     def __iter__(self) -> Self:
         return self
 
