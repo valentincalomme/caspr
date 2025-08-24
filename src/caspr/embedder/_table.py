@@ -25,7 +25,7 @@ class EmbeddingTable(nn.Module):
             raise ValueError(msg)
 
         self.__dim = dim
-        self.__mapping: MutableBidirectionalMapping[str, int] = bidict()
+        self.__mapping: MutableBidirectionalMapping[str, str] = bidict()
         self.__max_size = max_size
         self.__oov = nn.Parameter(torch.zeros(self.__dim))
         self.__table = nn.ParameterDict()
@@ -47,28 +47,46 @@ class EmbeddingTable(nn.Module):
         """The table's maximum size. Does not include the default/OOV item."""
         return self.__max_size
 
+    @property
+    def is_full(self) -> bool:
+        return self.max_size is not None and self.num_embeddings >= self.max_size
+
+    @property
+    def default_embedding(self) -> torch.Tensor:
+        return self.__oov
+
     @override
     def forward(self, item: str) -> torch.Tensor:
-        """Return the embedding for that item."""
-        # If the item is known, and we return its embedding
-        if item in self.__mapping:
-            return cast("torch.Tensor", self.__table[str(self.__mapping[item])])
+        """Return the embedding for that item, add the item to the table if needed."""
+        return self.add(item).get_embedding(item)
 
-        # If it's unknown and the table can't grow, we return the default oov embedding
-        if self.max_size is not None and self.num_embeddings >= self.max_size:
-            return self.__oov
+    def contains(self, item: str) -> bool:
+        """Whether the table contains a particular item."""
+        return item in self.__mapping
 
-        # Otherwise, we grow the table by adding the string to the mapping
-        self.__mapping[item] = new_index = len(self.__mapping)
-        # And setting the initial value for the item to the default oov one
-        self.__table[str(new_index)] = self.__oov.detach().clone()
+    def get_embedding(self, item: str) -> torch.Tensor:
+        """Return the embedding linked to this item, or the default embedding."""
+        if not self.contains(item):
+            return self.default_embedding
 
-        # if an optimizer is bound to the table, we let it know about the new parameter
+        return cast("torch.Tensor", self.__table[self.__mapping[item]])
+
+    def add(self, item: str) -> Self:
+        """Add if the item isn't in the table and the table can grow."""
+        if self.contains(item) or self.is_full:
+            return self
+
+        # Add the new item to the index mapping
+        self.__mapping[item] = index = str(self.num_embeddings)
+
+        # And set the initial value for the item to the default oov one
+        self.__table[index] = self.__oov.detach().clone()
+
+        # If present, attach the new embedding to the optimizer
         if self.__optimizer is not None:
-            self.__optimizer.add_param_group({"params": [self.__table[str(new_index)]]})
+            self.__optimizer.add_param_group({"params": [self.__table[index]]})
 
-        # and we return the newly created embedding
-        return cast("torch.Tensor", self.__table[str(new_index)])
+        return self
 
     def bind_optimizer(self, optimizer: torch.optim.Optimizer) -> Self:
         """Binds an optimizer and adds all untracked parameters."""

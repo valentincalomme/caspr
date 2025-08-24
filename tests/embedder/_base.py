@@ -11,11 +11,13 @@ from tests.strategies.token import tokens
 @given(
     out_dim=st.integers(min_value=1, max_value=32),
     kernel_dim=st.integers(min_value=1, max_value=32),
-    kwargs=st.fixed_dictionaries({
-        "activation": st.sampled_from(["gelu", "relu"]),
-        "feedforward_multiplier": st.integers(min_value=1, max_value=8),
-        "dropout": st.floats(min_value=0.0, max_value=1.0),
-    }),
+    kwargs=st.fixed_dictionaries(
+        {
+            "activation": st.sampled_from(["gelu", "relu"]),
+            "feedforward_multiplier": st.integers(min_value=1, max_value=8),
+            "dropout": st.floats(min_value=0.0, max_value=1.0),
+        }
+    ),
 )
 def test_constructor(out_dim: int, kernel_dim: int, kwargs: Embedder.Args) -> None:
     """Test various initialization methods."""

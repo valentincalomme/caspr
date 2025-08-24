@@ -1,7 +1,8 @@
 """Tests related to the default tokenizer."""
 
-from collections.abc import Iterable
-from typing import override
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, override
 
 import pytest
 from hypothesis import HealthCheck, example, given, settings
@@ -11,16 +12,16 @@ from caspr.token import Token
 from caspr.tokenizer import PreTrainedTokenizer, Tokenizer
 from tests.strategies.tokenizer import tokenizers
 
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+# "lorem لا بسم الله ipsum 你好1234你好"
+
 
 @settings(suppress_health_check=[HealthCheck.too_slow])
 @example(
-    text="lorem لا بسم الله ipsum 你好1234你好",
-    tokenizer=PreTrainedTokenizer("camembert-base"),
+    text="لا بسم الله 你好1234你好", tokenizer=PreTrainedTokenizer("camembert-base")
 ).via("This example ensures full code coverage.")
-@given(
-    tokenizer=tokenizers(include_pre_trained=True),
-    text=st.text(st.characters(blacklist_categories=["Cs"])),
-)
+@given(tokenizer=tokenizers(include_pre_trained=True), text=st.text(st.characters()))
 def test_lossless_tokenization(tokenizer: Tokenizer, text: str) -> None:
     """Ensure that tokenization is lossless."""
     tokens = list(tokenizer(text, safe=True))
