@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal, get_args, override
 
 from tokenizers import Tokenizer as HFTokenizer
 
-from caspr.tokenizer._base import Tokenizer
+from ._base import Tokenizer
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
