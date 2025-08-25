@@ -1,4 +1,5 @@
+from ._bank import EmbeddingBank
 from ._base import Embedder
 from ._table import EmbeddingTable
 
-__all__ = ["Embedder", "EmbeddingTable"]
+__all__ = ["Embedder", "EmbeddingBank", "EmbeddingTable"]
