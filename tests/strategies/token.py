@@ -31,9 +31,7 @@ DEFAULT_STRAT_ARGS = TokenStratArgs(
     key=DEFAULT_TEXT_ARGS,
     value=DEFAULT_TEXT_ARGS,
     name=DEFAULT_TEXT_ARGS,
-    weight=FloatsArgs(
-        allow_nan=weight_allow_inf_nan, allow_infinity=weight_allow_inf_nan
-    ),
+    weight=FloatsArgs(max_value=1.0, min_value=0.0),
 )
 
 

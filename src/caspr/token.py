@@ -50,17 +50,15 @@ class Token(BaseModel):
         key: str | None = None,
         features: Iterable[Feature] | None = None,
     ) -> None:
-        super().__init__(
-            **{
-                k: v
-                for k, v in {
-                    "key": key,
-                    "value": value,
-                    "features": frozenset(features or ()),
-                }.items()
-                if v is not None
-            }
-        )
+        super().__init__(**{
+            k: v
+            for k, v in {
+                "key": key,
+                "value": value,
+                "features": frozenset(features or ()),
+            }.items()
+            if v is not None
+        })
 
     @property
     def signature(self) -> tuple[str, str]:
@@ -126,22 +124,26 @@ class Feature(BaseModel):
         Field(
             description="Feature's weight, may be negative.",
             default=1.0,
-            examples=[1.0, 0.0, -1.0],
-            allow_inf_nan=False,
+            ge=0.0,
+            le=1.0,
+            examples=[1.0, 0.0, 0.5],
         ),
     ]
+
+    @property
+    def signature(self) -> tuple[str, str]:
+        """A feature's signature is a sort of key for the feature."""
+        return (self.name, self.token.key)
 
     def __init__(
         self, token: Token, *, name: str | None = None, weight: float | None = None
     ) -> None:
-        super().__init__(
-            **{
-                key: value
-                for key, value in {
-                    "token": token,
-                    "name": name,
-                    "weight": weight,
-                }.items()
-                if value is not None
-            }
-        )
+        super().__init__(**{
+            key: value
+            for key, value in {
+                "token": token,
+                "name": name,
+                "weight": weight,
+            }.items()
+            if value is not None
+        })

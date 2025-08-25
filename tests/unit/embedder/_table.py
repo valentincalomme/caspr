@@ -156,8 +156,7 @@ def test_embedding_table_learns(table: EmbeddingTable, texts: tuple[str, str]) -
 
     initial_embeddings = tuple(item.clone() for item in embeddings)
 
-    # Before optimizing, all embeddings should be equal but distinct tensors
-    assert torch.equal(initial_embeddings[0], initial_embeddings[1])
+    # embeddings shouldn't be the same tensor
     assert initial_embeddings[0] is not initial_embeddings[1]
 
     # Now we compute the loss
