@@ -20,24 +20,37 @@ class PreTrainedTokenizer(Tokenizer):
     cache_folder = Path(".cache/tokenizers")
 
     def __init__(
-        self, /, path: PRE_TRAINED_MODELS | Path | str, *, cached: bool = True
+        self,
+        /,
+        path: PRE_TRAINED_MODELS | Path | str,
+        *,
+        cached: bool = True,
+        index: Path | None = None,
     ) -> None:
         """If `cached`, the tokenizer will be fetched from the cache, if available."""
-        self.__path = Path(path)
-        cached_path = self.cache_folder / self.__path.with_suffix(".json")
+        self.__path = Path(
+            path
+            if not (
+                cached_path := self.cache_folder / Path(path).with_suffix(".json")
+            ).exists()
+            or not cached
+            else cached_path
+        )
 
-        loaded: bool = False
-
-        if cached and cached_path.exists():
-            self.__tokenizer = HFTokenizer.from_file(cached_path.as_posix())
-            loaded = True
-
-        if not loaded:
-            self.__tokenizer = HFTokenizer.from_pretrained(self.__path.as_posix())
+        self.__tokenizer = self.load(index=index)
 
         if cached and not cached_path.exists():
             cached_path.parent.mkdir(parents=True, exist_ok=True)
             self.__tokenizer.save(cached_path.as_posix())
+
+    def load(self, *, index: Path | None = None) -> HFTokenizer:
+        """Load a pre-trained tokenizer."""
+        identifier = (index or Path()) / self.__path
+        return (
+            HFTokenizer.from_file(identifier.with_suffix(".json").as_posix())
+            if identifier.with_suffix(".json").exists()
+            else HFTokenizer.from_pretrained(identifier.as_posix())
+        )
 
     @override
     def chunk(self, text: str) -> Iterable[int]:
