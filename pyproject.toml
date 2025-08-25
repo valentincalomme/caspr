@@ -179,25 +179,22 @@ select = ["ALL"]
 # By default, we want all rules to be enabled
 
 ignore = [
-    # No copyright notice required in this application
+    # # No copyright notice required in this application
     "CPY",
-    # pydoclint doesn't yet allow short docstrings
+    # # pydoclint doesn't yet allow short docstrings
     "DOC",
-    # Docstrings in these places are welcome, but not required
+    # # Docstrings in these places are welcome, but not required
     "D100", # in public module
     "D104", # in public package
     "D105", # in magic method
     "D107", # in `__init__`
-    # Pseudo-random generators aren't a security risk for this application
+    # # Pseudo-random generators aren't a security risk for this application
     "S311",
-    # Compatibility with the formatter
+    # # Compatibility with the formatter
     "COM812",
-    "ISC001",
-    # Docstrings are allowed to start on the first or second line
-    "D212",
-    # Enforce explicit boolean checks on strings,
+    # # Enforce explicit boolean checks on strings,
     "PLC1901",
-    # Allow the use of collections.abc.Set without being aliased
+    # # Allow the use of collections.abc.Set without being aliased
     "PYI025",
 ]
 
