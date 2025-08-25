@@ -3,7 +3,7 @@ from hypothesis import strategies as st
 from caspr.embedder import Embedder
 
 
-def embedders() -> st.SearchStrategy[Embedder]:
+def embedders(*, use_dropout: bool = True) -> st.SearchStrategy[Embedder]:
     """Sample random embedders."""
 
     @st.composite
@@ -22,7 +22,9 @@ def embedders() -> st.SearchStrategy[Embedder]:
             n_head=n_head,
             activation=draw(st.sampled_from(["gelu", "relu"])),
             feedforward_multiplier=draw(st.integers(min_value=1, max_value=8)),
-            dropout=draw(st.floats(min_value=0.0, max_value=0.5)),
+            dropout=draw(st.floats(min_value=0.0, max_value=0.5))
+            if use_dropout
+            else 0.0,
         )
 
     return _embedder()

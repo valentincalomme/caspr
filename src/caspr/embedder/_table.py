@@ -30,7 +30,9 @@ class EmbeddingTable(DynamicModule):
         self.__dim = dim
         self.__mapping: MutableBidirectionalMapping[str, str] = bidict()
         self.__max_size = max_size
-        self.__oov = nn.Parameter(torch.zeros(self.__dim))
+        self.__oov = nn.Parameter(
+            torch.tanh(torch.normal(mean=0.0, std=0.2, size=(self.__dim,)))
+        )
         self.__table = nn.ParameterDict()
 
     @property
