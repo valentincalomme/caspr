@@ -52,6 +52,13 @@ repos:
     hooks:
       # Validate the makefile
       - id: checkmake
+        name: checkmake-main
+        files: ^(Makefile|makefile|GNUmakefile)$
+        args: [--config, .checkmake.main.ini]
+      - id: checkmake
+        name: checkmake-includes
+        files: scripts/\*.mk$
+        args: [--config, .checkmake.includes.ini]
 
   - repo: https://github.com/seddonym/import-linter
     rev: "v2.4"

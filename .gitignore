@@ -13,6 +13,7 @@
 !**/.gitignore
 
 # Root folder files
+!/.checkmake.*.ini
 !/.pre-commit-config.yaml
 !/LICENSE
 !/Makefile
