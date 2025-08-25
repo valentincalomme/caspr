@@ -1,4 +1,5 @@
-from typing import TYPE_CHECKING, Self, cast, override
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Self, override
 
 import torch
 from bidict import bidict
@@ -33,9 +34,12 @@ class EmbeddingTable(DynamicModule):
         self.__table = nn.ParameterDict()
 
     @property
-    def num_embeddings(self) -> int:
-        """The number of embeddings in the table."""
-        return len(self.__table)
+    def embeddings(self) -> Mapping[str, torch.Tensor]:
+        """Provide an accessible view of the embeddings in the table."""
+        return {
+            self.__mapping.inverse[key]: embedding
+            for key, embedding in self.__table.items()
+        }
 
     @property
     def out_dim(self) -> int:
@@ -49,10 +53,12 @@ class EmbeddingTable(DynamicModule):
 
     @property
     def is_full(self) -> bool:
-        return self.max_size is not None and self.num_embeddings >= self.max_size
+        """Whether the table has reached its maximum size."""
+        return self.max_size is not None and len(self.embeddings) >= self.max_size
 
     @property
     def default_embedding(self) -> torch.Tensor:
+        """The default embedding to return for out-of-vocabulary items."""
         return self.__oov
 
     @override
@@ -61,11 +67,11 @@ class EmbeddingTable(DynamicModule):
         if not self.add(item).contains(item):
             return self.default_embedding
 
-        return cast("torch.Tensor", self.__table[self.__mapping[item]])
+        return self.embeddings[item]
 
     def contains(self, item: str) -> bool:
         """Whether the table contains a particular item."""
-        return item in self.__mapping
+        return item in self.embeddings
 
     def add(self, item: str) -> Self:
         """Add if the item isn't in the table and the table can grow."""
@@ -73,7 +79,7 @@ class EmbeddingTable(DynamicModule):
             return self
 
         # Add the new item to the index mapping
-        self.__mapping[item] = index = str(self.num_embeddings)
+        self.__mapping[item] = index = str(len(self.embeddings))
 
         # And set the initial value for the item to the default oov one
         self.__table[index] = self.__oov.detach().clone()

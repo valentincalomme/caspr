@@ -48,7 +48,7 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
 
     # When the table is created, it shouldn't have any embeddings
     # and it won't contain any items
-    assert table.num_embeddings == 0
+    assert len(table.embeddings) == 0
     assert not table.contains(text)
 
     # it will however already have a default embedding
@@ -61,7 +61,7 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
     embedding = table(text)
 
     assert table.contains(text)
-    assert table.num_embeddings == 1
+    assert len(table.embeddings) == 1
 
     # because the value was previously unknown, its value will be equal to the default
     # but, it will be a different tensor
@@ -74,7 +74,7 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
 
     # the number of embeddings won't have changed
     assert table.contains(text)
-    assert table.num_embeddings == 1
+    assert len(table.embeddings) == 1
 
     # the values will be the same, as the table hasn't been updated through learning yet
     # and the embeddings will be the same tensor
@@ -89,7 +89,7 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
 
     # the table will still be full, will still contain 1 item, and won't contain the oov
     assert table.is_full
-    assert table.num_embeddings == 1
+    assert len(table.embeddings) == 1
     assert not table.contains(oov)
 
     # we can also verify that in this case, the embedding returned is in fact the
@@ -108,18 +108,15 @@ def test_add_embedding(dim: int, texts: Iterable[str]) -> None:
     # This should be the state of an empty table
     assert table.out_dim == dim
     assert table.max_size is None
-    assert table.num_embeddings == 0
+    assert len(table.embeddings) == 0
     assert not table.is_full
 
     # Now, we add the items one-by-one
     for text in texts:
         # if the table already contains the item (because it was already added)
-        if table.contains(text):
-            # the number of embeddings shouldn't change after adding the item
-            assert table.num_embeddings == table.add(text).num_embeddings
-        else:
-            # otherwise, the number of items should increase by exactly one
-            assert table.num_embeddings + 1 == table.add(text).num_embeddings
+        assert len(table.embeddings) + int(not table.contains(text)) == len(
+            table.add(text).embeddings
+        )
 
     # and no matter what, since max_size is not set, the table should not be full
     assert not table.is_full
@@ -139,7 +136,7 @@ def test_embedding_table_learns(table: EmbeddingTable, texts: tuple[str, str]) -
 
     # The optimizer is defined before the table contains any embeddings
     opt = torch.optim.SGD(table.parameters(), lr=0.1)
-    assert table.num_embeddings == 0
+    assert len(table.embeddings) == 0
 
     loss_fn = nn.MSELoss()
 
@@ -148,13 +145,13 @@ def test_embedding_table_learns(table: EmbeddingTable, texts: tuple[str, str]) -
     # We get the embeddings for the first item
     embeddings = [table(known)]
     # And check that the table now contains 1 embedding and is full
-    assert table.num_embeddings == table.max_size == 1
+    assert len(table.embeddings) == table.max_size == 1
     assert table.is_full
     assert table.contains(known)
 
     # now that we've reached the max size, we process an out-of-vocabulary token
     embeddings.append(table(oov))
-    assert table.num_embeddings == table.max_size == 1
+    assert len(table.embeddings) == table.max_size == 1
     assert not table.contains(oov)
 
     initial_embeddings = tuple(item.clone() for item in embeddings)

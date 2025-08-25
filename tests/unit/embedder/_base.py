@@ -39,6 +39,7 @@ def test_invalid_initialization() -> None:
 
 @given(embedder=embedders(), token=tokens())
 def test_use_embedder(embedder: Embedder, token: Token) -> None:
+    """Generic test for the embedder."""
     embedding = embedder([token, token, token])
 
     assert tuple(embedding.shape) == (3, embedder.out_dim)
