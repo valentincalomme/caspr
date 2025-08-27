@@ -61,11 +61,6 @@ class Token(BaseModel):
         })
 
     @property
-    def signature(self) -> tuple[str, str]:
-        """Tokens with the same signature represent the same thing."""
-        return (self.key, self.value)
-
-    @property
     def depth(self) -> int:
         """Maximum feature nesting depth. Ideally kept low."""
         return (

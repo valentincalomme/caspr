@@ -23,12 +23,6 @@ def test_default_constructor() -> None:
             )
 
 
-def test_signature() -> None:
-    """Ensure that signature's implementation returns the key, then the value."""
-    token = Token()
-    assert token.signature == (token.key, token.value)
-
-
 @given(key=keys(), value=values(), features=st.sets(features()))
 def test_token_signatures(value: str, key: str, features: Set[Feature]) -> None:
     """Test various constructor signatures."""
