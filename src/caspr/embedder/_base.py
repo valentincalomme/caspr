@@ -3,16 +3,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict, Unpack, cast, override
 
 import torch
-from bidict import bidict
 from torch import nn
 
+from ._bank import EmbeddingBank
 from ._mixins import DynamicModule
-from ._table import EmbeddingTable
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-
-    from bidict import MutableBidirectionalMapping
 
     from caspr.token import Feature, Token
 
@@ -20,54 +17,69 @@ if TYPE_CHECKING:
 class Embedder(DynamicModule):
     """Embedder combining a token's key, value and features with a transformer layer."""
 
-    __slots__ = ("__kernel_dim", "__mapping", "__modules", "__optimizer", "__out_dim")
+    __slots__ = (
+        "__attention",
+        "__bank",
+        "__dimensions",
+        "__optimizer",
+        "__projections",
+    )
 
     def __init__(
-        self, *, out_dim: int = 32, kernel_dim: int = 32, **kwargs: Unpack[InitArgs]
+        self,
+        *,
+        kernel_dim: int = 32,
+        out_dim: int = 32,
+        decoder_dim: int | None = None,
+        **kwargs: Unpack[TransformerArgs],
     ) -> None:
         super().__init__()
 
-        if out_dim < 1 or kernel_dim < 1:
+        if any(d < 1 for d in (kernel_dim, out_dim, decoder_dim) if d is not None):
             msg = "Invalid dimensions: must be strictly positive."
             raise ValueError(msg)
 
-        self.__kernel_dim = kernel_dim
-        self.__out_dim = out_dim
-        self.__mapping: MutableBidirectionalMapping[str, str] = bidict()
+        self.__dimensions = self.Dimensions(
+            kernel=kernel_dim, output=out_dim, decoder=decoder_dim or 2 * kernel_dim
+        )
+        self.__projections = self.Projections(self.dimensions)
 
-        decoder_dim = kwargs.get("decoder_dim", 2 * kernel_dim)
-
-        self.__submodules = self.Submodules(
-            key_table=EmbeddingTable(dim=kernel_dim),
-            feature_table=EmbeddingTable(dim=kernel_dim),
-            value_tables=nn.ModuleDict(),
-            target_projection=nn.Linear(kernel_dim * 2, decoder_dim),
-            memory_projection=nn.Linear(kernel_dim + out_dim, decoder_dim),
-            decoder=nn.TransformerDecoderLayer(
-                d_model=decoder_dim,
-                nhead=kwargs.get("n_head", 1),
-                dim_feedforward=kwargs.get("feedforward_multiplier", 2) * decoder_dim,
-                dropout=kwargs.get("dropout", 0.0),
-                activation=kwargs.get("activation", "gelu"),
-                norm_first=True,
-                batch_first=True,
-            ),
-            output_projection=nn.Linear(decoder_dim, out_dim),
+        self.__bank = (
+            EmbeddingBank(dim=self.dimensions.kernel)
+            .add(key="token.key")
+            .add(key="feature.name")
         )
 
-        # manually register modules
-        for name, submodule in self.__submodules._asdict().items():
-            self.add_module(name, submodule)
+        self.__attention = nn.TransformerDecoderLayer(
+            d_model=self.dimensions.decoder,
+            nhead=kwargs.get("n_head", 1),
+            dim_feedforward=kwargs.get("feedforward_multiplier", 2)
+            * self.dimensions.decoder,
+            dropout=kwargs.get("dropout", 0.0),
+            activation=kwargs.get("activation", "gelu"),
+            norm_first=True,
+            batch_first=True,
+        )
 
     @property
-    def out_dim(self) -> int:
-        """The final embedding's dimension."""
-        return self.__out_dim
+    def attention(self) -> nn.TransformerDecoderLayer:
+        """Attention layer used to fuse features to the token embedding."""
+        return self.__attention
 
     @property
-    def kernel_dim(self) -> int:
-        """The internal embeddings' dimension."""
-        return self.__kernel_dim
+    def projections(self) -> Projections:
+        """Projections used throughout the embedder."""
+        return self.__projections
+
+    @property
+    def dimensions(self) -> Dimensions:
+        """Dimensions used throughout the embedder."""
+        return self.__dimensions
+
+    @property
+    def bank(self) -> EmbeddingBank:
+        """Embedding bank used by the embedder."""
+        return self.__bank
 
     @override
     def forward(self, tokens: Iterable[Token]) -> torch.Tensor:
@@ -76,80 +88,108 @@ class Embedder(DynamicModule):
 
     def embed(self, token: Token) -> torch.Tensor:
         """Embed a token recursively using a transformer."""
-        target = memory = self._get_target_embedding(token)
+        token_embedding = self.embed_token(token)
 
         if len(token.features) > 0:
-            memory = torch.cat([target, self._get_feature_embeddings(token)], dim=1)
+            feature_embedding = self.attention(
+                tgt=token_embedding, memory=self.embed_features(token.features)
+            )[:, 0, :].squeeze(0)
 
+            token_embedding += feature_embedding
+
+        return cast("torch.Tensor", self.projections.output(token_embedding))
+
+    def embed_key(self, token: Token) -> torch.Tensor:
+        """Get the kernel embedding for the token's key."""
+        return cast("torch.Tensor", self.bank(key="token.key", value=token.key))
+
+    def embed_value(self, token: Token) -> torch.Tensor:
+        """Get the kernel embedding for the token's value."""
+        return cast("torch.Tensor", self.bank(key=token.key, value=token.value))
+
+    def embed_feature_name(self, feature: Feature) -> torch.Tensor:
+        """Get the kernel embedding for a feature's name."""
+        return cast("torch.Tensor", self.bank(key="feature.name", value=feature.name))
+
+    def embed_token(self, token: Token) -> torch.Tensor:
+        """Embed the token onto the decoder space by concatenating the key and value."""
+        token_kernel = torch.cat((self.embed_key(token), self.embed_value(token)))
+        return cast("torch.Tensor", self.projections.token(token_kernel))
+
+    def embed_features(self, features: Iterable[Feature]) -> torch.Tensor:
+        """Embed the feature by combining the feature name with its own token."""
         return cast(
             "torch.Tensor",
-            self.__submodules.output_projection(
-                self.__submodules.decoder(tgt=target, memory=memory)[:, 0, :].squeeze(0)
+            self.projections.feature(
+                torch.stack([
+                    torch.cat((
+                        self.embed_feature_name(feature),
+                        # recursively embed the feature's token
+                        self.embed(feature.token),
+                    ))
+                    for feature in features
+                ])
             ),
         )
 
-    def _embed_key(self, token: Token) -> torch.Tensor:
-        """Get the kernel embedding for the token's key."""
-        return cast("torch.Tensor", self.__submodules.key_table(token.key))
+    class Dimensions(NamedTuple):
+        """Dimensions used across the embedder."""
 
-    def _embed_feature_name(self, feature: Feature) -> torch.Tensor:
-        """Get the kernel embedding for a feature's name."""
-        return cast("torch.Tensor", self.__submodules.feature_table(feature.name))
+        kernel: int
+        """The dimension of the kernel embeddings."""
 
-    def _embed_value(self, token: Token) -> torch.Tensor:
-        """Get the kernel embedding for the token's value."""
-        if (index := self.__mapping.get(token.key)) is None:
-            index = self.__mapping.setdefault(token.key, str(len(self.__mapping)))
-            table = EmbeddingTable(dim=self.kernel_dim)
-            self.__submodules.value_tables[index] = table
+        output: int
+        """The desired dimension of the final embedding."""
 
-            if self.optimizer is not None:
-                self.bind_optimizer(self.optimizer)
+        decoder: int
+        """The internal dimension used within the transformer."""
 
-        return cast("torch.Tensor", self.__submodules.value_tables[index](token.value))
+    class Projections(nn.Module):
+        """Dimensions used in the moduel."""
 
-    def _get_target_embedding(self, token: Token) -> torch.Tensor:
-        """Compute the target embedding.
+        __slots__ = ("__feature", "__output", "__token")
 
-        - concatenate the token's key embedding with the token's value embedding
-        - project that vector to the correct dimension using the projection layer
-        - return a tensor of size [1 (batch) x 1 (sequence length) x self.kernel_dim]
-        """
-        return cast(
-            "torch.Tensor",
-            self.__submodules.target_projection(
-                torch.cat((self._embed_key(token), self._embed_value(token)))
+        @property
+        def token(self) -> nn.Module:
+            """Projects the token's key and value embeddings into the decoder space."""
+            return self.__token
+
+        @property
+        def output(self) -> nn.Module:
+            """Projects the decoder's output onto the final embedding space.."""
+            return self.__output
+
+        @property
+        def feature(self) -> nn.Module:
+            """Projects the feature embeddings into the decoder space."""
+            return self.__feature
+
+        def __init__(self, dimensions: Embedder.Dimensions) -> None:
+            super().__init__()
+
+            self.__token = nn.Sequential(
+                # token.key + token.value -> decoder target
+                nn.Linear(dimensions.kernel + dimensions.kernel, dimensions.decoder),
+                nn.LayerNorm(dimensions.decoder),
+                nn.GELU(),
             )
-            .unsqueeze(0)
-            .unsqueeze(0),
-        )
 
-    def _get_feature_embeddings(self, token: Token) -> torch.Tensor:
-        """Recursively compute the feature embeddings.
+            self.__feature = nn.Sequential(
+                # feature.name + feature * feature.weight -> decoder memory
+                nn.Linear(dimensions.kernel + dimensions.output, dimensions.decoder),
+                nn.LayerNorm(dimensions.decoder),
+                nn.GELU(),
+            )
 
-        - Concatenate the feature's name embedding with its scaled token's embedding.
-        - Stack all of the feature embeddings together
-        - Project them to the correct dimension using the projection layer
-        - return a tensor of size [1 (batch) x len(token.features) x self.kernel_dim]
-        """
-        return cast(
-            "torch.Tensor",
-            self.__submodules.memory_projection(
-                torch.stack([
-                    torch.cat((
-                        self._embed_feature_name(feature),
-                        self.embed(feature.token) * feature.weight,
-                    ))
-                    for feature in token.features
-                ])
-            ).unsqueeze(0),
-        )
+            self.__output = nn.Sequential(
+                # decoder output -> final embedding
+                nn.Linear(dimensions.decoder, dimensions.output),
+                nn.LayerNorm(dimensions.decoder),
+                nn.GELU(),
+            )
 
-    class InitArgs(TypedDict, total=False):
+    class TransformerArgs(TypedDict, total=False):
         """Arguments used to initialize the embedder."""
-
-        decoder_dim: int
-        """The dimension used internally by the transformer layer."""
 
         n_head: int
         """The number of heads used by the transformer layer."""
@@ -162,25 +202,3 @@ class Embedder(DynamicModule):
 
         activation: Literal["gelu", "relu"]
         """The activation used in the in the transformer layer."""
-
-    class Submodules(NamedTuple):
-        key_table: EmbeddingTable
-        """Embedding table used to embed token keys."""
-
-        feature_table: EmbeddingTable
-        """Embedding table used to embed feature names."""
-
-        value_tables: nn.ModuleDict
-        """Embedding table used to embed feature names."""
-
-        target_projection: nn.Linear
-        """Projection used to generate the target embedding."""
-
-        memory_projection: nn.Linear
-        """Projection used to generate the memory embeddings."""
-
-        decoder: nn.TransformerDecoderLayer
-        """The transformer decoder layer."""
-
-        output_projection: nn.Linear
-        """The final projection to generate an embedding of the desired size."""

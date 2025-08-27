@@ -13,10 +13,10 @@ class RandomTokenizer(Tokenizer):
     def __init__(
         self, max_length: int, min_length: int = 1, seed: float | str | None = None
     ) -> None:
-        if not (min_length >= 0 and min_length <= max_length and max_length >= 1):
+        if not (min_length > 0 and min_length <= max_length and max_length >= 1):
             msg = (
                 f"Invalid lengths: {min_length=}, {max_length=}. "
-                "Must satisfy: 0 <= min, min <= max, and 1 <= max"
+                "Must satisfy: 0 < min, min <= max, and 1 <= max"
             )
             raise ValueError(msg)
 

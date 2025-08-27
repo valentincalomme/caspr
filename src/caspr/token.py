@@ -130,11 +130,6 @@ class Feature(BaseModel):
         ),
     ]
 
-    @property
-    def signature(self) -> tuple[str, str]:
-        """A feature's signature is a sort of key for the feature."""
-        return (self.name, self.token.key)
-
     def __init__(
         self, token: Token, *, name: str | None = None, weight: float | None = None
     ) -> None:

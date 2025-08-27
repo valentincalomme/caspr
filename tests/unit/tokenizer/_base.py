@@ -14,7 +14,6 @@ from tests.strategies.tokenizer import tokenizers
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-# "lorem لا بسم الله ipsum 你好1234你好"
 
 
 @settings(suppress_health_check=[HealthCheck.too_slow])
@@ -38,8 +37,7 @@ def test_default_tokenizer(tokenizer: Tokenizer, text: str) -> None:
         assert len(token.value) == 1
 
 
-@pytest.mark.parametrize("size", [-1, 0])
-@given(text=st.text(st.characters(), min_size=2))
+@given(text=st.text(st.characters(), min_size=2), size=st.integers(min_value=0))
 def test_safe_tokenization_raises_on_negative_chunk_sizes(text: str, size: int) -> None:
     """Ensure that safe tokenization raises an error on negative chunk sizes."""
 
@@ -49,7 +47,7 @@ def test_safe_tokenization_raises_on_negative_chunk_sizes(text: str, size: int) 
             """Negative chunk size."""
 
             def _bad_implementation(_: str) -> Iterable[int]:
-                yield size
+                yield -size
 
             yield from _bad_implementation(text)
 
@@ -58,8 +56,7 @@ def test_safe_tokenization_raises_on_negative_chunk_sizes(text: str, size: int) 
     list(InvalidTokenizer()(text, safe=False))
 
 
-@pytest.mark.parametrize("exceed", [True, False])
-@given(text=st.text(st.characters(), min_size=2))
+@given(text=st.text(st.characters(), min_size=2), exceed=st.booleans())
 def test_safe_tokenization_raises_on_chunks_not_covering_the_text(
     text: str, *, exceed: bool
 ) -> None:

@@ -24,13 +24,17 @@ def test_random_tokenizer(tokenizer: RandomTokenizer, text: str) -> None:
     assert tokens == list(tokenizer(text))
 
 
-def test_invalid_initialization_random_tokenizer() -> None:
+@given(
+    lengths=st.tuples(st.integers(), st.integers()).filter(
+        lambda x: x[0] <= 0 and x[1] >= x[0]
+    )
+    | st.tuples(st.integers(), st.integers()).filter(lambda x: x[1] < x[0])
+    | st.tuples(st.integers(), st.integers()).filter(
+        lambda x: x[0] <= x[1] and x[1] < 1
+    )
+)
+def test_invalid_initialization_random_tokenizer(lengths: tuple[int, int]) -> None:
     """Ensures an error is raised if a random tokenizer is not initialized correctly."""
+    min_length, max_length = lengths
     with pytest.raises(ValueError, match="Invalid lengths"):
-        RandomTokenizer(min_length=-1, max_length=1)
-
-    with pytest.raises(ValueError, match="Invalid lengths"):
-        RandomTokenizer(max_length=0)
-
-    with pytest.raises(ValueError, match="Invalid lengths"):
-        RandomTokenizer(min_length=-2, max_length=-1)
+        RandomTokenizer(min_length=min_length, max_length=max_length)

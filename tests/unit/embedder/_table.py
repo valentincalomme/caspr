@@ -14,23 +14,17 @@ from caspr.embedder import EmbeddingTable
     max_size=st.none() | st.integers(min_value=1),
 )
 def test_init_embedding_table(dim: int, max_size: int | None) -> None:
-    """Ensure initialization works with valid values and raises with invalid ones."""
+    """Ensure initialization works with valid values."""
     table = EmbeddingTable(dim=dim, max_size=max_size)
 
     assert table.out_dim == dim
     assert table.max_size == max_size
 
-    with pytest.raises(ValueError, match="must be strictly positive"):
-        EmbeddingTable(dim=0)
 
+@given(arg=st.sampled_from(["dim", "max_size"]), val=st.integers(min_value=0))
+def test_invalid_embedding_table_initialization(arg: str, val: int) -> None:
     with pytest.raises(ValueError, match="must be strictly positive"):
-        EmbeddingTable(dim=-1)
-
-    with pytest.raises(ValueError, match="must be strictly positive"):
-        EmbeddingTable(max_size=0)
-
-    with pytest.raises(ValueError, match="must be strictly positive"):
-        EmbeddingTable(max_size=-1)
+        EmbeddingTable(**{arg: -val})
 
 
 @given(

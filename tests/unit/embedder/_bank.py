@@ -5,11 +5,11 @@ from hypothesis import strategies as st
 from caspr.embedder import EmbeddingBank, EmbeddingTable
 
 
-@pytest.mark.parametrize("dim", [0, -1])
+@given(dim=st.integers(min_value=0))
 def test_embedding_bank_invalid_initialization(dim: int) -> None:
-    """Test initializing an EmbeddingBank with invalid values."""
+    """Test initializing an EmbeddingBank with a negative dimension."""
     with pytest.raises(ValueError, match="Invalid dimension"):
-        EmbeddingBank(dim=dim)
+        EmbeddingBank(dim=-dim)
 
 
 @given(dim=st.integers(min_value=1, max_value=32))
