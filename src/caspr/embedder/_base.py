@@ -91,11 +91,12 @@ class Embedder(DynamicModule):
         token_embedding = self.embed_token(token)
 
         if len(token.features) > 0:
-            feature_embedding = self.attention(
-                tgt=token_embedding, memory=self.embed_features(token.features)
-            )[:, 0, :].squeeze(0)
-
-            token_embedding += feature_embedding
+            token_embedding = token_embedding.clone() + (
+                self.attention(
+                    tgt=token_embedding.unsqueeze(0).unsqueeze(0),
+                    memory=self.embed_features(token.features).unsqueeze(0),
+                )[:, 0, :].squeeze(0)
+            )
 
         return cast("torch.Tensor", self.projections.output(token_embedding))
 
@@ -184,7 +185,7 @@ class Embedder(DynamicModule):
             self.__output = nn.Sequential(
                 # decoder output -> final embedding
                 nn.Linear(dimensions.decoder, dimensions.output),
-                nn.LayerNorm(dimensions.decoder),
+                nn.LayerNorm(dimensions.output),
                 nn.GELU(),
             )
 

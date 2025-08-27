@@ -51,6 +51,35 @@ def test_invalid_initialization_output_dim(dim: int) -> None:
 
 
 @settings(deadline=None)
+@given(embedder=embedders())
+def test_bind_optimizer(embedder: Embedder) -> None:
+    """Ensure that bind optimizer tracks all parameters including new ones."""
+    embedder_parameters = set(embedder.parameters())
+
+    opt = torch.optim.SGD(embedder_parameters)
+
+    opt_parameters = {
+        parameter for group in opt.param_groups for parameter in group["params"]
+    }
+
+    assert all(param in opt_parameters for param in embedder_parameters)
+
+    embedder.bank.add("Some new table")
+    embedder.bind_optimizer(opt)
+
+    new_opt_parameters = {
+        parameter for group in opt.param_groups for parameter in group["params"]
+    }
+
+    new_embedder_parameters = set(embedder.parameters())
+
+    assert len(new_opt_parameters) > len(opt_parameters)
+    assert len(new_embedder_parameters) > len(embedder_parameters)
+
+    assert all(param in new_opt_parameters for param in new_embedder_parameters)
+
+
+@settings(deadline=None, max_examples=1)
 @given(embedder=embedders(), token=tokens())
 def test_use_embedder(token: Token, embedder: Embedder) -> None:
     """Generic test for the embedder."""

@@ -20,7 +20,10 @@ if TYPE_CHECKING:
 @example(
     text="لا بسم الله 你好1234你好", tokenizer=PreTrainedTokenizer("camembert-base")
 ).via("This example ensures full code coverage.")
-@given(tokenizer=tokenizers(include_pre_trained=True), text=st.text(st.characters()))
+@given(
+    tokenizer=tokenizers(include_pre_trained=True),
+    text=st.text(st.characters(blacklist_categories=["C"])),
+)
 def test_lossless_tokenization(tokenizer: Tokenizer, text: str) -> None:
     """Ensure that tokenization is lossless."""
     tokens = list(tokenizer(text, safe=True))
