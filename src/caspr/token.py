@@ -10,7 +10,10 @@ if TYPE_CHECKING:
 
 @final
 class Token(BaseModel):
-    """Building block for CASPr."""
+    """Building block for CASPr.
+
+    A token is key-value pair.
+    """
 
     model_config = ConfigDict(
         strict=True, frozen=True, extra="forbid", validate_default=True
@@ -82,19 +85,19 @@ class Token(BaseModel):
             value=self.value,
             features=(
                 Feature(
-                    name=feature.name,
-                    weight=feature.weight,
+                    role=feature.role,
+                    polarity=feature.polarity,
                     token=feature.token.prune(depth - 1),
                 )
                 for feature in self.features
             )
             if depth > 0
-            else set(),
+            else frozenset(),
         )
 
 
 class Feature(BaseModel):
-    """A feature is an abstract token with a feature name and a weight."""
+    """A feature is an abstract token with a feature role and a polarity."""
 
     model_config = ConfigDict(
         strict=True, frozen=True, extra="forbid", validate_default=True
@@ -105,35 +108,35 @@ class Feature(BaseModel):
         Field(description="Token's features. May be empty, may be recursive."),
     ]
 
-    name: Annotated[
+    role: Annotated[
         str,
         Field(
-            description="Feature's name, defaults to the token's key.",
+            description="Feature's role, defaults to the token's key.",
             default_factory=lambda data: data["token"].key,
             examples=["Target", "Case", "Alphabet", "Character Type"],
         ),
     ]
 
-    weight: Annotated[
+    polarity: Annotated[
         float,
         Field(
-            description="Feature's weight, may be negative.",
+            description="Feature's polarity, may be negative.",
             default=1.0,
-            ge=0.0,
+            ge=-1.0,
             le=1.0,
-            examples=[1.0, 0.0, 0.5],
+            examples=[1.0, -1.0, 0.0],
         ),
     ]
 
     def __init__(
-        self, token: Token, *, name: str | None = None, weight: float | None = None
+        self, token: Token, *, role: str | None = None, polarity: float | None = None
     ) -> None:
         super().__init__(**{
             key: value
             for key, value in {
                 "token": token,
-                "name": name,
-                "weight": weight,
+                "role": role,
+                "polarity": polarity,
             }.items()
             if value is not None
         })

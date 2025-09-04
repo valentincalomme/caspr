@@ -47,7 +47,7 @@ class Embedder(DynamicModule):
         self.__bank = (
             EmbeddingBank(dim=self.dimensions.kernel)
             .add(key="token.key")
-            .add(key="feature.name")
+            .add(key="feature.role")
         )
 
         self.__attention = nn.TransformerDecoderLayer(
@@ -108,9 +108,9 @@ class Embedder(DynamicModule):
         """Get the kernel embedding for the token's value."""
         return cast("torch.Tensor", self.bank(key=token.key, value=token.value))
 
-    def embed_feature_name(self, feature: Feature) -> torch.Tensor:
-        """Get the kernel embedding for a feature's name."""
-        return cast("torch.Tensor", self.bank(key="feature.name", value=feature.name))
+    def embed_feature_role(self, feature: Feature) -> torch.Tensor:
+        """Get the kernel embedding for a feature's role."""
+        return cast("torch.Tensor", self.bank(key="feature.role", value=feature.role))
 
     def embed_token(self, token: Token) -> torch.Tensor:
         """Embed the token onto the decoder space by concatenating the key and value."""
@@ -118,13 +118,13 @@ class Embedder(DynamicModule):
         return cast("torch.Tensor", self.projections.token(token_kernel))
 
     def embed_features(self, features: Iterable[Feature]) -> torch.Tensor:
-        """Embed the feature by combining the feature name with its own token."""
+        """Embed the feature by combining the feature role with its own token."""
         return cast(
             "torch.Tensor",
             self.projections.feature(
                 torch.stack([
                     torch.cat((
-                        self.embed_feature_name(feature),
+                        self.embed_feature_role(feature),
                         # recursively embed the feature's token
                         self.embed(feature.token),
                     ))
@@ -176,7 +176,7 @@ class Embedder(DynamicModule):
             )
 
             self.__feature = nn.Sequential(
-                # feature.name + feature * feature.weight -> decoder memory
+                # feature.role + feature * feature.polarity -> decoder memory
                 nn.Linear(dimensions.kernel + dimensions.output, dimensions.decoder),
                 nn.LayerNorm(dimensions.decoder),
                 nn.GELU(),

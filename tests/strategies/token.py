@@ -15,23 +15,18 @@ class TokenStratArgs(TypedDict, total=False):
 
     key: TextArgs
     value: TextArgs
-    name: TextArgs
-    weight: FloatsArgs
+    role: TextArgs
+    polarity: FloatsArgs
 
 
 DEFAULT_TEXT_ARGS = TextArgs(alphabet=st.characters())
 DEFAULT_FLOATS_ARGS = FloatsArgs()
 
-weight_allow_inf_nan = all(
-    getattr(meta, "allow_inf_nan", True)
-    for meta in Feature.model_fields["weight"].metadata
-)
-
 DEFAULT_STRAT_ARGS = TokenStratArgs(
     key=DEFAULT_TEXT_ARGS,
     value=DEFAULT_TEXT_ARGS,
-    name=DEFAULT_TEXT_ARGS,
-    weight=FloatsArgs(max_value=1.0, min_value=0.0),
+    role=DEFAULT_TEXT_ARGS,
+    polarity=FloatsArgs(max_value=1.0, min_value=-1.0),
 )
 
 
@@ -73,8 +68,8 @@ def features(
     @st.composite
     def _feature(draw: st.DrawFn) -> Feature:
         return feature_type(
-            name=draw(names(**kwargs.get("name", {}))),
-            weight=draw(weights(**kwargs.get("weight", {}))),
+            role=draw(roles(**kwargs.get("role", {}))),
+            polarity=draw(polarities(**kwargs.get("polarity", {}))),
             token=draw(tokens(max_depth=max_depth, max_features=max_features)),
         )
 
@@ -95,17 +90,17 @@ def values(**kwargs: Unpack[TextArgs]) -> st.SearchStrategy[str]:
     )
 
 
-def names(**kwargs: Unpack[TextArgs]) -> st.SearchStrategy[str]:
-    """Strategy to generate `name` argument for features."""
-    kwargs = {**DEFAULT_STRAT_ARGS.get("name", {}), **kwargs}
+def roles(**kwargs: Unpack[TextArgs]) -> st.SearchStrategy[str]:
+    """Strategy to generate `role` argument for features."""
+    kwargs = {**DEFAULT_STRAT_ARGS.get("role", {}), **kwargs}
     return st.text(**kwargs) | st.sampled_from(
-        Feature.model_fields["name"].examples or []
+        Feature.model_fields["role"].examples or []
     )
 
 
-def weights(**kwargs: Unpack[FloatsArgs]) -> st.SearchStrategy[float]:
-    """Strategy to generate `weight` argument for features."""
-    kwargs = {**DEFAULT_STRAT_ARGS.get("weight", {}), **kwargs}
+def polarities(**kwargs: Unpack[FloatsArgs]) -> st.SearchStrategy[float]:
+    """Strategy to generate `polairty` argument for features."""
+    kwargs = {**DEFAULT_STRAT_ARGS.get("polarity", {}), **kwargs}
     return st.floats(**kwargs) | st.sampled_from(
-        Feature.model_fields["weight"].examples or []
+        Feature.model_fields["polarity"].examples or []
     )
