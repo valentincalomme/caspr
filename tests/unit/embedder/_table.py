@@ -77,15 +77,10 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
     assert not table.contains(oov)
     assert table.is_full
 
-    oov_embedding = table(oov)
-
     # the table will still be full, will still contain 1 item, and won't contain the oov
     assert table.is_full
     assert len(table.embeddings) == 1
     assert not table.contains(oov)
-
-    # And obviously the oov embedding should actually be the out-of-vocabulary one
-    assert oov_embedding is table.reserved["oov"]
 
 
 @given(
@@ -175,3 +170,48 @@ def test_embedding_table_learns(table: EmbeddingTable, texts: tuple[str, str]) -
 
     # And we check the loss to ensure optimizing resulted in an improvement
     assert float(final_loss.detach()) < float(initial_loss.detach())
+
+
+@settings(deadline=None)
+@given(
+    table=st.builds(
+        EmbeddingTable, dim=st.integers(min_value=1, max_value=32), max_size=st.just(1)
+    ),
+    texts=st.tuples(st.text(), st.text(), st.text()).filter(
+        lambda x: len(x) == len(set(x))
+    ),
+)
+def test_oov_embedding(table: EmbeddingTable, texts: tuple[str, str, str]) -> None:
+    """Test behaviour related to out-of-vocabulary tokens."""
+    in_vocab, oov1, oov2 = texts
+
+    # at first, the table doesn't have any embeddings
+    assert len(table.embeddings) == 0
+
+    # adding an item to the table makes it full
+    in_vocab_embedding = table(in_vocab)
+    assert table.contains(in_vocab)
+    assert len(table.embeddings) == 1
+    assert table.is_full
+
+    # Now, if we try to access an out-of-vocabulary token
+    assert not table.contains(oov1)
+    oov1_embedding = table(oov1)
+    # its value will be different than the one we got before
+    assert oov1_embedding is not in_vocab_embedding
+    assert not torch.equal(oov1_embedding, in_vocab_embedding)
+
+    # and it also won't be exactly the same as a different out-of-vocabulary token
+    # as we add an epsilon to break up symmetry
+    assert not table.contains(oov2)
+    oov2_embedding = table(oov2)
+    assert oov2_embedding is not in_vocab_embedding
+    assert not torch.equal(oov2_embedding, in_vocab_embedding)
+
+    assert oov1_embedding is not oov2_embedding
+    assert not torch.equal(oov1_embedding, oov2_embedding)
+
+    # but, if we try to access the same out-of-vocabulary item again, it should return
+    # the same value
+    assert torch.equal(table(oov1), oov1_embedding)
+    assert torch.equal(table(oov2), oov2_embedding)
