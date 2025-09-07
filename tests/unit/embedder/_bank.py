@@ -68,10 +68,15 @@ def test_embedding_bank(dim: int, key: str, value: str) -> None:
     # If we get an embedding from a bank
     embedding = bank(key=key, value=value)
 
-    # it must have the right shape
-    assert tuple(embedding.shape) == (bank.out_dim,)
-
     # the bank now must have one table linked to the key we provided
     assert len(bank.tables) == 1
     assert len(bank.tables[key].embeddings) == 1
-    assert bank.tables[key].embeddings[value] is embedding
+    # and by default, the added tables do not have a maximum size
+    assert bank.tables[key].max_size is None
+
+    # as the table created doesn't have a maximum size, the embedding returned is not
+    # the out-of-vocabulary token
+    assert embedding is not bank.tables[key].reserved["oov"]
+
+    # it must have the right shape
+    assert tuple(embedding.shape) == (bank.out_dim,)

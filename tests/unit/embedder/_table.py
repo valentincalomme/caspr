@@ -44,9 +44,10 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
     # and it won't contain any items
     assert len(table.embeddings) == 0
     assert not table.contains(text)
+    assert not table.contains(oov)
 
     # it will however already have a default embedding
-    default = table.default_embedding
+    default = table.reserved["oov"]
     assert tuple(default.shape) == (table.out_dim,)
 
     # Because the table can still grow, the item we pass to it will increase the
@@ -56,27 +57,24 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
 
     assert table.contains(text)
     assert len(table.embeddings) == 1
-
-    # because the value was previously unknown, its value will be equal to the default
-    # but, it will be a different tensor
     assert tuple(embedding.shape) == (table.out_dim,)
-    assert torch.equal(embedding, default)
-    assert embedding is not default
+
+    # Because there is still room in the table, we do not return the oov
+    assert embedding is not table.reserved["oov"]
 
     # If we try to get the embedding for the same item again
-    other = table(text)
+    other: torch.Tensor = table(text)
 
     # the number of embeddings won't have changed
     assert table.contains(text)
     assert len(table.embeddings) == 1
 
-    # the values will be the same, as the table hasn't been updated through learning yet
-    # and the embeddings will be the same tensor
-    assert torch.equal(embedding, other)
+    # the values won't be the same as we are now accessing the embedding that was
+    # created when we attempted to access the item the first time
     assert embedding is other
 
     # if now, we want to get the embedding for an out-of-vocabulary token
-    assert not table.contains(other)
+    assert not table.contains(oov)
     assert table.is_full
 
     oov_embedding = table(oov)
@@ -86,9 +84,8 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
     assert len(table.embeddings) == 1
     assert not table.contains(oov)
 
-    # we can also verify that in this case, the embedding returned is in fact the
-    # default embedding
-    assert oov_embedding is table.default_embedding
+    # And obviously the oov embedding should actually be the out-of-vocabulary one
+    assert oov_embedding is table.reserved["oov"]
 
 
 @given(

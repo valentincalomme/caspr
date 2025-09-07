@@ -12,11 +12,18 @@ if TYPE_CHECKING:
 
 
 class EmbeddingTable(DynamicModuleMixin):
-    """An embedding table matches strings to  embeddings."""
+    """Dynamic embedding table matching strings to embeddings."""
 
-    __slots__ = ("__dim", "__mapping", "__max_size", "__oov", "__optimizer", "__table")
+    __slots__ = (
+        "__dim",
+        "__mapping",
+        "__max_size",
+        "__optimizer",
+        "__reserved",
+        "__table",
+    )
 
-    def __init__(self, dim: int = 32, max_size: int | None = None) -> None:
+    def __init__(self, dim: int = 32, *, max_size: int | None = None) -> None:
         super().__init__()
 
         if dim < 1:
@@ -30,7 +37,12 @@ class EmbeddingTable(DynamicModuleMixin):
         self.__dim = dim
         self.__mapping: MutableBidirectionalMapping[str, str] = bidict()
         self.__max_size = max_size
-        self.__oov = nn.Parameter(torch.normal(mean=0.0, std=0.2, size=(self.__dim,)))
+
+        self.__reserved = nn.ParameterDict({
+            key: nn.Parameter(torch.normal(mean=0.0, std=1 / 3.0, size=(dim,)))
+            for key in ("oov", "mask", "placeholder")
+        })
+
         self.__table = nn.ParameterDict()
 
     @property
@@ -57,17 +69,16 @@ class EmbeddingTable(DynamicModuleMixin):
         return self.max_size is not None and len(self.embeddings) >= self.max_size
 
     @property
-    def default_embedding(self) -> torch.Tensor:
-        """The default embedding to return for out-of-vocabulary items."""
-        return self.__oov
+    def reserved(self) -> Mapping[str, torch.Tensor]:
+        """The reserved embeddings for this table."""
+        return dict(self.__reserved)
 
     @override
     def forward(self, item: str) -> torch.Tensor:
         """Return the embedding for that item, add the item to the table if needed."""
-        if not self.add(item).contains(item):
-            return self.default_embedding
-
-        return self.embeddings[item]
+        if self.add(item).contains(item):
+            return self.embeddings[item]
+        return self.reserved["oov"]
 
     def contains(self, item: str) -> bool:
         """Whether the table contains a particular item."""
@@ -81,8 +92,14 @@ class EmbeddingTable(DynamicModuleMixin):
         # Add the new item to the index mapping
         self.__mapping[item] = index = str(len(self.embeddings))
 
-        # And set the initial value for the item to the default oov one
-        self.__table[index] = self.__oov.detach().clone()
+        # And set the initial value for the item to the default oov one + an epsilon
+        # to break up symmetry
+        self.__table[index] = (
+            self.reserved["oov"]
+            .detach()
+            .clone()
+            .add(1e-3 * torch.rand_like(self.reserved["oov"]))
+        )
 
         # If present, attach the new embedding to the optimizer
         if self.optimizer is not None:
