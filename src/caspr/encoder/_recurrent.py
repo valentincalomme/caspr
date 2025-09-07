@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import ClassVar, Literal, Required, TypedDict, Unpack, cast, overload
+from typing import ClassVar, Literal, TypedDict, Unpack
 
 from torch import nn
 
@@ -12,49 +12,34 @@ class RecurrentEncoder(Encoder):
 
     __slots__ = ("__encoder", "__in_dim", "__out_dim")
 
-    defaults: ClassVar[OptionalArgs] = {"input_size": 32, "hidden_size": 32}
+    defaults: ClassVar[Args] = {
+        "num_layers": 1,
+        "bidirectional": True,
+        "dropout": 0.0,
+        "bias": True,
+    }
 
-    @overload
     def __init__(
-        self, cell_type: Literal["gru"], **kwargs: Unpack[GruArgs]
-    ) -> None: ...
+        self,
+        /,
+        cell_type: Literal["gru", "lstm"],
+        *,
+        in_dim: int = 32,
+        out_dim: int = 32,
+        **kwargs: Unpack[Args],
+    ) -> None:
+        super().__init__(in_dim=in_dim, out_dim=out_dim)
+        kwargs = {**self.defaults, **kwargs}
 
-    @overload
-    def __init__(
-        self, cell_type: Literal["lstm"], **kwargs: Unpack[LstmArgs]
-    ) -> None: ...
-
-    def __init__(self, cell_type: Literal["gru", "lstm"], **kwargs: object) -> None:
-        arguments: GruArgs | LstmArgs = (
-            cast("LstmArgs", {**self.defaults, **kwargs})
-            if cell_type == "lstm"
-            else cast("GruArgs", {**self.defaults, **kwargs})
+        self.__encoder = (nn.LSTM if cell_type == "lstm" else nn.GRU)(
+            input_size=self.in_dim, hidden_size=self.out_dim, batch_first=True, **kwargs
         )
 
-        super().__init__(
-            in_dim=arguments["input_size"], out_dim=arguments["hidden_size"]
-        )
 
-        self.__encoder = (nn.LSTM if cell_type == "lstm" else nn.GRU)(**arguments)
-
-
-class RequiredArgs(TypedDict, total=False):
-    input_size: Required[int]
-    hidden_size: Required[int]
-
-
-class OptionalArgs(RequiredArgs, total=False):
+class Args(TypedDict, total=False):
     num_layers: int
     bias: bool
-    batch_first: bool
     dropout: float
     bidirectional: bool
     device: object | None
     dtype: object | None
-
-
-class LstmArgs(OptionalArgs, total=False):
-    proj_size: int
-
-
-class GruArgs(OptionalArgs, total=False): ...
