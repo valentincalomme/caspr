@@ -4,7 +4,7 @@ from typing import ClassVar, Literal, Required, TypedDict, Unpack, cast, overloa
 
 from torch import nn
 
-from .base import Encoder
+from ._base import Encoder
 
 
 class RecurrentEncoder(Encoder):

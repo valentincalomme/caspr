@@ -199,6 +199,8 @@ ignore = [
     "PLC1901",
     # # Allow the use of collections.abc.Set without being aliased
     "PYI025",
+    # Clashes with jaxtyping,
+    "F722",
 ]
 
 # The following codes aren't ignored, but their fixes are disabled
