@@ -4,7 +4,7 @@ import torch
 from torch import nn
 
 
-class DynamicModule(nn.Module):
+class DynamicModuleMixin(nn.Module):
     """Mixin used by modules that can change during their lifetime.
 
     Provides a `bind_optimizer` method which ensures that dynamically created parameters

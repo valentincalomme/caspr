@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict, Unpack, cast, 
 import torch
 from torch import nn
 
+from caspr.utils.mixins import DynamicModuleMixin
+
 from ._bank import EmbeddingBank
-from ._mixins import DynamicModule
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
     from caspr.token import Feature, Token
 
 
-class Embedder(DynamicModule):
+class Embedder(DynamicModuleMixin):
     """Embedder combining a token's key, value and features with a transformer layer."""
 
     __slots__ = (

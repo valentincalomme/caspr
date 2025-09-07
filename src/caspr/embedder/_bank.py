@@ -5,14 +5,15 @@ import torch
 from bidict import bidict
 from torch import nn
 
-from ._mixins import DynamicModule
+from caspr.utils.mixins import DynamicModuleMixin
+
 from ._table import EmbeddingTable
 
 if TYPE_CHECKING:
     from bidict import MutableBidirectionalMapping
 
 
-class EmbeddingBank(DynamicModule):
+class EmbeddingBank(DynamicModuleMixin):
     __slots__ = ("__dim", "__mapping", "__optimizer", "__tables")
 
     def __init__(self, dim: int) -> None:

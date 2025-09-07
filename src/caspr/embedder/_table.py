@@ -5,13 +5,13 @@ import torch
 from bidict import bidict
 from torch import nn
 
-from ._mixins import DynamicModule
+from caspr.utils.mixins import DynamicModuleMixin
 
 if TYPE_CHECKING:
     from bidict import MutableBidirectionalMapping
 
 
-class EmbeddingTable(DynamicModule):
+class EmbeddingTable(DynamicModuleMixin):
     """An embedding table matches strings to  embeddings."""
 
     __slots__ = ("__dim", "__mapping", "__max_size", "__oov", "__optimizer", "__table")
