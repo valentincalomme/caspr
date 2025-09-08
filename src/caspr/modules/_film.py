@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast, override
 
-import torch
-from torch import nn
+from torch import atanh, empty, nn, no_grad, tanh, tensor
 
 if TYPE_CHECKING:
     from torch import Tensor
@@ -38,11 +37,11 @@ class FiLM(nn.Module):
         self.__layer = nn.Linear(feature_dim, 2 * in_dim, bias=True)
 
         # Initialize the layer such that it is near identity at first.
-        with torch.no_grad():
+        with no_grad():
             nn.init.zeros_(self.__layer.weight)
-            bias = torch.empty(2 * in_dim)
+            bias = empty(2 * in_dim)
             bias[:in_dim] = (
-                torch.atanh(torch.tensor(initial_gamma).clamp(-0.999, 0.999))
+                atanh(tensor(initial_gamma).clamp(-0.999, 0.999))
                 if use_tanh_gamma
                 else initial_gamma
             )
@@ -65,9 +64,9 @@ class FiLM(nn.Module):
         gamma, beta = self.__layer(features).split(self.__in_dim, dim=-1)
 
         if self.__use_tanh_gamma:
-            gamma = torch.tanh(gamma)  # bounded scale in (-1,1)
+            gamma = tanh(gamma)  # bounded scale in (-1,1)
 
-        return cast("torch.Tensor", gamma * vectors + beta)
+        return cast("Tensor", gamma * vectors + beta)
 
     @property
     def in_dim(self) -> int:

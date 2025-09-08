@@ -1,9 +1,8 @@
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Self, cast, override
 
-import torch
 from bidict import bidict
-from torch import nn
+from torch import Tensor, nn
 
 from caspr.utils.mixins import DynamicModuleMixin
 
@@ -67,5 +66,5 @@ class EmbeddingBank(DynamicModuleMixin):
         return self
 
     @override
-    def forward(self, *, key: str, value: str) -> torch.Tensor:
-        return cast("torch.Tensor", self.add(key).tables[key](value))
+    def forward(self, *, key: str, value: str) -> Tensor:
+        return cast("Tensor", self.add(key).tables[key](value))

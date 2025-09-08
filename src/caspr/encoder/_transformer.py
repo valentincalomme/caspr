@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import ClassVar, Literal, TypedDict, Unpack
+from typing import ClassVar, Literal, TypedDict, Unpack, override
 
 from torch import nn
 
@@ -44,6 +44,12 @@ class TransformerEncoder(Encoder):
                 num_layers=self.num_layers,
             ),
         )
+
+    @property
+    @override
+    def encoder(self) -> nn.Module:
+        """The internal module used by that encoder."""
+        return self.__encoder
 
 
 class Args(TypedDict, total=False):

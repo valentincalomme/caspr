@@ -1,7 +1,6 @@
 from typing import Self
 
-import torch
-from torch import nn
+from torch import nn, optim
 
 
 class DynamicModuleMixin(nn.Module):
@@ -14,14 +13,14 @@ class DynamicModuleMixin(nn.Module):
     __slots__ = ("__optimizer",)
 
     def __init__(self, *args: object, **kwargs: object) -> None:
-        self.__optimizer: torch.optim.Optimizer | None = None
+        self.__optimizer: optim.Optimizer | None = None
         super().__init__(*args, **kwargs)
 
     @property
-    def optimizer(self) -> torch.optim.Optimizer | None:
+    def optimizer(self) -> optim.Optimizer | None:
         return self.__optimizer
 
-    def bind_optimizer(self, optimizer: torch.optim.Optimizer) -> Self:
+    def bind_optimizer(self, optimizer: optim.Optimizer) -> Self:
         """Binds an optimizer and adds all untracked parameters."""
         optimizer.add_param_group({
             "params": list(

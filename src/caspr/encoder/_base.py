@@ -1,19 +1,29 @@
+from abc import ABC, abstractmethod
 from typing import cast, override
 
-import torch
 from jaxtyping import Float
-from torch import nn
+from torch import Tensor, nn
 
 
-class Encoder(nn.Module):
+class Encoder(nn.Module, ABC):
     """Task-agnostic encoder."""
 
-    __slots__ = ("__encoder", "__in_dim", "__num_layers", "__out_dim")
-
-    __encoder: nn.Module
+    __slots__ = ("__in_dim", "__num_layers", "__out_dim")
 
     def __init__(self, *, in_dim: int, out_dim: int, num_layers: int = 1) -> None:
         super().__init__()
+
+        if invalid_values := [
+            name
+            for name, value in [
+                ("in_dim", in_dim),
+                ("out_dim", out_dim),
+                ("num_layers", num_layers),
+            ]
+            if value < 1
+        ]:
+            msg = f"Invalid ({', '.join(invalid_values)}): must be strictly positive."
+            raise ValueError(msg)
 
         self.__in_dim = in_dim
         self.__out_dim = out_dim
@@ -35,15 +45,12 @@ class Encoder(nn.Module):
         return self.__num_layers
 
     @property
+    @abstractmethod
     def encoder(self) -> nn.Module:
         """The internal module used by that encoder."""
-        if not hasattr(self, "__encoder"):
-            msg = "Encoder must define a __encoder field."
-            raise AttributeError(msg)
-        return self.__encoder
 
     @override
     def forward(
-        self, embeddings: Float[torch.Tensor, "batch sequence_length in_dim"]
-    ) -> Float[torch.Tensor, "batch sequence_length out_dim"]:
-        return cast("torch.Tensor", self.encoder(embeddings))
+        self, embeddings: Float[Tensor, "batch sequence_length in_dim"]
+    ) -> Float[Tensor, "batch sequence_length out_dim"]:
+        return cast("Tensor", self.encoder(embeddings))

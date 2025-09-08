@@ -1,12 +1,15 @@
 from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 import pytest
-import torch
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from torch import nn
+from torch import equal, nn, optim, rand
 
 from caspr.embedder import EmbeddingTable
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 
 @given(
@@ -63,7 +66,7 @@ def test_embedding_table(dim: int, texts: tuple[str, str]) -> None:
     assert embedding is not table.reserved["oov"]
 
     # If we try to get the embedding for the same item again
-    other: torch.Tensor = table(text)
+    other: Tensor = table(text)
 
     # the number of embeddings won't have changed
     assert table.contains(text)
@@ -118,10 +121,10 @@ def test_add_embedding(dim: int, texts: Iterable[str]) -> None:
 def test_embedding_table_learns(table: EmbeddingTable, texts: tuple[str, str]) -> None:
     """Checks that embeddings are learned when added after the optimizer is defined."""
     known, oov = texts
-    targets = torch.rand((len(texts), table.out_dim))
+    targets = rand((len(texts), table.out_dim))
 
     # The optimizer is defined before the table contains any embeddings
-    opt = torch.optim.SGD(table.parameters(), lr=0.1)
+    opt = optim.SGD(table.parameters(), lr=0.1)
     assert len(table.embeddings) == 0
 
     loss_fn = nn.MSELoss()
@@ -162,11 +165,11 @@ def test_embedding_table_learns(table: EmbeddingTable, texts: tuple[str, str]) -
     )
 
     # because we've optimized, the embeddings should have changed
-    assert not torch.equal(initial_embeddings[0], final_embeddings[0])
-    assert not torch.equal(initial_embeddings[1], final_embeddings[1])
+    assert not equal(initial_embeddings[0], final_embeddings[0])
+    assert not equal(initial_embeddings[1], final_embeddings[1])
 
     # and we also want to make sure that the embeddings have changed in a different way
-    assert not torch.equal(final_embeddings[0], final_embeddings[1])
+    assert not equal(final_embeddings[0], final_embeddings[1])
 
     # And we check the loss to ensure optimizing resulted in an improvement
     assert float(final_loss.detach()) < float(initial_loss.detach())
@@ -199,19 +202,20 @@ def test_oov_embedding(table: EmbeddingTable, texts: tuple[str, str, str]) -> No
     oov1_embedding = table(oov1)
     # its value will be different than the one we got before
     assert oov1_embedding is not in_vocab_embedding
-    assert not torch.equal(oov1_embedding, in_vocab_embedding)
+    assert not equal(oov1_embedding, in_vocab_embedding)
 
     # and it also won't be exactly the same as a different out-of-vocabulary token
     # as we add an epsilon to break up symmetry
     assert not table.contains(oov2)
     oov2_embedding = table(oov2)
+
     assert oov2_embedding is not in_vocab_embedding
-    assert not torch.equal(oov2_embedding, in_vocab_embedding)
+    assert not equal(oov2_embedding, in_vocab_embedding)
 
     assert oov1_embedding is not oov2_embedding
-    assert not torch.equal(oov1_embedding, oov2_embedding)
+    assert not equal(oov1_embedding, oov2_embedding)
 
     # but, if we try to access the same out-of-vocabulary item again, it should return
     # the same value
-    assert torch.equal(table(oov1), oov1_embedding)
-    assert torch.equal(table(oov2), oov2_embedding)
+    assert equal(table(oov1), oov1_embedding)
+    assert equal(table(oov2), oov2_embedding)

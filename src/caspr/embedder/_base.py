@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict, Unpack, cast, override
 
-import torch
-from torch import nn
+from torch import cat, nn, stack
 
 from caspr.utils.mixins import DynamicModuleMixin
 
@@ -11,6 +10,8 @@ from ._bank import EmbeddingBank
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+
+    from torch import Tensor
 
     from caspr.token import Feature, Token
 
@@ -83,11 +84,11 @@ class Embedder(DynamicModuleMixin):
         return self.__bank
 
     @override
-    def forward(self, tokens: Iterable[Token]) -> torch.Tensor:
+    def forward(self, tokens: Iterable[Token]) -> Tensor:
         """Return a tensor with each token embedded."""
-        return torch.stack([self.embed(token) for token in tokens])
+        return stack([self.embed(token) for token in tokens])
 
-    def embed(self, token: Token) -> torch.Tensor:
+    def embed(self, token: Token) -> Tensor:
         """Embed a token recursively using a transformer."""
         token_embedding = self.embed_token(token)
 
@@ -99,32 +100,32 @@ class Embedder(DynamicModuleMixin):
                 )[:, 0, :].squeeze(0)
             )
 
-        return cast("torch.Tensor", self.projections.output(token_embedding))
+        return cast("Tensor", self.projections.output(token_embedding))
 
-    def embed_key(self, token: Token) -> torch.Tensor:
+    def embed_key(self, token: Token) -> Tensor:
         """Get the kernel embedding for the token's key."""
-        return cast("torch.Tensor", self.bank(key="token.key", value=token.key))
+        return cast("Tensor", self.bank(key="token.key", value=token.key))
 
-    def embed_value(self, token: Token) -> torch.Tensor:
+    def embed_value(self, token: Token) -> Tensor:
         """Get the kernel embedding for the token's value."""
-        return cast("torch.Tensor", self.bank(key=token.key, value=token.value))
+        return cast("Tensor", self.bank(key=token.key, value=token.value))
 
-    def embed_feature_role(self, feature: Feature) -> torch.Tensor:
+    def embed_feature_role(self, feature: Feature) -> Tensor:
         """Get the kernel embedding for a feature's role."""
-        return cast("torch.Tensor", self.bank(key="feature.role", value=feature.role))
+        return cast("Tensor", self.bank(key="feature.role", value=feature.role))
 
-    def embed_token(self, token: Token) -> torch.Tensor:
+    def embed_token(self, token: Token) -> Tensor:
         """Embed the token onto the decoder space by concatenating the key and value."""
-        token_kernel = torch.cat((self.embed_key(token), self.embed_value(token)))
-        return cast("torch.Tensor", self.projections.token(token_kernel))
+        token_kernel = cat((self.embed_key(token), self.embed_value(token)))
+        return cast("Tensor", self.projections.token(token_kernel))
 
-    def embed_features(self, features: Iterable[Feature]) -> torch.Tensor:
+    def embed_features(self, features: Iterable[Feature]) -> Tensor:
         """Embed the feature by combining the feature role with its own token."""
         return cast(
-            "torch.Tensor",
+            "Tensor",
             self.projections.feature(
-                torch.stack([
-                    torch.cat((
+                stack([
+                    cat((
                         self.embed_feature_role(feature),
                         # recursively embed the feature's token
                         self.embed(feature.token),

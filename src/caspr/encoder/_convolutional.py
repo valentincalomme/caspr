@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from typing import ClassVar, TypedDict, Unpack
+from typing import ClassVar, TypedDict, Unpack, override
 
 from torch import nn
+
+from caspr.modules import Transpose
 
 from ._base import Encoder
 
@@ -24,15 +26,16 @@ class ConvolutionalEncoder(Encoder):
         dropout: float = 0.0,
         **kwargs: Unpack[Args],
     ) -> None:
-        super().__init__(in_dim=in_dim, out_dim=out_dim)
+        super().__init__(in_dim=in_dim, out_dim=out_dim, num_layers=num_layers)
 
         kwargs = {**self.defaults, **kwargs}
 
         self.__encoder = nn.Sequential(
-            # Project the embeddings to the correct output dimension before convolutions
             nn.Linear(self.in_dim, self.out_dim),
+            # Project the embeddings to the correct output dimension before convolutions
             *[
                 nn.Sequential(
+                    Transpose(1, 2),
                     nn.Conv1d(
                         in_channels=self.out_dim,
                         out_channels=self.out_dim,
@@ -47,13 +50,20 @@ class ConvolutionalEncoder(Encoder):
                         # the remaining optional arguments
                         **kwargs,
                     ),
+                    Transpose(1, 2),
                     nn.GELU(),
                     nn.Dropout(p=dropout),
                     nn.LayerNorm(self.out_dim),
                 )
             ]
-            * num_layers,
+            * self.num_layers,
         )
+
+    @property
+    @override
+    def encoder(self) -> nn.Module:
+        """The internal module used by that encoder."""
+        return self.__encoder
 
 
 class Args(TypedDict, total=False):

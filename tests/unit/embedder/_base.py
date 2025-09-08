@@ -1,8 +1,7 @@
 import pytest
-import torch
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from torch import nn
+from torch import equal, nn, no_grad, optim, rand, use_deterministic_algorithms
 
 from caspr.embedder import Embedder
 from caspr.token import Token
@@ -56,7 +55,7 @@ def test_bind_optimizer(embedder: Embedder) -> None:
     """Ensure that bind optimizer tracks all parameters including new ones."""
     embedder_parameters = set(embedder.parameters())
 
-    opt = torch.optim.SGD(embedder_parameters)
+    opt = optim.SGD(embedder_parameters)
 
     opt_parameters = {
         parameter for group in opt.param_groups for parameter in group["params"]
@@ -83,19 +82,19 @@ def test_bind_optimizer(embedder: Embedder) -> None:
 @given(embedder=embedders(), token=tokens())
 def test_use_embedder(token: Token, embedder: Embedder) -> None:
     """Generic test for the embedder."""
-    torch.use_deterministic_algorithms(mode=True, warn_only=False)
+    use_deterministic_algorithms(mode=True, warn_only=False)
 
     # We now define an optimizer and some targets to perform a learning pass
-    opt = torch.optim.SGD(embedder.parameters())
+    opt = optim.SGD(embedder.parameters())
     loss_fn = nn.MSELoss()
 
     # we define a random target and perform an optimization step
-    target = torch.rand(embedder.dimensions.output)
+    target = rand(embedder.dimensions.output)
 
     embedder.bind_optimizer(opt)
 
     embedder.eval()
-    with torch.no_grad():
+    with no_grad():
         embedding = embedder([token]).squeeze(0)
         initial_loss = float(loss_fn(embedding, target).detach())
 
@@ -112,7 +111,7 @@ def test_use_embedder(token: Token, embedder: Embedder) -> None:
     # Now we check that the embedding is now different
     trained_embedding = embedder([token]).squeeze(0)
 
-    assert not torch.equal(embedding, trained_embedding)
+    assert not equal(embedding, trained_embedding)
 
     final_loss = float(loss_fn(trained_embedding, target).detach())
 

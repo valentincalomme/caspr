@@ -1,10 +1,10 @@
 import hashlib
 
-import torch
+from torch import Generator, Tensor, randn
 
 
-def seeded_vector(key: str, dim: int) -> torch.Tensor:
+def seeded_vector(key: str, dim: int) -> Tensor:
     """Return a random vector seeded by a string."""
     h = hashlib.sha256(key.encode("utf-8")).digest()
     seed = int.from_bytes(h[:8], "big", signed=False) % (2**63)
-    return torch.randn(dim, generator=torch.Generator().manual_seed(seed))
+    return randn(dim, generator=Generator().manual_seed(seed))
