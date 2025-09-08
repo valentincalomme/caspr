@@ -48,11 +48,25 @@ class TransformerEncoder(Encoder):
 
 class Args(TypedDict, total=False):
     nhead: int
+    """How many heads to apply in multi-head attention."""
+
     dim_feedforward: int
+    """The dimension of the feedforward layer in the transformer block."""
+
     dropout: float
+    """Dropout to apply in the transformer block."""
+
     activation: Literal["relu", "gelu"]
+    """Non-linear activiation in the feedforward block."""
+
     layer_norm_eps: float
+    """Epsilon for the normalization layer."""
+
     norm_first: bool
+    """Whether to apply normalization before or after the attention block."""
+
     bias: bool
+    """Whether to add a bias to the linear layers of the feedforward block."""
+
     device: object | None
     dtype: object | None

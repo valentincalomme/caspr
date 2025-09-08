@@ -12,12 +12,7 @@ class RecurrentEncoder(Encoder):
 
     __slots__ = ("__encoder", "__in_dim", "__out_dim")
 
-    defaults: ClassVar[Args] = {
-        "num_layers": 1,
-        "bidirectional": True,
-        "dropout": 0.0,
-        "bias": True,
-    }
+    defaults: ClassVar[Args] = {"bidirectional": True, "dropout": 0.0, "bias": True}
 
     def __init__(
         self,
@@ -26,18 +21,22 @@ class RecurrentEncoder(Encoder):
         *,
         in_dim: int = 32,
         out_dim: int = 32,
+        num_layers: int = 1,
         **kwargs: Unpack[Args],
     ) -> None:
         super().__init__(in_dim=in_dim, out_dim=out_dim)
         kwargs = {**self.defaults, **kwargs}
 
         self.__encoder = (nn.LSTM if cell_type == "lstm" else nn.GRU)(
-            input_size=self.in_dim, hidden_size=self.out_dim, batch_first=True, **kwargs
+            input_size=self.in_dim,
+            hidden_size=self.out_dim,
+            num_layers=num_layers,
+            batch_first=True,
+            **kwargs,
         )
 
 
 class Args(TypedDict, total=False):
-    num_layers: int
     bias: bool
     dropout: float
     bidirectional: bool
