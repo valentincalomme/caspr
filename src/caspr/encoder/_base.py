@@ -34,8 +34,16 @@ class Encoder(nn.Module):
         """How many layers the encoder has."""
         return self.__num_layers
 
+    @property
+    def encoder(self) -> nn.Module:
+        """The internal module used by that encoder."""
+        if not hasattr(self, "__encoder"):
+            msg = "Encoder must define a __encoder field."
+            raise AttributeError(msg)
+        return self.__encoder
+
     @override
     def forward(
         self, embeddings: Float[torch.Tensor, "batch sequence_length in_dim"]
     ) -> Float[torch.Tensor, "batch sequence_length out_dim"]:
-        return cast("torch.Tensor", self.__encoder(embeddings))
+        return cast("torch.Tensor", self.encoder(embeddings))
