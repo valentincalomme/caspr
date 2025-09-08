@@ -4,7 +4,7 @@ from typing import ClassVar, Literal, TypedDict, Unpack, override
 
 from torch import nn
 
-from caspr.modules import Selector
+from caspr.utils.modules import Selector
 
 from ._base import Encoder
 
