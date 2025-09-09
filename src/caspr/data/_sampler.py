@@ -1,5 +1,5 @@
 import math
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Hashable, Mapping
 from typing import Self
 
 from caspr.utils.mixins import RandomMixin
@@ -22,16 +22,6 @@ class Sampler[T: Hashable = str](RandomMixin):
 
         self.__weights = dict(weights)
 
-    def __next__(self) -> T:
-        return self.random_generator.choices(
-            list(self.__weights.keys()),
-            list(self.__weights.values()),
-            k=1,
-        )[0]
-
-    def __iter__(self) -> Self:
-        return self
-
     def update(self, weights: Mapping[T, float]) -> Self:
         """Update the weights of existing items or add new ones."""
         self.validate_weights(weights)
@@ -47,17 +37,20 @@ class Sampler[T: Hashable = str](RandomMixin):
     def probabilities(self) -> Mapping[T, float]:
         """Returns the items their normalized probability to be sampled."""
         maximum = max(self.__weights.values())
+        if maximum == 0.0:
+            return {item: 1.0 / len(self.weights) for item in self.weights}
+
         scaled = {item: value / maximum for item, value in self.__weights.items()}
         total = math.fsum(scaled.values())
         return {item: weight / total for item, weight in scaled.items()}
 
     def sample(self) -> T:
         """Samples an item."""
-        return next(self)
-
-    def batch(self, n: int) -> Sequence[T]:
-        """Samples of a batch of `n` items. Duplicates may be returned."""
-        return [next(self) for _ in range(n)]
+        return self.random_generator.choices(
+            list(self.probabilities.keys()),
+            list(self.probabilities.values()),
+            k=1,
+        )[0]
 
     @staticmethod
     def validate_weights(weights: Mapping[T, float]) -> None:
@@ -65,6 +58,6 @@ class Sampler[T: Hashable = str](RandomMixin):
             msg = "Invalid items: must not be empty"
             raise ValueError(msg)
 
-        if any(weight <= 0 or not math.isfinite(weight) for weight in weights.values()):
-            msg = "Invalid weights: each weight must be strictly positive and finite."
+        if any(weight < 0 or not math.isfinite(weight) for weight in weights.values()):
+            msg = "Invalid weights: each weight must be positive and finite."
             raise ValueError(msg)
