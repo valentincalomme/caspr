@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import operator
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, get_args, override
 
@@ -59,36 +58,32 @@ class PreTrainedTokenizer(Tokenizer):
         Overlapping offsets are merged. Characters not covered by the tokenizer
         yield single-character spans. The order of spans follows the input.
         """
-        encoding = self.__tokenizer.encode(text)
+        covered: set[int] = set()
+        for idx in range(len(text)):
+            if idx in covered:
+                continue
 
-        coverage: dict[int, tuple[int, int]] = {}
-        """Mapping between each input character and a span"""
+            spans = {
+                (start, end)
+                for start, end in self.__tokenizer.encode(text).offsets
+                if start <= idx < end
+            }
 
-        mapping: dict[tuple[int, int], tuple[int, int]] = {}
-        """Mapping between the original spans and the final ones."""
+            # If the index isn't covered by any spans, we just use the default
+            # 1-character span to ensure full coverage
+            if len(spans) == 0:
+                yield 1
+                covered.add(idx)
+                continue
 
-        for start, end in encoding.offsets:
-            for idx in range(start, end):
-                span = coverage.setdefault(idx, (start, end))
-                if span != (start, end):
-                    # If the character is covered by two spans, we merge them
-                    coverage[idx] = (min(span[0], start), max(span[1], end))
-                    # And we ensure that both spans now map to that merged span
-                    mapping[start, end] = mapping[span] = coverage[idx]
+            # Otherwise, we return the most specific span that isn't covered yet
+            intersection = set.intersection(*[
+                set(range(start, end)) for (start, end) in spans
+            ]).difference(covered)
 
-        yield from (
-            len(text[start:end])
-            for start, end in sorted(
-                {
-                    mapping.get(
-                        coverage.get(idx, (idx, idx + 1)),
-                        coverage.get(idx, (idx, idx + 1)),
-                    )
-                    for idx in range(len(text))
-                },
-                key=operator.itemgetter(0),
-            )
-        )
+            covered = covered.union(intersection)
+
+            yield (1 + max(intersection) - min(intersection))
 
     @override
     def __repr__(self) -> str:

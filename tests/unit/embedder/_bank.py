@@ -73,6 +73,7 @@ def test_embedding_bank(dim: int, key: str, value: str) -> None:
     assert len(bank.tables[key].embeddings) == 1
     # and by default, the added tables do not have a maximum size
     assert bank.tables[key].max_size is None
+    assert bank.contains(key)
 
     # as the table created doesn't have a maximum size, the embedding returned is not
     # the out-of-vocabulary token

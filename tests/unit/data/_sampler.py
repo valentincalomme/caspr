@@ -156,7 +156,7 @@ def test_random_state_reset_and_set_seed(sampler: Sampler) -> None:
 )
 def test_empirical_distribution_sanity(sampler: Sampler) -> None:
     """Empirical frequencies roughly match probabilities for skewed weights."""
-    draws = 1_000
+    draws = 2_000
 
     counter = Counter(sampler.sample() for _ in range(draws))
 

@@ -22,6 +22,8 @@ class DynamicModuleMixin(nn.Module):
 
     def bind_optimizer(self, optimizer: optim.Optimizer) -> Self:
         """Binds an optimizer and adds all untracked parameters."""
+        self.__optimizer = optimizer
+
         optimizer.add_param_group({
             "params": list(
                 set(self.parameters()).difference({
@@ -32,6 +34,8 @@ class DynamicModuleMixin(nn.Module):
             )
         })
 
-        self.__optimizer = optimizer
+        for module in self.modules():
+            if isinstance(module, DynamicModuleMixin) and module.optimizer is None:
+                module.bind_optimizer(optimizer)
 
         return self

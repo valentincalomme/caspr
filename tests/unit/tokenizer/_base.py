@@ -5,23 +5,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, override
 
 import pytest
-from hypothesis import HealthCheck, example, given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from caspr.token import Token
-from caspr.tokenizer import PreTrainedTokenizer, Tokenizer
+from caspr.tokenizer import Tokenizer
 from tests.strategies.tokenizer import tokenizers
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 
-@settings(suppress_health_check=[HealthCheck.too_slow])
-@example(
-    text="لا بسم الله 你好1234你好", tokenizer=PreTrainedTokenizer("camembert-base")
-).via("This example ensures full code coverage.")
 @given(
-    tokenizer=tokenizers(include_pre_trained=True),
+    tokenizer=tokenizers(include_pre_trained=False),
     text=st.text(st.characters(blacklist_categories=["C"])),
 )
 def test_lossless_tokenization(tokenizer: Tokenizer, text: str) -> None:

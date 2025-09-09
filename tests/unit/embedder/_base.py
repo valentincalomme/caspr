@@ -77,6 +77,20 @@ def test_bind_optimizer(embedder: Embedder) -> None:
 
     assert all(param in new_opt_parameters for param in new_embedder_parameters)
 
+    # and now we add another table
+    embedder.bank.add("Some other table")
+
+    even_newer_opt_parameters = {
+        parameter for group in opt.param_groups for parameter in group["params"]
+    }
+    even_newer_embedder_parameters = set(embedder.parameters())
+    assert len(even_newer_opt_parameters) > len(new_opt_parameters)
+    assert len(even_newer_embedder_parameters) > len(new_embedder_parameters)
+
+    assert all(
+        param in even_newer_opt_parameters for param in even_newer_embedder_parameters
+    )
+
 
 @settings(deadline=None, max_examples=1)
 @given(embedder=embedders(), token=tokens())

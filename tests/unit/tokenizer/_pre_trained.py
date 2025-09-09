@@ -1,7 +1,28 @@
 import tempfile
 from pathlib import Path
 
+from hypothesis import HealthCheck, example, given, settings
+from hypothesis import strategies as st
+
 from caspr.tokenizer import PreTrainedTokenizer
+from tests.strategies.tokenizer import pre_trained_tokenizers
+
+
+@settings(max_examples=10, suppress_health_check=[HealthCheck.too_slow])
+@example(text="Č𪖤¤|9Ŀ", tokenizer=PreTrainedTokenizer("Hailay/geez-tokenizer")).via(
+    "Edge case for coverage"
+)
+@given(
+    tokenizer=pre_trained_tokenizers(),
+    text=st.text(st.characters(blacklist_categories=["C"])),
+)
+def test_lossless_tokenization(tokenizer: PreTrainedTokenizer, text: str) -> None:
+    """Ensure that tokenization is lossless."""
+    tokens = list(tokenizer(text, safe=True))
+
+    assert all(len(token.value) > 0 for token in tokens)
+    assert "".join(token.value for token in tokenizer(text)) == text
+    assert repr(tokenizer)
 
 
 def test_caching_with_pre_trained_tokenizers() -> None:
