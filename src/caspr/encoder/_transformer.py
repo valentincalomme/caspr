@@ -13,7 +13,6 @@ class TransformerEncoder(Encoder):
     __slots__ = ("__encoder", "__in_dim", "__out_dim")
 
     defaults: ClassVar[Args] = {
-        "nhead": 1,
         "bias": True,
         "dropout": 0.0,
         "activation": "gelu",
@@ -25,6 +24,7 @@ class TransformerEncoder(Encoder):
         in_dim: int = 32,
         out_dim: int = 32,
         num_layers: int = 1,
+        nhead: int = 1,
         **kwargs: Unpack[Args],
     ) -> None:
         super().__init__(in_dim=in_dim, out_dim=out_dim, num_layers=num_layers)
@@ -39,9 +39,11 @@ class TransformerEncoder(Encoder):
             # Stack of encoder layers
             nn.TransformerEncoder(
                 encoder_layer=nn.TransformerEncoderLayer(
-                    d_model=self.out_dim, batch_first=True, **kwargs
+                    d_model=self.out_dim, nhead=nhead, batch_first=True, **kwargs
                 ),
                 num_layers=self.num_layers,
+                # this suppresses a warning
+                enable_nested_tensor=nhead % 2 == 0,
             ),
         )
 
@@ -53,9 +55,6 @@ class TransformerEncoder(Encoder):
 
 
 class Args(TypedDict, total=False):
-    nhead: int
-    """How many heads to apply in multi-head attention."""
-
     dim_feedforward: int
     """The dimension of the feedforward layer in the transformer block."""
 
