@@ -1,7 +1,7 @@
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from torch import equal, nn, no_grad, optim, rand, use_deterministic_algorithms
+from torch import nn, no_grad, optim, rand, use_deterministic_algorithms
 
 from caspr.embedder import Embedder
 from caspr.token import Token
@@ -111,7 +111,7 @@ def test_use_embedder(token: Token, embedder: Embedder) -> None:
     # Now we check that the embedding is now different
     trained_embedding = embedder([token]).squeeze(0)
 
-    assert not equal(embedding, trained_embedding)
+    assert not embedding.equal(trained_embedding)
 
     final_loss = float(loss_fn(trained_embedding, target).detach())
 

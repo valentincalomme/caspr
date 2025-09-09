@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from torch import equal, nn, optim, rand
+from torch import nn, optim, rand
 
 from caspr.embedder import EmbeddingTable
 
@@ -165,11 +165,11 @@ def test_embedding_table_learns(table: EmbeddingTable, texts: tuple[str, str]) -
     )
 
     # because we've optimized, the embeddings should have changed
-    assert not equal(initial_embeddings[0], final_embeddings[0])
-    assert not equal(initial_embeddings[1], final_embeddings[1])
+    assert not initial_embeddings[0].equal(final_embeddings[0])
+    assert not initial_embeddings[1].equal(final_embeddings[1])
 
     # and we also want to make sure that the embeddings have changed in a different way
-    assert not equal(final_embeddings[0], final_embeddings[1])
+    assert not final_embeddings[0].equal(final_embeddings[1])
 
     # And we check the loss to ensure optimizing resulted in an improvement
     assert float(final_loss.detach()) < float(initial_loss.detach())
@@ -202,7 +202,7 @@ def test_oov_embedding(table: EmbeddingTable, texts: tuple[str, str, str]) -> No
     oov1_embedding = table(oov1)
     # its value will be different than the one we got before
     assert oov1_embedding is not in_vocab_embedding
-    assert not equal(oov1_embedding, in_vocab_embedding)
+    assert not oov1_embedding.equal(in_vocab_embedding)
 
     # and it also won't be exactly the same as a different out-of-vocabulary token
     # as we add an epsilon to break up symmetry
@@ -210,12 +210,12 @@ def test_oov_embedding(table: EmbeddingTable, texts: tuple[str, str, str]) -> No
     oov2_embedding = table(oov2)
 
     assert oov2_embedding is not in_vocab_embedding
-    assert not equal(oov2_embedding, in_vocab_embedding)
+    assert not oov2_embedding.equal(in_vocab_embedding)
 
     assert oov1_embedding is not oov2_embedding
-    assert not equal(oov1_embedding, oov2_embedding)
+    assert not oov1_embedding.equal(oov2_embedding)
 
     # but, if we try to access the same out-of-vocabulary item again, it should return
     # the same value
-    assert equal(table(oov1), oov1_embedding)
-    assert equal(table(oov2), oov2_embedding)
+    assert table(oov1).equal(oov1_embedding)
+    assert table(oov2).equal(oov2_embedding)
