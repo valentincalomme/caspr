@@ -1,11 +1,12 @@
-import random
 from collections.abc import Iterable
-from typing import Self, override
+from typing import override
+
+from caspr.utils.mixins import RandomMixin
 
 from ._base import Tokenizer
 
 
-class RandomTokenizer(Tokenizer):
+class RandomTokenizer(RandomMixin, Tokenizer):
     """A random tokenizer splits text into substrings of random lengths."""
 
     __slots__ = ("__initial_random_state", "__max_length", "__min_length", "__rnd")
@@ -13,6 +14,8 @@ class RandomTokenizer(Tokenizer):
     def __init__(
         self, max_length: int, min_length: int = 1, seed: float | str | None = None
     ) -> None:
+        super().__init__(seed=seed)
+
         if not (min_length > 0 and min_length <= max_length and max_length >= 1):
             msg = (
                 f"Invalid lengths: {min_length=}, {max_length=}. "
@@ -22,22 +25,17 @@ class RandomTokenizer(Tokenizer):
 
         self.__max_length = max_length
         self.__min_length = min_length
-        self.__rnd = random.Random(seed)
-        self.__initial_random_state = self.__rnd.getstate()
 
     @override
     def chunk(self, text: str) -> Iterable[int]:
         """Split text into individual characters."""
         offset = 0
         while offset < len(text):
-            chunk_length = self.__rnd.randint(self.min_length, self.max_length)
+            chunk_length = self.random_generator.randint(
+                self.min_length, self.max_length
+            )
             yield min(chunk_length, len(text) - offset)
             offset += chunk_length
-
-    def reset(self) -> Self:
-        """Resets the tokenizer's random state to its original seed."""
-        self.__rnd.setstate(self.__initial_random_state)
-        return self
 
     @property
     def min_length(self) -> int:
