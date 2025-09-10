@@ -1,22 +1,14 @@
-#---------------------------------------- Setup ---------------------------------------#
-SRC_DIR = src/
-TESTS_DIR = tests/
-
-MODULES = ${SRC_DIR} ${TESTS_DIR}
-
 # Required .PHONY targets
-.PHONY: all clean
+.PHONY: all clean test
 
-#-------------------------------- Installation scripts --------------------------------#
-
-.PHONY: init install build lock upgrade
+.PHONY: init install install-pre-commit build lock upgrade
 
 # Run this command to setup the project
 init: install install-pre-commit build
 
 # Installs main and dev dependencies
 install:
-	uv sync --all-extras --dev --locked
+	uv sync --all-extras --all-groups --locked
 
 # Install pre-commit hooks
 install-pre-commit:
@@ -38,31 +30,31 @@ upgrade:
 		uv run pre-commit autoupdate; \
 		fi
 
-#------------------------------------- CI scripts -------------------------------------#
-
-.PHONY: ci fix qa test docs
+.PHONY: ci format qa test docs
 
 # Run a local CI pipeline
-ci: fix build qa docs test build
+ci: format build qa docs test
+
+# Formats and fixes code
+format:
+	uv run ruff check src/ tests/ --fix --preview
+	uv run ruff format src/ tests/
+
 
 # Code quality checks
 qa:
+	uv run ruff check src/ tests/ --preview
+	uv run ty check
 	uv run lint-imports
-	uv run ruff check --no-fix --preview ${MODULES}
-	uv run mypy --incremental ${MODULES}
+	uv run mypy src/ tests/
 	uv run pyright
 
-# Run tests (including doctests) and compute coverage
+# Run tests and compute coverage
 test:
-	uv run pytest --cov-report=html
+	uv run pytest
 
 # Build the documentation and break on any warnings/errors
 docs:
 	uv run mkdocs build --strict
-
-# Fixes issues in the codebase
-fix:
-	uv run ruff check ${MODULES} --fix --preview
-	uv run ruff format ${MODULES}
 
 include scripts/*.mk

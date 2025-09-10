@@ -13,8 +13,14 @@
 !**/.gitignore
 
 # Root folder files
-!/.checkmake.*.ini
+!/.checkmake.includes.ini
+!/.checkmake.main.ini
+!/.coveragerc
+!/.importlinter
+!/.mypy.ini
 !/.pre-commit-config.yaml
+!/.pytest.ini
+!/.ruff.toml
 !/LICENSE
 !/Makefile
 !/mkdocs.yml
