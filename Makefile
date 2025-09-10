@@ -43,7 +43,7 @@ upgrade:
 .PHONY: ci fix qa test docs
 
 # Run a local CI pipeline
-ci: build qa docs test build
+ci: fix build qa docs test build
 
 # Code quality checks
 qa:
