@@ -3,8 +3,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from torch import nn, no_grad, optim, rand, use_deterministic_algorithms
 
+from caspr import Token
 from caspr.embedder import Embedder
-from caspr.token import Token
 from tests.strategies.embedder import embedders
 from tests.strategies.token import tokens
 

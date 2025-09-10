@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import final, override
 
-from caspr.token import Token
+from caspr import Token
 
 
 class Tokenizer:

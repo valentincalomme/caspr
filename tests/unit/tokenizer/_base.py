@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.token import Token
+from caspr import Token
 from caspr.tokenizer import Tokenizer
 from tests.strategies.tokenizer import tokenizers
 

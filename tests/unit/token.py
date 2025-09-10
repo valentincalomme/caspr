@@ -6,7 +6,7 @@ from collections.abc import Set
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.token import Feature, Token
+from caspr import Feature, Token
 from tests.strategies.token import features, keys, tokens, values
 
 

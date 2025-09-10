@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
     from torch import Tensor
 
-    from caspr.token import Feature, Token
+    from caspr import Feature, Token
 
 
 class Embedder(DynamicModuleMixin):

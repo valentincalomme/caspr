@@ -6,7 +6,7 @@ from typing import TypedDict, Unpack
 
 from hypothesis import strategies as st
 
-from caspr.token import Feature, Token
+from caspr import Feature, Token
 from tests.strategies.args import FloatsArgs, TextArgs
 
 
