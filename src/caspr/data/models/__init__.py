@@ -1,3 +1,4 @@
-from ._token import Feature, Token
+from ._feature import Feature
+from ._token import Token
 
 __all__ = ("Feature", "Token")

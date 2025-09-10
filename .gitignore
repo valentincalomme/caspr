@@ -13,8 +13,6 @@
 !**/.gitignore
 
 # Root folder files
-!/.checkmake.includes.ini
-!/.checkmake.main.ini
 !/.coveragerc
 !/.importlinter
 !/.mypy.ini
@@ -26,5 +24,4 @@
 !/mkdocs.yml
 !/pyproject.toml
 !/README.md
-!/template.env
 !/uv.lock

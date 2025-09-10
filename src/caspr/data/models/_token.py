@@ -2,21 +2,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
+
+from ._base import CASPrBaseModel
+from ._feature import Feature
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 
-class Token(BaseModel):
+class Token(CASPrBaseModel):
     """Building block for CASPr.
 
     A token is key-value pair.
     """
-
-    model_config = ConfigDict(
-        strict=True, frozen=True, extra="forbid", validate_default=True
-    )
 
     key: Annotated[
         str,
@@ -52,15 +51,17 @@ class Token(BaseModel):
         key: str | None = None,
         features: Iterable[Feature] | None = None,
     ) -> None:
-        super().__init__(**{
-            k: v
-            for k, v in {
-                "key": key,
-                "value": value,
-                "features": frozenset(features or ()),
-            }.items()
-            if v is not None
-        })
+        super().__init__(
+            **{
+                k: v
+                for k, v in {
+                    "key": key,
+                    "value": value,
+                    "features": frozenset(features or ()),
+                }.items()
+                if v is not None
+            }
+        )
 
     @property
     def depth(self) -> int:
@@ -95,47 +96,4 @@ class Token(BaseModel):
         )
 
 
-class Feature(BaseModel):
-    """A feature is an abstract token with a feature role and a polarity."""
-
-    model_config = ConfigDict(
-        strict=True, frozen=True, extra="forbid", validate_default=True
-    )
-
-    token: Annotated[
-        Token,
-        Field(description="Token's features. May be empty, may be recursive."),
-    ]
-
-    role: Annotated[
-        str,
-        Field(
-            description="Feature's role, defaults to the token's key.",
-            default_factory=lambda data: data["token"].key,
-            examples=["Target", "Case", "Alphabet", "Character Type"],
-        ),
-    ]
-
-    polarity: Annotated[
-        float,
-        Field(
-            description="Feature's polarity, may be negative.",
-            default=1.0,
-            ge=-1.0,
-            le=1.0,
-            examples=[1.0, -1.0, 0.0],
-        ),
-    ]
-
-    def __init__(
-        self, token: Token, *, role: str | None = None, polarity: float | None = None
-    ) -> None:
-        super().__init__(**{
-            key: value
-            for key, value in {
-                "token": token,
-                "role": role,
-                "polarity": polarity,
-            }.items()
-            if value is not None
-        })
+Feature.model_rebuild()

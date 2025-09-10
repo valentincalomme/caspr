@@ -57,4 +57,6 @@ test:
 docs:
 	uv run mkdocs build --strict
 
-include scripts/*.mk
+.PHONY: wip-push
+wip-push:
+	git add . && git commit -m "wip [no ci]" && git push
