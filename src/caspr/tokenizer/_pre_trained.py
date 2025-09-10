@@ -77,9 +77,9 @@ class PreTrainedTokenizer(Tokenizer):
                 continue
 
             # Otherwise, we return the most specific span that isn't covered yet
-            intersection = set.intersection(*[
-                set(range(start, end)) for (start, end) in spans
-            ]).difference(covered)
+            intersection = set.intersection(
+                *[set(range(start, end)) for (start, end) in spans]
+            ).difference(covered)
 
             covered = covered.union(intersection)
 

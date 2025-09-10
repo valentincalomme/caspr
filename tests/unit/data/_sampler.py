@@ -71,10 +71,12 @@ def test_invalid_initialization__empty_items() -> None:
 @given(
     st.builds(
         Sampler,
-        weights=st.fixed_dictionaries({
-            "item1": weight_strategy,
-            "item2": weight_strategy,
-        }),
+        weights=st.fixed_dictionaries(
+            {
+                "item1": weight_strategy,
+                "item2": weight_strategy,
+            }
+        ),
         seed=st.one_of(
             st.floats(allow_infinity=False, allow_nan=False),
             st.text(),
@@ -116,10 +118,12 @@ def test_weights_mapping_is_copied_on_init(weights: tuple[float, float]) -> None
 @given(
     st.builds(
         Sampler,
-        weights=st.fixed_dictionaries({
-            "item1": weight_strategy,
-            "item2": weight_strategy,
-        }),
+        weights=st.fixed_dictionaries(
+            {
+                "item1": weight_strategy,
+                "item2": weight_strategy,
+            }
+        ),
         seed=st.one_of(
             st.floats(allow_infinity=False, allow_nan=False),
             st.text(),
@@ -142,10 +146,12 @@ def test_random_state_reset_and_set_seed(sampler: Sampler) -> None:
 @given(
     st.builds(
         Sampler,
-        weights=st.fixed_dictionaries({
-            "item1": weight_strategy,
-            "item2": weight_strategy,
-        }),
+        weights=st.fixed_dictionaries(
+            {
+                "item1": weight_strategy,
+                "item2": weight_strategy,
+            }
+        ),
         seed=st.one_of(
             st.floats(allow_infinity=False, allow_nan=False),
             st.text(),

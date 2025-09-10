@@ -124,14 +124,18 @@ class Embedder(DynamicModuleMixin):
         return cast(
             "Tensor",
             self.projections.feature(
-                stack([
-                    cat((
-                        self.embed_feature_role(feature),
-                        # recursively embed the feature's token
-                        self.embed(feature.token),
-                    ))
-                    for feature in features
-                ])
+                stack(
+                    [
+                        cat(
+                            (
+                                self.embed_feature_role(feature),
+                                # recursively embed the feature's token
+                                self.embed(feature.token),
+                            )
+                        )
+                        for feature in features
+                    ]
+                )
             ),
         )
 

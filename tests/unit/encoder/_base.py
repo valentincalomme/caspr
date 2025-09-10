@@ -14,11 +14,13 @@ from caspr.encoder import (
     in_dim=st.integers(min_value=1, max_value=64),
     out_dim=st.integers(min_value=1, max_value=64),
     num_layers=st.integers(min_value=1, max_value=3),
-    encoder_type=st.sampled_from([
-        ConvolutionalEncoder,
-        RecurrentEncoder,
-        TransformerEncoder,
-    ]),
+    encoder_type=st.sampled_from(
+        [
+            ConvolutionalEncoder,
+            RecurrentEncoder,
+            TransformerEncoder,
+        ]
+    ),
 )
 def test_initialization(
     encoder_type: type[Encoder], in_dim: int, out_dim: int, num_layers: int
@@ -37,11 +39,13 @@ def test_initialization(
     values=st.tuples(st.integers(), st.integers(), st.integers()).filter(
         lambda x: any(v < 1 for v in x)  # at least one value must be invalid
     ),
-    encoder_type=st.sampled_from([
-        ConvolutionalEncoder,
-        RecurrentEncoder,
-        TransformerEncoder,
-    ]),
+    encoder_type=st.sampled_from(
+        [
+            ConvolutionalEncoder,
+            RecurrentEncoder,
+            TransformerEncoder,
+        ]
+    ),
 )
 def test_invalid_initialization(
     encoder_type: type[Encoder], values: tuple[int, int, int]
