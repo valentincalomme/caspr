@@ -45,7 +45,7 @@ qa = [
     "mypy >= 1.17.1",
     "pre-commit>=4.3.0",
     "pyright[nodejs]>=1.1.403",
-    "ruff >= 0.12.9",
+    "ruff >= 0.13.0",
     "ty>=0.0.1a20",
 ]
 
