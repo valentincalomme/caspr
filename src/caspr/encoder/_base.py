@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import cast, override
 
-from jaxtyping import Float
 from torch import Tensor, nn
 
 
@@ -50,7 +49,5 @@ class Encoder(nn.Module, ABC):
         """The internal module used by that encoder."""
 
     @override
-    def forward(
-        self, embeddings: Float[Tensor, "batch sequence_length in_dim"]
-    ) -> Float[Tensor, "batch sequence_length out_dim"]:
+    def forward(self, embeddings: Tensor) -> Tensor:
         return cast("Tensor", self.encoder(embeddings))

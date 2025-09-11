@@ -40,15 +40,6 @@ format:
 	uv run ruff check src/ tests/ --fix --preview
 	uv run ruff format src/ tests/
 
-
-# Code quality checks
-qa:
-	uv run ruff check src/ tests/ --preview
-	uv run lint-imports
-	uv run mypy src/ tests/
-	uv run pyright
-	uv run ty check --exit-zero
-
 # Run tests and compute coverage
 test:
 	uv run pytest
@@ -56,6 +47,27 @@ test:
 # Build the documentation and break on any warnings/errors
 docs:
 	uv run mkdocs build --strict
+
+# Quality assurance checks
+qa: qa-lint qa-dependencies qa-types
+
+.PHONY: qa-lint
+# Code quality checks
+qa-lint:
+	uv run ruff check src/ tests/ --preview
+
+.PHONY: qa-dependencies
+# Dependency checks
+qa-dependencies:
+	uv run lint-imports
+	uv run deptry src/ tests/
+
+.PHONY: qa-types
+# Type checks
+qa-types:
+	uv run mypy src/ tests/
+	uv run pyright
+	uv run ty check --exit-zero
 
 .PHONY: wip-push
 wip-push:

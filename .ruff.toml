@@ -57,6 +57,10 @@ max-complexity = 5
 # `assert` statements are allowed in unit tests
 "tests/unit/**/*.py" = ["S101"]
 
+[lint.pep8-naming]
+# let pytorch lightning be imported as `import lightning as L`
+ignore-names = ["L"]
+
 [lint.pydoclint]
 ignore-one-line-docstrings = true
 

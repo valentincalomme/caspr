@@ -5,10 +5,16 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
-    rev: 0.8.16
+    rev: 0.8.17
     hooks:
       # Compile requirements
       - id: uv-lock
+
+  - repo: https://github.com/fpgmaas/deptry.git
+    rev: "0.23.1"
+    hooks:
+      - id: deptry
+        args: ["src/", "tests/"]
 
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.7
