@@ -81,7 +81,7 @@ class PreTrainedTokenizer(Tokenizer):
             # The next chunk is the intersection of all spans covering that character
             span = set.intersection(*map(set, coverage.get(idx, [set()]))).union({idx})
             # If no spans cover the character, it will default to 1-character span
-            idx += (chunk_size := 1 + max(span) - min(span))
+            idx += (chunk_size := 1 + max(span) - idx)
             yield chunk_size
 
     @override

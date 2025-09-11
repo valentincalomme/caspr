@@ -8,10 +8,11 @@ from caspr.tokenizer import PreTrainedTokenizer
 from tests.strategies.tokenizer import pre_trained_tokenizers
 
 
-@settings(max_examples=10, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=20, suppress_health_check=[HealthCheck.too_slow])
 @example(text="Č𪖤¤|9Ŀ", tokenizer=PreTrainedTokenizer("Hailay/geez-tokenizer")).via(
     "Edge case for coverage"
 )
+@example(tokenizer=PreTrainedTokenizer("facebook/blenderbot-1B-distill"), text="00")
 @given(
     tokenizer=pre_trained_tokenizers(),
     text=st.text(st.characters(blacklist_categories=["C"])),
