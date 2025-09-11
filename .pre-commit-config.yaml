@@ -32,8 +32,6 @@ repos:
       - id: check-merge-conflict
       # Checks that .toml files are valid
       - id: check-toml
-      # Checks that .xml files are valid
-      - id: check-xml
       # Checks that .yaml files are valid
       - id: check-yaml
       # Checks for debugger imports and py37+ `breakpoint()` calls in python source.
@@ -63,9 +61,11 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.13.0
     hooks:
+      # Run the formatter
+      - id: ruff-format
       # Lint the code itself
       - id: ruff-check
-        args: ["--no-fix", "--preview"]
+        args: ["--preview"]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v1.17.1
