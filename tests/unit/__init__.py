@@ -1,3 +1,5 @@
+"""Unit tests meant to run fast and validate single behaviours individually."""
+
 from packaging.version import Version, parse
 
 import caspr

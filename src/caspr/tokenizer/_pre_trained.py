@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 class PreTrainedTokenizer(Tokenizer):
     """Split text with a pre-trained Hugging Face tokenizer."""
 
-    __slots__ = ("__path", "__tokenizer")
+    __slots__ = ("__name", "__path", "__tokenizer")
 
     cache_folder = Path(".cache/tokenizers")
 
@@ -27,10 +27,12 @@ class PreTrainedTokenizer(Tokenizer):
         index: Path | None = None,
     ) -> None:
         """If `cached`, the tokenizer will be fetched from the cache, if available."""
-        self.__path = Path(
-            path
+        self.__name = Path(path)
+
+        self.__path = (
+            self.__name
             if not (
-                cached_path := self.cache_folder / Path(path).with_suffix(".json")
+                cached_path := self.cache_folder / self.__name.with_suffix(".json")
             ).exists()
             or not cached
             else cached_path
@@ -51,43 +53,40 @@ class PreTrainedTokenizer(Tokenizer):
             else HFTokenizer.from_pretrained(identifier.as_posix())
         )
 
+    @property
+    def name(self) -> Path:
+        """The name of the pre-trained tokenizer."""
+        return self.__name
+
     @override
     def chunk(self, text: str) -> Iterable[int]:
-        """Split text into contiguous spans from the tokenizer offsets.
+        """Chunks the text input using a pre-trained tokenizer."""
+        # We first compute the token-spans defined by the pre-trained tokenizer
+        spans = self.__tokenizer.encode(text).offsets
 
-        Overlapping offsets are merged. Characters not covered by the tokenizer
-        yield single-character spans. The order of spans follows the input.
-        """
-        covered: set[int] = set()
-        for idx in range(len(text)):
-            if idx in covered:
-                continue
+        # For each character in the input sentence, we define the spans that include it
+        coverage = {
+            index: covered
+            for index in range(len(text))
+            if (
+                covered := {
+                    range(start, end) for start, end in spans if start <= index < end
+                }
+            )
+        }
 
-            spans = {
-                (start, end)
-                for start, end in self.__tokenizer.encode(text).offsets
-                if start <= idx < end
-            }
-
-            # If the index isn't covered by any spans, we just use the default
-            # 1-character span to ensure full coverage
-            if len(spans) == 0:
-                yield 1
-                covered.add(idx)
-                continue
-
-            # Otherwise, we return the most specific span that isn't covered yet
-            intersection = set.intersection(
-                *[set(range(start, end)) for (start, end) in spans]
-            ).difference(covered)
-
-            covered = covered.union(intersection)
-
-            yield (1 + max(intersection) - min(intersection))
+        # We then dynamically go through the input text
+        idx = 0
+        while idx < len(text):
+            # The next chunk is the intersection of all spans covering that character
+            span = set.intersection(*map(set, coverage.get(idx, [set()]))).union({idx})
+            # If no spans cover the character, it will default to 1-character span
+            idx += (chunk_size := 1 + max(span) - min(span))
+            yield chunk_size
 
     @override
     def __repr__(self) -> str:
-        return super().__repr__() + f"[{self.__path}]"
+        return super().__repr__() + f"[{self.name}]"
 
     @staticmethod
     def supported_models() -> Iterable[PRE_TRAINED_MODELS]:

@@ -21,9 +21,9 @@ class FiLM(nn.Module):
 
     def __init__(
         self,
+        *,
         in_dim: int = 32,
         feature_dim: int = 32,
-        *,
         use_tanh_gamma: bool = True,
         initial_gamma: float = 1.0,
         initial_beta: float = 0.0,

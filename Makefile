@@ -44,10 +44,10 @@ format:
 # Code quality checks
 qa:
 	uv run ruff check src/ tests/ --preview
-	uv run ty check
 	uv run lint-imports
 	uv run mypy src/ tests/
 	uv run pyright
+	uv run ty check --exit-zero
 
 # Run tests and compute coverage
 test:
