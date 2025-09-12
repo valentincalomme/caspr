@@ -33,7 +33,11 @@ upgrade:
 .PHONY: ci format qa test docs
 
 # Run a local CI pipeline
-ci: format build qa docs test
+ci: lock format qa build docs test
+
+.PHONY: pre-commit
+pre-commit:
+	uv run pre-commit run --all-files
 
 # Formats and fixes code
 format:
@@ -59,7 +63,6 @@ qa-lint:
 .PHONY: qa-dependencies
 # Dependency checks
 qa-dependencies:
-	uv run lint-imports
 	uv run deptry src/ tests/
 
 .PHONY: qa-types

@@ -14,7 +14,6 @@
 
 # Root folder files
 !/.coveragerc
-!/.importlinter
 !/.mypy.ini
 !/.pre-commit-config.yaml
 !/.pytest.ini
