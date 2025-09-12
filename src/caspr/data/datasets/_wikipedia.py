@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, get_args, override
 
 from datasets import load_dataset
@@ -7,13 +8,41 @@ from datasets import load_dataset
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from caspr.data.utils import Language
+
 
 class Wikipedia:
     __slots__ = ("__dataset", "__language")
 
-    def __init__(self, language: LANGUAGES | str) -> None:
+    @dataclass(frozen=True, slots=True)
+    class Article:
+        id: str
+        url: str
+        title: str
+        text: str
+
+    def __init__(
+        self,
+        language: Language | LANGUAGES | str,
+        *,
+        split: Literal["train", "test"] = "train",
+        streaming: bool = False,
+    ) -> None:
         self.__language = language
-        self.__dataset = load_dataset("wikimedia/wikipedia", f"20231101.{language}")
+        self.__dataset = iter(
+            load_dataset(
+                "wikimedia/wikipedia",
+                f"20231101.{language}",
+                streaming=streaming,
+                split=split,
+            )
+        )
+
+    def sample(self) -> str:
+        data = dict(next(self.__dataset))
+        return Wikipedia.Article(
+            id=data["id"], url=data["url"], title=data["title"], text=data["text"]
+        ).title
 
     @override
     def __repr__(self) -> str:

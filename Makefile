@@ -33,7 +33,7 @@ upgrade:
 .PHONY: ci format qa test docs
 
 # Run a local CI pipeline
-ci: lock format qa build docs test
+ci: lock format qa build docs test validate-coverage
 
 .PHONY: pre-commit
 pre-commit:
@@ -47,6 +47,11 @@ format:
 # Run tests and compute coverage
 test:
 	uv run pytest
+
+.PHONY: validate-coverage
+validate-coverage:
+	coverage report --fail-under=80 --include="src/caspr/*"
+	coverage report --fail-under=100 --include="tests/*"
 
 # Build the documentation and break on any warnings/errors
 docs:

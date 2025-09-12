@@ -1,5 +1,6 @@
 import hypothesis.strategies as st
 from hypothesis import given
+from torch import rand
 
 from caspr.utils.modules import FiLM
 
@@ -19,10 +20,17 @@ def test_film(
     initial_gamma: float,
     initial_beta: float,
 ) -> None:
-    FiLM(
+    film = FiLM(
         in_dim=in_dim,
         feature_dim=feature_dim,
         use_tanh_gamma=use_tanh_gamma,
         initial_gamma=initial_gamma,
         initial_beta=initial_beta,
     )
+
+    assert film.out_dim == in_dim
+    assert film.in_dim == in_dim
+
+    output = film(rand(in_dim), rand(feature_dim))
+
+    assert tuple(output.shape) == (film.out_dim,)

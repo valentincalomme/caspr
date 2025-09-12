@@ -1,3 +1,8 @@
 [run]
 source =
-    src
+    src/caspr
+    tests
+branch = true
+
+[report]
+show_missing = true
