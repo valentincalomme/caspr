@@ -46,6 +46,11 @@ test = [
     "pytest-xdist>=3.8.0",
 ]
 
+spacy = [
+    "pip>=25.2",
+    "xx-ent-wiki-sm @ https://github.com/explosion/spacy-models/releases/download/xx_ent_wiki_sm-3.8.0/xx_ent_wiki_sm-3.8.0-py3-none-any.whl",
+]
+
 [project.urls]
 Homepage = "https://github.com/valentincalomme/caspr"
 Documentation = "https://valentincalomme.github.io/caspr/"
