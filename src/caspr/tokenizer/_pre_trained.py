@@ -8,7 +8,7 @@ from tokenizers import Tokenizer as HFTokenizer
 from ._base import Tokenizer
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
 
 class PreTrainedTokenizer(Tokenizer):
@@ -27,12 +27,12 @@ class PreTrainedTokenizer(Tokenizer):
         index: Path | None = None,
     ) -> None:
         """If `cached`, the tokenizer will be fetched from the cache, if available."""
-        self.__name = Path(path)
+        self.__name = path
 
-        self.__path = (
+        self.__path = Path(
             self.__name
             if not (
-                cached_path := self.cache_folder / self.__name.with_suffix(".json")
+                cached_path := (self.cache_folder / self.__name).with_suffix(".json")
             ).exists()
             or not cached
             else cached_path
@@ -54,9 +54,14 @@ class PreTrainedTokenizer(Tokenizer):
         )
 
     @property
-    def name(self) -> Path:
+    def name(self) -> str:
         """The name of the pre-trained tokenizer."""
-        return self.__name
+        return str(self.__name)
+
+    @property
+    def raw(self) -> HFTokenizer:
+        """The internal, raw, pre-trained tokenizer."""
+        return self.__tokenizer
 
     @override
     def chunk(self, text: str) -> Iterable[int]:
@@ -83,6 +88,10 @@ class PreTrainedTokenizer(Tokenizer):
             # If no spans cover the character, it will default to 1-character span
             idx += (chunk_size := 1 + max(span) - idx)
             yield chunk_size
+
+    @property
+    def vocabulary(self) -> Mapping[str, int]:
+        return dict(self.raw.get_vocab(with_added_tokens=False))
 
     @override
     def __repr__(self) -> str:

@@ -26,6 +26,14 @@ def test_lossless_tokenization(tokenizer: PreTrainedTokenizer, text: str) -> Non
     assert repr(tokenizer)
 
 
+@settings(max_examples=20, deadline=None)
+@given(model=st.sampled_from(list(PreTrainedTokenizer.supported_models())))
+def test_pretrained_vocabulary(model: str) -> None:
+    tokenizer = PreTrainedTokenizer(model)
+
+    assert len(tokenizer.vocabulary) > 0
+
+
 def test_caching_with_pre_trained_tokenizers() -> None:
     """Ensure that caching works with pre-trained tokenizers."""
     with tempfile.TemporaryDirectory() as temp_dir:
