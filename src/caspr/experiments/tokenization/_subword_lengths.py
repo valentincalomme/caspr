@@ -15,7 +15,7 @@ class Config(ExperimentConfig):
 
 class SubwordLengthExperiment(Experiment[Config]):
     @override
-    def run_experiment(self) -> None:
+    def run(self) -> None:
         """Investigates the length of tokens under different tokenizers."""
         results: dict[str, object] = {}
 
