@@ -13,6 +13,7 @@ dependencies = [
     "bidict >= 0.23.1",
     "datasets >= 4.0.0",
     "lightning >= 2.5.5",
+    "mlflow>=3.3.2",
     "pydantic >= 2.11.9",
     "spacy>=3.8.7",
     "tokenizers>=0.22.0",

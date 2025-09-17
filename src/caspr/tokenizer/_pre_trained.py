@@ -8,7 +8,7 @@ from tokenizers import Tokenizer as HFTokenizer
 from ._base import Tokenizer
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Iterable, Set
 
 
 class PreTrainedTokenizer(Tokenizer):
@@ -90,8 +90,10 @@ class PreTrainedTokenizer(Tokenizer):
             yield chunk_size
 
     @property
-    def vocabulary(self) -> Mapping[str, int]:
-        return dict(self.raw.get_vocab(with_added_tokens=False))
+    def vocabulary(self) -> Set[str]:
+        return set(self.raw.get_vocab(with_added_tokens=False).keys()).difference(
+            "<unk>"
+        )
 
     @override
     def __repr__(self) -> str:
@@ -147,10 +149,8 @@ PRE_TRAINED_MODELS = Literal[
     "gpt2-large",
     "gpt2-medium",
     "gpt2",
-    "Hailay/geez-tokenizer",
     "helmo/code-search-net-multilang-tokenizer",
     "if001/sentencepiece_ja",
-    "InterwebAlchemy/PGNTokenizer",
     "ldilov/llama2-bg-tokenizer",
     "LocalDoc/az-en-unigram-tokenizer-50k",
     "loim/whiff-tokenizer-12k",
@@ -160,9 +160,6 @@ PRE_TRAINED_MODELS = Literal[
     "metythorn/xlm-roberta-tokenizer-50k",
     "microsoft/layoutlm-base-uncased",
     "microsoft/layoutlm-large-uncased",
-    "mishmish66/throwing_fast",
-    "mishmish66/trying-fast",
-    "mrcha033/YunMin-tokenizer-96k",
     "nilq/baby-tokenizer-uncased",
     "nilq/baby-tokenizer",
     "Noctiro/Randeng-T5-784M-MultiTask-Chinese-with-tokenizer-json",
@@ -172,7 +169,6 @@ PRE_TRAINED_MODELS = Literal[
     "openai/clip-vit-large-patch14",
     "Ornaments/72k-Bilingual-BBPE-TK-SPM-Identity",
     "Ornaments/72k-TK-BBPE-HF",
-    "physical-intelligence/fast",
     "pszemraj/claude-tokenizer-mlm",
     "pszemraj/sail-slimpajama-6B-32768-BPE-tokenizer",
     "radlab/polish-fast-tokenizer",

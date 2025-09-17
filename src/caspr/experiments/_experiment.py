@@ -1,68 +1,46 @@
-import traceback
-from abc import ABC, abstractmethod
-from datetime import UTC, datetime
-from pathlib import Path
-from types import TracebackType
-from typing import ClassVar, Self, final, override
+from __future__ import annotations
 
-from caspr.data.models import ExperimentConfig, RunData
+import traceback as traceback_module
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Self, final
+
+import mlflow
+
 from caspr.utils.regex import camel_to_snake
 
+from ._utils import DEFAULT_URI
 
-class Experiment[C: ExperimentConfig = ExperimentConfig](ABC):
-    """Object used to define experiments."""
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from types import TracebackType
 
-    __slots__ = ("__config", "__directory", "__results_dir", "__start")
-    base_dir: ClassVar[Path] = Path("data/experiments")
 
-    def __init__(self, config: C, *, directory: Path | None = None) -> None:
-        self.__config = config
-        self.__directory = directory
-        self.__results_dir: Path | None = None
-        self.__start: datetime | None = None
+class Experiment(ABC):
+    """Object containing code used to run an experiment."""
 
-    @property
-    def config(self) -> C:
-        """The experiment's configuration."""
-        return self.__config
+    __slots__ = ("__name", "__run_name", "__tags", "__tracking_uri")
 
-    @property
-    def data_dir(self) -> Path:
-        """Path to use when storing experiment results."""
-        return self.base_dir / str(self).lstrip("/")
-
-    @property
-    def results_dir(self) -> Path:
-        """The directory where the experiment's results are stored."""
-        if self.__results_dir is None:
-            self.__results_dir = self.data_dir / self.start.strftime(
-                "%Y-%m-%d_%H-%M-%S"
-            )
-        return self.__results_dir
-
-    @property
-    def start(self) -> datetime:
-        """The time at which the experiment started."""
-        if self.__start is None:
-            self.__start = datetime.now(UTC)
-        return self.__start
-
-    @override
-    def __repr__(self) -> str:
-        full_name = camel_to_snake(type(self).__name__)
-        if self.__directory is not None:
-            full_name = str(
-                Path(full_name)
-                / self.__directory.relative_to(self.__directory.anchor or ".")
-            )
-        return camel_to_snake(full_name)
+    def __init__(
+        self,
+        *,
+        run_name: str | None = None,
+        tracking_uri: str | None = None,
+        name: str | None = None,
+        tags: Mapping[str, object] | None = None,
+    ) -> None:
+        self.__run_name = run_name
+        self.__tracking_uri = tracking_uri or DEFAULT_URI
+        self.__name = name or camel_to_snake(type(self).__name__)
+        self.__tags = {} if tags is None else dict(tags)
 
     def __enter__(self) -> Self:
-        """Initialize the directories linked to that experiment."""
-        self.results_dir.mkdir()
+        """Sets up an MLFlow experiment."""
+        mlflow.set_tracking_uri(self.__tracking_uri)
+        mlflow.set_experiment(self.__name)
+        mlflow.start_run(run_name=self.__run_name)
 
-        with (self.results_dir / "config.json").open("w", encoding="utf-8") as file:
-            file.write(self.config.model_dump_json())
+        if self.__tags is not None:
+            mlflow.set_tags(self.__tags)
 
         return self
 
@@ -70,33 +48,42 @@ class Experiment[C: ExperimentConfig = ExperimentConfig](ABC):
         self,
         exc_type: type[BaseException] | None,
         exc_value: BaseException | None,
-        _traceback: TracebackType | None,
+        traceback: TracebackType | None,
     ) -> None:
-        """Validates the results and stores the exception if needed."""
-        if not self.results_dir.exists():
-            msg = "results_dir is not set or doesn't exist."
-            raise ValueError(msg)
+        """Gracefully handles failure, should it occur, otherwise end the run."""
+        if exc_type is not None:
+            mlflow.set_tag("error_type", exc_type.__name__)
+            if exc_value is not None:
+                mlflow.set_tag("error_msg", str(exc_value))
+                if traceback is not None:
+                    mlflow.log_text(
+                        "".join(
+                            traceback_module.format_exception(
+                                exc_type, exc_value, traceback
+                            )
+                        ),
+                        "traceback.txt",
+                    )
 
-        if self.__start is None:
-            msg = "self.__start may not be None"
-            raise ValueError(msg)
-
-        with (self.results_dir / "errors.log").open("a", encoding="utf-8") as file:
-            traceback.print_exception(exc_type, exc_value, _traceback, file=file)
-
-        with (self.results_dir / "run_data.json").open("w", encoding="utf-8") as file:
-            file.write(
-                RunData(
-                    start=self.start, duration=datetime.now(UTC) - self.start
-                ).model_dump_json()
-            )
-
-    @final
-    def run_experiment(self) -> None:
-        """Running the experiment with a clean setup and teardown."""
-        with self as experiment:
-            experiment.run()
+            if exc_type is KeyboardInterrupt:
+                mlflow.end_run("KILLED")
+            else:
+                mlflow.end_run("FAILED")
+        else:
+            mlflow.end_run("FINISHED")
 
     @abstractmethod
     def run(self) -> None:
-        """Defines what the experiment will do."""
+        """Defines what needs to happen within the experiment."""
+        return
+
+    @final
+    def run_experiment(self, name: str | None = None) -> None:
+        """Launches a run of the experiment under a specific name."""
+        previous = self.__run_name
+        self.__run_name = name if name is not None else self.__run_name
+        try:
+            with self as experiment:
+                experiment.run()
+        finally:
+            self.__run_name = previous
