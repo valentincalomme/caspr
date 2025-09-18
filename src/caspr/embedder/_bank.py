@@ -13,8 +13,6 @@ if TYPE_CHECKING:
 
 
 class EmbeddingBank(DynamicModuleMixin):
-    __slots__ = ("__dim", "__mapping", "__optimizer", "__tables")
-
     def __init__(self, dim: int) -> None:
         super().__init__()
 

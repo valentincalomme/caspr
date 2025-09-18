@@ -17,8 +17,6 @@ if TYPE_CHECKING:
 class FiLM(nn.Module):
     """Feature-wise Linear Modulation."""
 
-    __slots__ = ("__feature_dim", "__in_dim", "__layer", "__use_tanh_gamma")
-
     def __init__(
         self,
         *,

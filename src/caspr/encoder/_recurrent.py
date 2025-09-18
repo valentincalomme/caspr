@@ -12,8 +12,6 @@ from ._base import Encoder
 class RecurrentEncoder(Encoder):
     """Encoder based on a recurrent neural network (RNN)."""
 
-    __slots__ = ("__encoder", "__in_dim", "__out_dim")
-
     defaults: ClassVar[Args] = {"bidirectional": True, "dropout": 0.0, "bias": True}
 
     def __init__(

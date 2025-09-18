@@ -14,6 +14,8 @@ from caspr.tokenizer import PRE_TRAINED_MODELS, PreTrainedTokenizer
 class VocabularyExperiment(Experiment):
     """The experiment analyzes the vocabulary of various tokenizers."""
 
+    __slots__ = ("__tokenizer",)
+
     def __init__(self, tokenizer: PRE_TRAINED_MODELS) -> None:
         super().__init__(run_name=tokenizer)
         self.__tokenizer = tokenizer

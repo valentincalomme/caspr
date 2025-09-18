@@ -24,15 +24,6 @@ class ReservedEmbeddings(TypedDict):
 class EmbeddingTable(DynamicModuleMixin):
     """Dynamic embedding table matching strings to embeddings."""
 
-    __slots__ = (
-        "__dim",
-        "__mapping",
-        "__max_size",
-        "__optimizer",
-        "__reserved",
-        "__table",
-    )
-
     def __init__(self, dim: int = 32, *, max_size: int | None = None) -> None:
         super().__init__()
 

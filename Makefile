@@ -63,6 +63,7 @@ qa: qa-lint qa-dependencies qa-types
 .PHONY: qa-lint
 # Code quality checks
 qa-lint:
+	uv run slotscheck src/
 	uv run ruff check src/ tests/ --preview
 
 .PHONY: qa-dependencies

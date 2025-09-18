@@ -10,8 +10,6 @@ from ._base import Encoder
 class TransformerEncoder(Encoder):
     """Encoder based on a transformer network."""
 
-    __slots__ = ("__encoder", "__in_dim", "__out_dim")
-
     defaults: ClassVar[Args] = {
         "bias": True,
         "dropout": 0.0,

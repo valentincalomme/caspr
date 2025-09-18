@@ -9,7 +9,7 @@ from ._base import Tokenizer
 class RandomTokenizer(RandomMixin, Tokenizer):
     """A random tokenizer splits text into substrings of random lengths."""
 
-    __slots__ = ("__initial_random_state", "__max_length", "__min_length", "__rnd")
+    __slots__ = ("__max_length", "__min_length")
 
     def __init__(
         self, max_length: int, min_length: int = 1, seed: float | str | None = None

@@ -1,7 +1,7 @@
 [project]
 
 name = "caspr"
-version = "0.0.3"
+version = "0.0.4"
 description = "Towards a more natural understanding of language."
 authors = [{ name = "Valentin Calomme", email = "dev@valentincalomme.com" }]
 license = "MIT"
@@ -15,7 +15,6 @@ dependencies = [
     "lightning >= 2.5.5",
     "mlflow>=3.3.2",
     "pydantic >= 2.11.9",
-    "spacy>=3.8.7",
     "tokenizers>=0.22.0",
     "torch>=2.8.0",
 ]
@@ -25,7 +24,6 @@ dependencies = [
 dev = [
     { include-group = "docs" },
     { include-group = "qa" },
-    { include-group = "spacy" },
     { include-group = "test" },
 
 ]
@@ -38,12 +36,8 @@ qa = [
     "pre-commit>=4.3.0",
     "pyright[nodejs]>=1.1.405",
     "ruff >= 0.13.0",
+    "slotscheck>=0.19.1",
     "ty>=0.0.1a20",
-]
-
-spacy = [
-    "pip>=25.2",
-    "xx-ent-wiki-sm @ https://github.com/explosion/spacy-models/releases/download/xx_ent_wiki_sm-3.8.0/xx_ent_wiki_sm-3.8.0-py3-none-any.whl",
 ]
 
 test = [

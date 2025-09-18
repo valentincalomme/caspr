@@ -12,8 +12,6 @@ from ._base import Encoder
 class ConvolutionalEncoder(Encoder):
     """Encoder based on a convolutional neural network (CNN)."""
 
-    __slots__ = ("__encoder", "__in_dim", "__out_dim")
-
     defaults: ClassVar[Args] = {"bias": True, "groups": 1}
 
     def __init__(

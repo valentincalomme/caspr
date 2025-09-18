@@ -7,8 +7,6 @@ from torch import Tensor, nn
 class Encoder(nn.Module, ABC):
     """Task-agnostic encoder."""
 
-    __slots__ = ("__in_dim", "__num_layers", "__out_dim")
-
     def __init__(self, *, in_dim: int, out_dim: int, num_layers: int = 1) -> None:
         super().__init__()
 

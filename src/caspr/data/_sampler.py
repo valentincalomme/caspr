@@ -8,7 +8,7 @@ from caspr.utils.mixins import RandomMixin
 class Sampler[T: Hashable = str](RandomMixin):
     """A sampler object can return objects given particular sampling items."""
 
-    __slots__ = ("__initial_random_state", "__rnd", "__weights")
+    __slots__ = ("__weights",)
 
     def __init__(
         self,

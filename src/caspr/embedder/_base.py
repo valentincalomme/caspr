@@ -19,14 +19,6 @@ if TYPE_CHECKING:
 class Embedder(DynamicModuleMixin):
     """Embedder combining a token's key, value and features with a transformer layer."""
 
-    __slots__ = (
-        "__attention",
-        "__bank",
-        "__dimensions",
-        "__optimizer",
-        "__projections",
-    )
-
     def __init__(
         self,
         *,
@@ -153,8 +145,6 @@ class Embedder(DynamicModuleMixin):
 
     class Projections(nn.Module):
         """Dimensions used in the moduel."""
-
-        __slots__ = ("__feature", "__output", "__token")
 
         @property
         def token(self) -> nn.Module:

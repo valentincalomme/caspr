@@ -10,8 +10,6 @@ class DynamicModuleMixin(nn.Module):
     are being tracked by the optimizer and are therefore being trained as well.
     """
 
-    __slots__ = ("__optimizer",)
-
     def __init__(self, *args: object, **kwargs: object) -> None:
         self.__optimizer: optim.Optimizer | None = None
         super().__init__(*args, **kwargs)

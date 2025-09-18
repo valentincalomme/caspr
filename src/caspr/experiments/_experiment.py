@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import traceback as traceback_module
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Self, final
+from typing import TYPE_CHECKING, Self, TypedDict, Unpack, final
 
 import mlflow
 
@@ -15,23 +15,28 @@ if TYPE_CHECKING:
     from types import TracebackType
 
 
+class Config(TypedDict, total=False):
+    run_name: str
+    tracking_uri: str
+    name: str
+    tags: Mapping[str, object]
+
+
 class Experiment(ABC):
     """Object containing code used to run an experiment."""
 
-    __slots__ = ("__name", "__run_name", "__tags", "__tracking_uri")
+    __slots__ = (
+        "__name",
+        "__run_name",
+        "__tags",
+        "__tracking_uri",
+    )
 
-    def __init__(
-        self,
-        *,
-        run_name: str | None = None,
-        tracking_uri: str | None = None,
-        name: str | None = None,
-        tags: Mapping[str, object] | None = None,
-    ) -> None:
-        self.__run_name = run_name
-        self.__tracking_uri = tracking_uri or DEFAULT_URI
-        self.__name = name or camel_to_snake(type(self).__name__)
-        self.__tags = {} if tags is None else dict(tags)
+    def __init__(self, **config: Unpack[Config]) -> None:
+        self.__run_name = config.get("run_name")
+        self.__tracking_uri = config.get("tracking_uri", DEFAULT_URI)
+        self.__name = config.get("name", camel_to_snake(type(self).__name__))
+        self.__tags = dict(config.get("tags", {}))
 
     def __enter__(self) -> Self:
         """Sets up an MLFlow experiment."""
