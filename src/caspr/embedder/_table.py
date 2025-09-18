@@ -2,16 +2,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self, TypedDict, cast, override
 
-from bidict import bidict
 from torch import nn, normal, rand_like
 
 from caspr.utils.mixins import DynamicModuleMixin
 from caspr.utils.randomness import seeded_vector
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, MutableMapping
 
-    from bidict import MutableBidirectionalMapping
     from torch import Tensor
 
 
@@ -36,7 +34,7 @@ class EmbeddingTable(DynamicModuleMixin):
             raise ValueError(msg)
 
         self.__dim = dim
-        self.__mapping: MutableBidirectionalMapping[str, str] = bidict()
+        self.__mapping: MutableMapping[str, str] = {}
         self.__max_size = max_size
 
         self.__reserved = nn.ParameterDict(
@@ -52,10 +50,8 @@ class EmbeddingTable(DynamicModuleMixin):
     @property
     def embeddings(self) -> Mapping[str, Tensor]:
         """Provide an accessible view of the embeddings in the table."""
-        return {
-            self.__mapping.inverse[key]: embedding
-            for key, embedding in self.__table.items()
-        }
+        inverse = {v: k for k, v in self.__mapping.items()}
+        return {inverse[key]: embedding for key, embedding in self.__table.items()}
 
     @property
     def out_dim(self) -> int:

@@ -10,7 +10,6 @@ readme = "README.md"
 requires-python = ">= 3.13"
 
 dependencies = [
-    "bidict >= 0.23.1",
     "datasets >= 4.0.0",
     "lightning >= 2.5.5",
     "mlflow>=3.3.2",

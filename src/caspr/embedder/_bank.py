@@ -1,7 +1,6 @@
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Self, cast, override
 
-from bidict import bidict
 from torch import Tensor, nn
 
 from caspr.utils.mixins import DynamicModuleMixin
@@ -9,7 +8,7 @@ from caspr.utils.mixins import DynamicModuleMixin
 from ._table import EmbeddingTable
 
 if TYPE_CHECKING:
-    from bidict import MutableBidirectionalMapping
+    from collections.abc import MutableMapping
 
 
 class EmbeddingBank(DynamicModuleMixin):
@@ -22,7 +21,7 @@ class EmbeddingBank(DynamicModuleMixin):
 
         self.__dim = dim
         self.__tables = nn.ModuleDict()
-        self.__mapping: MutableBidirectionalMapping[str, str] = bidict()
+        self.__mapping: MutableMapping[str, str] = {}
 
     @property
     def out_dim(self) -> int:
@@ -32,8 +31,9 @@ class EmbeddingBank(DynamicModuleMixin):
     @property
     def tables(self) -> Mapping[str, EmbeddingTable]:
         """Provide an accessible view of the tables in the bank."""
+        inverse = {v: k for k, v in self.__mapping.items()}
         return {
-            self.__mapping.inverse[key]: cast("EmbeddingTable", table)
+            inverse[key]: cast("EmbeddingTable", table)
             for key, table in self.__tables.items()
         }
 
