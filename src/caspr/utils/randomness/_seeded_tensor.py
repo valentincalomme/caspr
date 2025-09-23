@@ -1,10 +1,16 @@
+from __future__ import annotations
+
 import hashlib
+from typing import TYPE_CHECKING
 
-from torch import Generator, Tensor, randn
+from torch import Generator, randn
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 
-def seeded_vector(key: str, dim: int) -> Tensor:
-    """Return a random vector seeded by a string."""
+def seeded_tensor(key: str, dim: int) -> Tensor:
+    """Return a random tensor seeded by a string."""
     if dim < 0:
         msg = "Invalid dim: must be strictly positive"
         raise ValueError(msg)

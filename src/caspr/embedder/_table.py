@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Self, TypedDict, cast, override
 from torch import nn, normal, rand_like
 
 from caspr.utils.mixins import DynamicModuleMixin
-from caspr.utils.randomness import seeded_vector
+from caspr.utils.randomness._seeded_tensor import seeded_tensor
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, MutableMapping
@@ -78,7 +78,7 @@ class EmbeddingTable(DynamicModuleMixin):
         """Return the embedding for that item, add the item to the table if needed."""
         if self.add(item).contains(item):
             return self.embeddings[item]
-        return self.reserved["oov"].add(1e-3 * seeded_vector(item, dim=self.out_dim))
+        return self.reserved["oov"].add(1e-3 * seeded_tensor(item, dim=self.out_dim))
 
     def contains(self, item: str) -> bool:
         """Whether the table contains a particular item."""

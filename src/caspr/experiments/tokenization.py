@@ -17,6 +17,7 @@ class VocabularyExperiment(Experiment):
     __slots__ = ("__tokenizer",)
 
     def __init__(self, tokenizer: PRE_TRAINED_MODELS) -> None:
+        """Defines an experiment based on a particular pre-trained tokenizer."""
         super().__init__(run_name=tokenizer)
         self.__tokenizer = tokenizer
 

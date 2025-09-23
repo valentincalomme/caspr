@@ -5,13 +5,15 @@ from typing import TYPE_CHECKING, Literal, get_args, override
 
 from datasets import load_dataset
 
+from caspr.utils.mixins import RandomMixin
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from caspr.data.utils import Language
 
 
-class Wikipedia:
+class Wikipedia(RandomMixin):
     __slots__ = ("__dataset", "__language")
 
     @dataclass(frozen=True, slots=True)
@@ -26,23 +28,16 @@ class Wikipedia:
         language: Language | LANGUAGES | str,
         *,
         split: Literal["train", "test"] = "train",
-        streaming: bool = False,
+        seed: float | str | bytes | bytearray | None = None,
     ) -> None:
-        self.__language = language
-        self.__dataset = iter(
-            load_dataset(
-                "wikimedia/wikipedia",
-                f"20231101.{language}",
-                streaming=streaming,
-                split=split,
-            )
-        )
+        super().__init__(seed=seed)
 
-    def sample(self) -> str:
-        data = dict(next(self.__dataset))
-        return Wikipedia.Article(
-            id=data["id"], url=data["url"], title=data["title"], text=data["text"]
-        ).title
+        self.__language = language
+        self.__dataset = load_dataset(
+            "wikimedia/wikipedia",
+            f"20231101.{language}",
+            split=split,
+        )
 
     @override
     def __repr__(self) -> str:
