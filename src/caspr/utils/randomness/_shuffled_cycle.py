@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import hashlib
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Self, override
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
 
 class ShuffledCycle:
-    """Infinite stream of integers in [0, n).
+    """Infinite stream of uniformally distributed integers in [0, n).
 
     Each epoch yields a permutation of [0, n) with O(1) memory.
     Construction: Feistel PRP over 2**width with cycle-walking.
@@ -34,21 +34,25 @@ class ShuffledCycle:
             msg = (
                 f"{_minimum_rounds} is the theoretical minimum to reach"
                 " provable pseudorandomness."
-                " See: https://en.wikipedia.org/wiki/Feistel_cipher"
+                " See: https://en.wikipedia.org/wiki/Feistel_cipher for more details."
             )
             raise ValueError(msg)
 
-        self.__n = n
-        self.__seed = seed
-        self.__rounds = rounds
+        self.__n = int(n)
+        self.__seed = int(seed)
+        self.__rounds = int(rounds)
         self.__width = max(1, (n - 1).bit_length())
-        self.__epoch = 0
-        self.__items_seen_in_epoch = 0
 
-    @property
-    def n(self) -> int:
-        """The number of integers being returned in the range: [0, n)."""
-        return self.__n
+        self.reset_counters()
+
+    def __iter__(self) -> Iterator[int]:
+        """Allows the object itself to be used as an iterator."""
+        return self.stream()
+
+    @override
+    def __repr__(self) -> str:
+        """Representation showing the range of the cycle."""
+        return type(self).__name__ + f"[0, {self.n})"
 
     @property
     def epoch(self) -> int:
@@ -60,11 +64,19 @@ class ShuffledCycle:
         """How many items have been produced in the current epoch."""
         return self.__items_seen_in_epoch
 
-    def __iter__(self) -> Iterator[int]:
-        return self.stream()
+    @property
+    def n(self) -> int:
+        """The number of integers being returned in the range: [0, n)."""
+        return self.__n
+
+    def reset_counters(self) -> Self:
+        """Reset the epoch counters to zero."""
+        self.__epoch = 0
+        self.__items_seen_in_epoch = 0
+        return self
 
     def stream(self) -> Iterator[int]:
-        """Infinite iterator. Each block of n is a permutation of [0, n)."""
+        """Infinite iterator. Each block of n is a random permutation of [0, n)."""
         while True:
             keys = self.__round_keys(
                 self.__seed, self.__epoch, self.__rounds, self.__width
@@ -98,8 +110,8 @@ class ShuffledCycle:
         left = (x >> right_bits) & lmask
         right = x & rmask
 
-        for k in keys:
-            f = self.__round_function(right, k, left_bits)
+        for key in keys:
+            f = self.__round_function(right, key, left_bits)
             left, right = right, (left ^ f) & rmask
 
         return ((left & rmask) << right_bits) | (right & rmask)
@@ -118,7 +130,7 @@ class ShuffledCycle:
         """Derive per-epoch round keys deterministically."""
         keys: list[int] = []
         golden: Final[int] = 0x9E3779B97F4A7C15
-        """64-bit “golden ratio” multiplier"""
+        """64-bit “golden ratio” multiplier used for Fibonacci hashing."""
 
         base = (
             (seed & ((1 << 64) - 1))
