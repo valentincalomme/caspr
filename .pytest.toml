@@ -1,24 +1,25 @@
-
 [pytest]
 # https://docs.pytest.org/en/8.3.x/reference/customize.html#pyproject-toml
 
-addopts =
-    --cov
-    --strict-markers
+addopts = [
+    "--cov",
     # Only built-in markers and markers defined in this configuration file are allowed
     # https://docs.pytest.org/en/8.3.x/reference/reference.html#confval-markers
-    --numprocesses auto
+    "--strict-markers",
     # Enables parallelism with `pytest-xdist`
     # https://pytest-xdist.readthedocs.io/en/stable/distribution.html
+    "--numprocesses",
+    "auto",
+]
 
-python_files = *.py
 # Allows all python files within the test folder to be searched for tests
 # https://docs.pytest.org/en/stable/reference/reference.html#confval-python_files
+python_files = ["*.py"]
 
-testpaths = tests
 # Define the directory where tests are located. Speeds up test discovery.
 # https://docs.pytest.org/en/stable/reference/reference.html#confval-testpaths
+testpaths = ["tests"]
 
-xfail_strict = true
 # Tests marked as `xfail` should actually fail for the test suite to "pass"
 # https://docs.pytest.org/en/8.3.x/reference/reference.html#confval-xfail_strict
+xfail_strict = true

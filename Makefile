@@ -26,9 +26,7 @@ lock:
 upgrade:
 	uv lock --upgrade
 	make install
-	@if ! git diff --exit-code --quiet uv.lock; then \
-		uv run pre-commit autoupdate; \
-		fi
+	uv run pre-commit autoupdate
 
 .PHONY: ci format qa test docs
 

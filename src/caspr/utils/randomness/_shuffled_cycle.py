@@ -30,9 +30,9 @@ class ShuffledCycle:
         if n <= 0:
             msg = "n must be > 0"
             raise ValueError(msg)
-        if rounds < (_minimum_rounds := 4):
+        if rounds < (minimum_rounds := 4):
             msg = (
-                f"{_minimum_rounds} is the theoretical minimum to reach"
+                f"{minimum_rounds} rounds is the theoretical minimum to reach"
                 " provable pseudorandomness."
                 " See: https://en.wikipedia.org/wiki/Feistel_cipher for more details."
             )
@@ -138,10 +138,10 @@ class ShuffledCycle:
             ^ (width << 32)
         )
 
-        for _round in range(rounds):
+        for current_round in range(rounds):
             h = hashlib.blake2s(digest_size=8)
             h.update(base.to_bytes(16, "big", signed=False))
-            h.update(_round.to_bytes(4, "big"))
+            h.update(current_round.to_bytes(4, "big"))
             key = int.from_bytes(h.digest(), "big")
             keys.append(key)
             base ^= key

@@ -1,13 +1,6 @@
 fail_fast: true
 
 repos:
-  # Validating the Makefile should happen first since other hooks depend on it
-  - repo: https://github.com/mrtazz/checkmake.git
-    rev: 0.2.2
-    hooks:
-      # Validate the makefile
-      - id: checkmake
-
   # Run local commands defined in the makefile
   - repo: local
     hooks:
@@ -77,7 +70,7 @@ repos:
         args: ["--markdown-linebreak-ext", "md"]
 
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.8
+    rev: v1.7.10
     hooks:
       # Lint github actions configuration files
       - id: actionlint

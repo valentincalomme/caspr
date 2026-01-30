@@ -16,7 +16,7 @@
 !/.coveragerc
 !/.mypy.ini
 !/.pre-commit-config.yaml
-!/.pytest.ini
+!/.pytest.toml
 !/.ruff.toml
 !/LICENSE
 !/Makefile

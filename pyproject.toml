@@ -52,5 +52,5 @@ Documentation = "https://valentincalomme.github.io/caspr/"
 Repository = "https://github.com/valentincalomme/caspr"
 
 [build-system]
-requires = ["uv_build>=0.9.8"]
+requires = ["uv_build>=0.9.25"]
 build-backend = "uv_build"
