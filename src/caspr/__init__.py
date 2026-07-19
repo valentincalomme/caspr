@@ -2,7 +2,7 @@
 
 from importlib.metadata import version
 
-from .data import Feature, Token
+from caspr.data import Feature, Token
 
 __all__ = ("Feature", "Token")
 

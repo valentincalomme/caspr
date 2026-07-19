@@ -1,7 +1,12 @@
-from abc import ABC, abstractmethod
-from typing import cast, override
+from __future__ import annotations
 
-from torch import Tensor, nn
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, cast, override
+
+from torch import nn
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 
 class Encoder(nn.Module, ABC):

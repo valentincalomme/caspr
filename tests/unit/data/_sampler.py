@@ -1,12 +1,17 @@
+from __future__ import annotations
+
 import math
 from collections import Counter
-from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import given, note
 from hypothesis import strategies as st
 
 from caspr.data import Sampler
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 weight_strategy = st.floats(min_value=0.0, allow_nan=False, allow_infinity=False)
 
@@ -71,12 +76,10 @@ def test_invalid_initialization__empty_items() -> None:
 @given(
     st.builds(
         Sampler,
-        weights=st.fixed_dictionaries(
-            {
-                "item1": weight_strategy,
-                "item2": weight_strategy,
-            }
-        ),
+        weights=st.fixed_dictionaries({
+            "item1": weight_strategy,
+            "item2": weight_strategy,
+        }),
         seed=st.one_of(
             st.floats(allow_infinity=False, allow_nan=False),
             st.text(),
@@ -118,12 +121,10 @@ def test_weights_mapping_is_copied_on_init(weights: tuple[float, float]) -> None
 @given(
     st.builds(
         Sampler,
-        weights=st.fixed_dictionaries(
-            {
-                "item1": weight_strategy,
-                "item2": weight_strategy,
-            }
-        ),
+        weights=st.fixed_dictionaries({
+            "item1": weight_strategy,
+            "item2": weight_strategy,
+        }),
         seed=st.one_of(
             st.floats(allow_infinity=False, allow_nan=False),
             st.text(),
@@ -146,12 +147,10 @@ def test_random_state_reset_and_set_seed(sampler: Sampler) -> None:
 @given(
     st.builds(
         Sampler,
-        weights=st.fixed_dictionaries(
-            {
-                "item1": weight_strategy,
-                "item2": weight_strategy,
-            }
-        ),
+        weights=st.fixed_dictionaries({
+            "item1": weight_strategy,
+            "item2": weight_strategy,
+        }),
         seed=st.one_of(
             st.floats(allow_infinity=False, allow_nan=False),
             st.text(),

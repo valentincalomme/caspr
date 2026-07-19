@@ -1,3 +1,5 @@
+"""Hypothesis strategies for tokenizers."""
+
 from hypothesis import strategies as st
 
 from caspr.tokenizer import (
@@ -51,14 +53,21 @@ def random_tokenizers() -> st.SearchStrategy[RandomTokenizer]:
 
 def pre_trained_tokenizers(top_n: int = -1) -> st.SearchStrategy[PreTrainedTokenizer]:
     """Sample pre-trained tokenizers."""
+
+    def _cache_size(path: str) -> float:
+        # Prefer models already present in cache; missing files go last.
+        try:
+            return (
+                (PreTrainedTokenizer.cache_folder / path)
+                .with_suffix(".json")
+                .stat()
+                .st_size
+            )
+        except FileNotFoundError:
+            return float("inf")
+
     supported_models = st.sampled_from(
-        sorted(
-            PreTrainedTokenizer.supported_models(),
-            key=lambda path: (PreTrainedTokenizer.cache_folder / path)
-            .with_suffix(".json")
-            .stat()
-            .st_size,
-        )[:top_n]
+        sorted(PreTrainedTokenizer.supported_models(), key=_cache_size)[: max(0, top_n)]
     )
 
     cache: dict[str, PreTrainedTokenizer] = {}

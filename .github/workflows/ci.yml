@@ -4,12 +4,10 @@ on:
     branches:
       - main
       - "releases/**"
-
   pull_request:
     branches:
       - main
       - "releases/**"
-
 jobs:
   ci:
     strategy:
@@ -22,30 +20,23 @@ jobs:
           - "3.13"
         uv-version:
           - "0.9.25"
-
     runs-on: ${{ matrix.os }}-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
       - name: Install uv ${{ matrix.uv-version }}
         uses: astral-sh/setup-uv@v6
         with:
           version: ${{ matrix.uv-version }}
           enable-cache: true
           cache-dependency-glob: "uv.lock"
-
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
-
       - name: Install dependencies
         run: make install
-
       - name: Run QA
         run: make qa
-
       - name: Run tests
         run: make test

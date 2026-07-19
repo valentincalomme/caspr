@@ -1,14 +1,22 @@
+"""Tokenization experiments."""
+
+from __future__ import annotations
+
 import itertools
 import math
 import statistics as stats
 from collections import defaultdict
-from collections.abc import Iterable, Set
-from typing import override
+from typing import TYPE_CHECKING, override
 
 import mlflow
 
 from caspr.experiments import Experiment, Metric
-from caspr.tokenizer import PRE_TRAINED_MODELS, PreTrainedTokenizer
+from caspr.tokenizer import PreTrainedTokenizer
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Set
+
+    from caspr.tokenizer import PRE_TRAINED_MODELS
 
 
 class VocabularyExperiment(Experiment):
@@ -33,12 +41,10 @@ class VocabularyExperiment(Experiment):
             "vocabulary.txt",
         )
 
-        for metric in itertools.chain.from_iterable(
-            (
-                self.__basic_analysis(tokenizer.vocabulary),
-                self.__substring_analysis(tokenizer.vocabulary),
-            )
-        ):
+        for metric in itertools.chain.from_iterable((
+            self.__basic_analysis(tokenizer.vocabulary),
+            self.__substring_analysis(tokenizer.vocabulary),
+        )):
             mlflow.log_metric(**metric)
 
     @staticmethod

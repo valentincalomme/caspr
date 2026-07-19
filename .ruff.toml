@@ -1,72 +1,61 @@
-
-# https://docs.astral.sh/ruff/configuration/
+# See: https://docs.astral.sh/ruff/configuration/
 
 [format]
-docstring-code-format = true
-# Code in docstrings should also be formatted
+docstring-code-format = true # Code in docstrings should also be formatted
 
 [lint]
-select = ["ALL"]
-# By default, we want all rules to be enabled
+select = ["ALL"] # By default, all rules to be enabled
 
 ignore = [
-    # No copyright notice required in this application
-    "CPY",
-    # Docstrings in these places are welcome, but not required
-    "D100", # in public module
-    # Pseudo-random generators aren't a security risk for this application
-    "S311",
-    # Compatibility with the formatter and how it handles commas
-    "COM812",
-    # Enforce explicit boolean checks on strings,
-    "PLC1901",
-    # Allow the use of `collections.abc.Set` without being aliased
-    "PYI025",
-    # Avoid clashes with jaxtyping and how its annotations are defined
-    "F722",
+  # No copyright notice required
+  "missing-copyright-notice",
+  # Pseudo-random generators are allowed
+  "suspicious-non-cryptographic-random-usage",
+  # Allow the use of `collections.abc.Set` without being aliased
+  "unaliased-collections-abc-set-import",
+
+  # Ensures compatibility between the ruff formatter and linter
+  # See: https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
+  "avoidable-escaped-quote",
+  "bad-quotes-docstring",
+  "bad-quotes-inline-string",
+  "bad-quotes-multiline-string",
+  "docstring-tab-indentation",
+  "incorrect-blank-line-before-class",
+  "indentation-with-invalid-multiple-comment",
+  "indentation-with-invalid-multiple",
+  "missing-trailing-comma",
+  "multi-line-implicit-string-concatenation",
+  "over-indented",
+  "prohibited-trailing-comma",
+  "tab-indentation",
+  "triple-single-quotes",
+  "unnecessary-escaped-quote",
 ]
 
-# Most of these "unfixable" fixes are still considered errors, but having them being
-# fixable would lead to a diminished developer experience
 unfixable = [
-    "ERA001",
-    # Don't accidentally delete commented-code on save
-    # https://docs.astral.sh/ruff/rules/commented-out-code/
-    "F841",
-    # Don't accidentally delete a variable on save
-    # https://docs.astral.sh/ruff/rules/unused-variable/
-    "F401",
-    # Don't accidentally delete an import on save
-    # https://docs.astral.sh/ruff/rules/unused-import/
-    "RUF100",
-    # Don't accidentally delete a noqa statement
-    # https://docs.astral.sh/ruff/rules/unused-noqa/
+  "commented-out-code", # Don't accidentally delete commented-code on save
+  "unused-import",      # Don't accidentally delete unused imports on save
+  "unused-noqa",        # Don't accidentally delete unused noqa's on save
+  "unused-variable",    # Don't accidentally delete unused variables on save
 ]
 
 [lint.flake8-type-checking]
-# We prefer moving imports into type-checking blocks as it's more explicit
-quote-annotations = false
-# All imports that can be moved into type-checking blocks should be flagged
-strict = true
+quote-annotations = false # Prefer moving imports into type-checking blocks
+strict = true             # Flag all imports moveable into type-checking blocks
 
 [lint.mccabe]
 # ruff defaults to 10 but we prefer flake8's default of 5
 max-complexity = 5
 
 [lint.per-file-ignores]
-# `assert` statements are allowed in unit tests
-"tests/unit/**/*.py" = ["S101"]
+"tests/**/*.py" = ["assert"] # `assert` statements are allowed in tests
 
 [lint.pep8-naming]
-# let pytorch lightning be imported as `import lightning as L`
-ignore-names = ["L"]
+ignore-names = ["L"] # allow `import lightning as L`
 
 [lint.pydoclint]
-ignore-one-line-docstrings = true
+ignore-one-line-docstrings = true # short one-line docstrings are allowed
 
 [lint.pydocstyle]
-convention = "google"
-# For performance and deterministic, don't let `ruff` guess what convention is used.
-#
-# Below is a description of what Google-style docstrings look like
-# https://google.github.io/styleguide/pyguide.html
+convention = "google" # See: https://google.github.io/styleguide/pyguide.html

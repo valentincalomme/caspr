@@ -7,43 +7,42 @@ authors = [{ name = "Valentin Calomme", email = "dev@valentincalomme.com" }]
 license = "MIT"
 readme = "README.md"
 
-requires-python = ">= 3.13"
+requires-python = ">= 3.14,<3.15"
 
 dependencies = [
-    "datasets >= 4.4.1",
-    "lightning >= 2.5.6",
-    "mlflow>=3.6.0",
-    "pydantic >= 2.12.4",
-    "tokenizers>=0.22.1",
-    "torch>=2.9.0",
+  "datasets>=5.0.0",
+  "lightning>=2.6.5",
+  "mlflow>=3.14.0",
+  "pydantic>=2.13.4",
+  "tokenizers>=0.23.1",
+  "torch>=2.13.0",
 ]
 
 [dependency-groups]
 
 dev = [
-    { include-group = "docs" },
-    { include-group = "qa" },
-    { include-group = "test" },
-
+  { include-group = "docs" },
+  { include-group = "qa" },
+  { include-group = "test" },
+  "prek>=0.4.10",
 ]
 
-docs = ["mkdocs-material >= 9.6.19"]
+docs = ["zensical>=0.0.51"]
 
 qa = [
-    "deptry>=0.24.0",
-    "mypy >= 1.18.2",
-    "pre-commit>=4.4.0",
-    "pyright[nodejs]>=1.1.407",
-    "ruff >= 0.14.4",
-    "slotscheck>=0.19.1",
-    "ty>=0.0.1a25",
+  "deptry>=0.25.1",
+  "mbake>=1.4.6",
+  "mypy>=2.3.0",
+  "ruff>=0.15.22",
+  "ty>=0.0.61",
 ]
 
 test = [
-    "hypothesis >= 6.147.0",
-    "pytest >= 9.0.0",
-    "pytest-cov >= 7.0.0",
-    "pytest-xdist>=3.8.0",
+  "hypothesis>=6.157.0",
+  "mbake>=1.4.6",
+  "pytest>=9.1.1",
+  "pytest-cov>=7.1.0",
+  "pytest-xdist>=3.8.0",
 ]
 
 [project.urls]
@@ -52,5 +51,5 @@ Documentation = "https://valentincalomme.github.io/caspr/"
 Repository = "https://github.com/valentincalomme/caspr"
 
 [build-system]
-requires = ["uv_build>=0.9.25"]
+requires = ["uv_build>=0.11.29,<0.12.0"]
 build-backend = "uv_build"

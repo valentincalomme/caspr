@@ -1,8 +1,13 @@
+from __future__ import annotations
+
 import math
-from collections.abc import Hashable, Mapping
-from typing import Self
+from collections.abc import Hashable
+from typing import TYPE_CHECKING, Self
 
 from caspr.utils.mixins import RandomMixin
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class Sampler[T: Hashable = str](RandomMixin):
@@ -30,14 +35,15 @@ class Sampler[T: Hashable = str](RandomMixin):
 
     @property
     def weights(self) -> Mapping[T, float]:
-        """Returns the items and their raw items."""
+        """Each item's weight."""
         return self.__weights
 
     @property
     def probabilities(self) -> Mapping[T, float]:
-        """Returns the items their normalized probability to be sampled."""
+        """Each item's normalized probability."""
         maximum = max(self.__weights.values())
-        if maximum == 0.0:
+
+        if math.isclose(maximum, 0.0):
             return {item: 1.0 / len(self.weights) for item in self.weights}
 
         scaled = {item: value / maximum for item, value in self.__weights.items()}

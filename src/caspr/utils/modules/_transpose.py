@@ -1,6 +1,9 @@
-from typing import override
+from typing import TYPE_CHECKING, override
 
-from torch import Tensor, nn
+from torch import nn
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 
 class Transpose(nn.Module):

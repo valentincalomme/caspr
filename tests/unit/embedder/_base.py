@@ -1,24 +1,28 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from torch import nn, no_grad, optim, rand, use_deterministic_algorithms
 
-from caspr import Token
 from caspr.embedder import Embedder
 from tests.strategies.embedder import embedders
 from tests.strategies.token import tokens
+
+if TYPE_CHECKING:
+    from caspr import Token
 
 
 @given(
     out_dim=st.integers(min_value=1, max_value=32),
     kernel_dim=st.integers(min_value=1, max_value=32),
-    kwargs=st.fixed_dictionaries(
-        {
-            "activation": st.sampled_from(["gelu", "relu"]),
-            "feedforward_multiplier": st.integers(min_value=1, max_value=8),
-            "dropout": st.floats(min_value=0.0, max_value=1.0),
-        }
-    ),
+    kwargs=st.fixed_dictionaries({
+        "activation": st.sampled_from(["gelu", "relu"]),
+        "feedforward_multiplier": st.integers(min_value=1, max_value=8),
+        "dropout": st.floats(min_value=0.0, max_value=1.0),
+    }),
 )
 def test_constructor(
     out_dim: int, kernel_dim: int, kwargs: Embedder.TransformerArgs

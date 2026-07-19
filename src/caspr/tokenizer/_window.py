@@ -1,7 +1,9 @@
-from collections.abc import Iterable
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from ._base import Tokenizer
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class WindowTokenizer(Tokenizer):

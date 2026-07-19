@@ -1,6 +1,9 @@
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
-from torch import nn, optim
+from torch import nn
+
+if TYPE_CHECKING:
+    from torch import optim
 
 
 class DynamicModuleMixin(nn.Module):
@@ -22,19 +25,15 @@ class DynamicModuleMixin(nn.Module):
         """Binds an optimizer and adds all untracked parameters."""
         self.__optimizer = optimizer
 
-        optimizer.add_param_group(
-            {
-                "params": list(
-                    set(self.parameters()).difference(
-                        {
-                            parameter
-                            for group in optimizer.param_groups
-                            for parameter in group["params"]
-                        }
-                    )
-                )
-            }
-        )
+        optimizer.add_param_group({
+            "params": list(
+                set(self.parameters()).difference({
+                    parameter
+                    for group in optimizer.param_groups
+                    for parameter in group["params"]
+                })
+            )
+        })
 
         for module in self.modules():
             if isinstance(module, DynamicModuleMixin) and module.optimizer is None:

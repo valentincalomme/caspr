@@ -1,13 +1,20 @@
 """General unit tests related to Token objects."""
 
+from __future__ import annotations
+
 import itertools
-from collections.abc import Set
+from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr import Feature, Token
+from caspr import Token
 from tests.strategies.token import features, keys, tokens, values
+
+if TYPE_CHECKING:
+    from collections.abc import Set
+
+    from caspr import Feature
 
 
 def test_default_constructor() -> None:

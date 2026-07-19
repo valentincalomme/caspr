@@ -1,14 +1,17 @@
-from collections.abc import Mapping
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, Self, cast, override
 
-from torch import Tensor, nn
+from torch import nn
 
 from caspr.utils.mixins import DynamicModuleMixin
 
 from ._table import EmbeddingTable
 
 if TYPE_CHECKING:
-    from collections.abc import MutableMapping
+    from collections.abc import Mapping, MutableMapping
+
+    from torch import Tensor
 
 
 class EmbeddingBank(DynamicModuleMixin):

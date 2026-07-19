@@ -51,17 +51,15 @@ class Token(CASPrBaseModel):
         key: str | None = None,
         features: Iterable[Feature] | None = None,
     ) -> None:
-        super().__init__(
-            **{
-                k: v
-                for k, v in {
-                    "key": key,
-                    "value": value,
-                    "features": frozenset(features or ()),
-                }.items()
-                if v is not None
-            }
-        )
+        super().__init__(**{
+            k: v
+            for k, v in {
+                "key": key,
+                "value": value,
+                "features": frozenset(features or ()),
+            }.items()
+            if v is not None
+        })
 
     @property
     def depth(self) -> int:

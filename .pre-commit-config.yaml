@@ -1,45 +1,5 @@
 fail_fast: true
-
 repos:
-  # Run local commands defined in the makefile
-  - repo: local
-    hooks:
-      - id: lock
-        name: make lock
-        entry: make lock
-        language: system
-        pass_filenames: false
-      - id: format
-        name: make format
-        entry: make format
-        language: system
-        pass_filenames: false
-      - id: qa
-        name: make qa
-        entry: make qa
-        language: system
-        pass_filenames: false
-      - id: build
-        name: make build
-        entry: make build
-        language: system
-        pass_filenames: false
-      - id: docs
-        name: make docs
-        entry: make docs
-        language: system
-        pass_filenames: false
-      - id: test
-        name: make test
-        entry: make test
-        language: system
-        pass_filenames: false
-      - id: validate-coverage
-        name: make validate-coverage
-        entry: make validate-coverage
-        language: system
-        pass_filenames: false
-
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -68,9 +28,45 @@ repos:
       - id: trailing-whitespace
         # Preserve markdown hard line breaks
         args: ["--markdown-linebreak-ext", "md"]
-
+  - repo: https://github.com/google/yamlfmt
+    rev: v0.21.0
+    hooks:
+      - id: yamlfmt
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.10
+    rev: v1.7.12
     hooks:
       # Lint github actions configuration files
       - id: actionlint
+  - repo: https://github.com/EbodShojaei/bake/
+    rev: v1.4.6
+    hooks:
+      - id: mbake-format
+      - id: mbake-validate
+  # Run local commands defined in the makefile
+  - repo: local
+    hooks:
+      - id: lock
+        name: make lock
+        entry: make lock
+        language: system
+        pass_filenames: false
+      - id: format
+        name: make format
+        entry: make format
+        language: system
+        pass_filenames: false
+      - id: qa
+        name: make qa
+        entry: make qa
+        language: system
+        pass_filenames: false
+      - id: build
+        name: make build
+        entry: make build
+        language: system
+        pass_filenames: false
+      - id: docs
+        name: make docs
+        entry: make docs
+        language: system
+        pass_filenames: false

@@ -1,1 +1,4 @@
 !/**/*.md
+!/assets/**/*.svg
+!/javascripts/**/*.js
+!/stylesheets/**/*.css

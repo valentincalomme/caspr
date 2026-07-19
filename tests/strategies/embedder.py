@@ -1,3 +1,5 @@
+"""Hypothesis strategies for embedders."""
+
 from hypothesis import strategies as st
 
 from caspr.embedder import Embedder

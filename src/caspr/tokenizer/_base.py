@@ -1,7 +1,11 @@
-from collections.abc import Iterable
-from typing import final, override
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, final, override
 
 from caspr import Token
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class Tokenizer:
@@ -17,7 +21,7 @@ class Tokenizer:
             if safe:
                 self.validate(size=chunk_size, text=text, offset=offset)
             token = self.build_token(size=chunk_size, text=text, offset=offset)
-            if token is not None and token.value != "":
+            if token:
                 yield token
             offset += chunk_size
 

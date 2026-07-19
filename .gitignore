@@ -12,15 +12,19 @@
 !**/.keep
 !**/.gitignore
 
+# Unless it is in the generated /site folder
+/site
+
 # Root folder files
 !/.coveragerc
+!/.editorconfig
 !/.mypy.ini
 !/.pre-commit-config.yaml
 !/.pytest.toml
 !/.ruff.toml
 !/LICENSE
 !/Makefile
-!/mkdocs.yml
+!/zensical.toml
 !/pyproject.toml
 !/README.md
 !/uv.lock
