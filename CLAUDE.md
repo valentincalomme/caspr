@@ -5,7 +5,8 @@ CASPr (Character-Attentive Structured Projections) is Valentin's Master's thesis
 ## Read first
 1. `docs/status.md`: where we are, what comes next, what is open. Always.
 2. The document of the layer you work on: `docs/research.md`, `docs/experiments.md` or `docs/implementation.md`.
-3. For paper text: the section itself in `paper/`, and `literature/reading-notes.md`.
+3. For code: `docs/plan.md`, the issue, and the spec of the part in `specs/`.
+4. For paper text: the section itself in `paper/`, and `literature/reading-notes.md`.
 
 `paper/style-example.md` is an old draft that only shows the tone. Its content is outdated.
 
@@ -36,7 +37,8 @@ The exact wording is in `paper/1-introduction.md`, section 1.6.
 ## How we work
 - Design is by conversation. Once something is settled, write it into the right document in the same thread, and update `docs/status.md`.
 - Small steps that each end in something runnable and testable.
-- Valentin writes the code by hand. Give file layout, names and skeletons, not large finished code, unless he asks for it. Throwaway scripts and design checks are fine.
+- Development is spec-driven and spec-anchored: first the spec in `specs/`, then its tests, then the code. A change in behavior changes the spec in the same pull request. The steps are in `specs/README.md`.
+- Claude writes the code of issues that Valentin labeled `approved`. For anything else, Valentin writes the code by hand: give file layout, names and skeletons, unless he asks for more. Throwaway scripts and design checks are fine.
 - Don't over-engineer. Ask whether a case is just the existing mechanism with different data.
 - When he corrects an assumption, check what else it affects.
 - Don't let a long run block the conversation. Start it, say so, and report the result later.

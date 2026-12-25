@@ -318,17 +318,16 @@ class Dropped:
 
 ### 8.6 From code to thesis and back
 
-Two lines in the docstring of every module that implements a part of the design:
+Every part has a spec in `specs/`: what it promises, which section of the thesis it implements, and which experiments need it. Every promise has a number, and its tests name that number. The rules are in `specs/README.md`. The module only says where its spec is:
 
 ```python
 """Merges a token and its features into one vector.
 
-Thesis: 3.2.3 Gates
-Needed for: A
+Spec: specs/model/merge.md
 """
 ```
 
-A test reads the headings in `paper/` and fails if number and title don't match, so a renumbered section shows up right away. The same script prints a table of section, module, tests and experiments. Experiment files do it with `answers`.
+`specs/check_specs.py` reads the headings in `paper/` and fails if number and title don't match, so a renumbered section shows up right away. It also fails if a built part has a promise without a test. Experiment files name their research question with `answers`.
 
 ### 8.7 Tests
 
