@@ -1,0 +1,53 @@
+# Status
+
+Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 25 December 2026.
+
+**Deadline:** about three months from now, and loose. **Machine:** Valentin's own laptop, a Dell XPS 15 with 32 GB of memory and a graphics card, probably with 4 GB.
+
+## Where we are
+
+| Part | State |
+|---|---|
+| 1. Introduction | Draft 13. Draft 11 was accepted, changes since are small |
+| 2. Related work | Draft 13, after a wider search. Waits for comments |
+| 3. CASPr | Draft 6, with twelve figures. Waits for comments |
+| 4. Experimental setup | Not written. The main choices are made, so it can start |
+| 5 to 7. Results, conclusions, future work | Only the shape, in `docs/research.md` |
+| Appendix A. Design checks | Results are in `docs/experiments.md`, section 8. Not yet written as an appendix |
+| Literature | 117 sources, 116 read with a reading tool that can't see figures |
+| Design | Settled, apart from the open points below |
+| Code | Nothing built, apart from the design checks and a throwaway pilot |
+| Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
+
+## The first real result
+On SICK, a neural network is not needed to get 74.5%: counting shared words and negations is enough. Always guessing the most common label gets 56.9%. **The bar is 74.5%.** The pilot model got 58.8% after 12 rounds without a graphics card, which is too short to say where it ends. Details in `docs/experiments.md`, section 4.
+
+## What comes next
+
+1. **Run the pilot on the laptop.** `--speed` first, then 100 rounds. See `README.md`.
+2. **Get the pilot clearly above 74.5%.** First with word pairs alongside, then with features from WordNet.
+3. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
+4. **Write Section 4.** It can start now, next to the pilot.
+5. **Compare our merge with R-GCN.** Everything after it uses the winner.
+
+## Open questions
+
+| Question | Options or proposal | Decides |
+|---|---|---|
+| Second task for RQ1, next to NLI | Proposal: intents in MASSIVE | Experiment A |
+| Are the three depths of evidence and the order of experiments right? | `docs/experiments.md`, section 4 | The whole plan |
+| Is "a dog runs" the running example? | It is used everywhere, but not confirmed | Paper, figures and slides |
+| Which graphics card, and how fast? | Run `pilot/pilot.py --speed` | Size of the models |
+| How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
+| Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
+| Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
+| SICK or MultiNLI as main training set? | Depends on the pilot | Experiment A |
+| Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
+| Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
+| Lightning or a plain loop, Python version, experiment tracking | At the start of the real code | Implementation |
+
+## Known limits of what we have
+- The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.
+- `design_checks/generate.py` ran with one seed. In `combine.py` one variant was never finished.
+- The pilot ran without a graphics card only. It is not tested on one.
+- The transitions of the slides have never been played, only looked at as pictures.
