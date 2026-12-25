@@ -16,7 +16,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Appendix A. Design checks | Results are in `docs/experiments.md`, section 8. Not yet written as an appendix |
 | Literature | 117 sources, 116 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below |
-| Code | Nothing built, apart from the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
+| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Next to it are the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
 
 ## The first real result
@@ -24,13 +24,14 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 
 ## What comes next
 
-1. **Run the pilot on the laptop.** `--speed` first, then 100 rounds. See `README.md`.
-2. **Get the pilot clearly above 74.5%.** First with word pairs alongside, then with features from WordNet.
-3. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
-4. **Write Section 4.** It can start now, next to the pilot.
-5. **Compare our merge with R-GCN.** Everything after it uses the winner.
+**Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. The first prediction is being built. Specs of the parts are in `specs/`.
 
-Next to this: build stages 1 and 2 of the real code (`docs/implementation.md`, section 1), so that it replaces the pilot as soon as possible.
+**Next to the code:**
+1. **Run the pilot on the laptop.** `--speed` first, then 100 rounds. See `README.md`.
+2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
+3. **Write Section 4.** It can start now.
+
+Getting clearly above 74.5% with word pairs, and then with WordNet, is now in milestones 4 and 5. The plan assumes that this happens in the real code and not in the pilot (Open, see below).
 
 ## Open questions
 
@@ -47,6 +48,8 @@ Next to this: build stages 1 and 2 of the real code (`docs/implementation.md`, s
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
+| Do word pairs and WordNet go straight into the real code, and not into the pilot? | Proposal: yes, since the pilot is to be deleted. Issue 22 | Milestones 4 and 5 |
+| Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have

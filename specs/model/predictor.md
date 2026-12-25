@@ -1,0 +1,24 @@
+---
+id: PREDICTOR
+status: proposed
+built: yes
+code: src/caspr/model/predictor.py
+thesis: 3.5.1 The Nearest Candidate
+needed for: all
+---
+# Predictor
+
+## Purpose
+Answers one request with a trained model.
+
+## Promises
+- **PREDICTOR-1** The answer is the candidate with the smallest distance.
+- **PREDICTOR-2** The same request gets the same answer every time, also when the model is in training mode.
+- **PREDICTOR-3** Predicting leaves the model in the mode it was in.
+- **PREDICTOR-4** A trained model can be asked with other candidates than it was trained with, as long as their symbols are known.
+
+## Not included
+- Averaging over several ways of asking (3.6).
+
+## Open questions
+- None.

@@ -1,0 +1,64 @@
+[project]
+name = "caspr"
+version = "0.1.0"
+description = "Character-Attentive Structured Projections: a small language model that is told what is already known."
+authors = [{ name = "Valentin Calomme" }]
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = ["torch>=2.16.0"]
+
+[dependency-groups]
+dev = [
+  "hypothesis>=6.157.0",
+  "mypy>=2.3.0",
+  "pytest>=9.1.1",
+  "pytest-cov>=7.1.0",
+  "ruff>=0.15.22",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.29,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.pytest]
+addopts = ["--import-mode=importlib", "--strict-markers", "--cov", "--cov-report=term-missing:skip-covered"]
+testpaths = ["tests"]
+xfail_strict = true
+markers = ["spec(*promises): the promises in specs/ that this test checks"]
+filterwarnings = ["error", "ignore:Failed to initialize NumPy:UserWarning"]
+
+[tool.coverage.run]
+source = ["src/caspr"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+
+[tool.mypy]
+files = ["src", "tests"]
+exclude = ["tests/specs"]
+strict = true
+warn_unreachable = true
+untyped_calls_exclude = ["torch"]
+enable_error_code = ["deprecated", "exhaustive-match", "explicit-override", "possibly-undefined", "redundant-expr", "truthy-bool"]
+
+[tool.ruff]
+line-length = 120
+# Not library code. Whether design_checks/ and slides/ get these rules is still open (docs/implementation.md, 8.7)
+extend-exclude = ["design_checks", "paper", "pilot", "slides", "specs", "tests/specs", "*.md"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "COM812", # clashes with the formatter
+  "CPY",    # no copyright notice per file, see LICENSE
+  "D401", # "A tiny model" describes a thing better than a command would
+  "D203", "D213", # the opposite of D211 and D212
+  "TC",     # imports only for types are fine at the top, and simpler to read
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["INP001", "PLR2004", "S101"]       # no packages, plain numbers and asserts
+"src/caspr/model/*" = ["D102"]                   # forward is described by the protocol or the class
+"src/caspr/experiments/first_prediction.py" = ["T201"] # its purpose is to print
