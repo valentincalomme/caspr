@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 # --8<-- [start:source-imports]
-from caspr.data.features import DeclaredFeatures, default_features, read_features, shuffle_features
+from caspr.core.serialize import deserialize, serialize
+from caspr.data.features import Declare, DeclaredFeatures, default_features, read_features, shuffle_features
 
 # --8<-- [end:source-imports]
 
@@ -186,6 +187,32 @@ def test_a_token_in_a_file() -> None:
     assert to_germanic.token == Token(family="germanic")  # only the name, as in the file
     assert table.features(to_germanic.token) == germanic.features  # from its own entry
     # --8<-- [end:same-in-file]
+
+
+def test_write_a_token_out() -> None:
+    """Everything about it in one place, down to a maximum depth."""
+    folder = Path(__file__).parent
+    # --8<-- [start:looked-up]
+    declare = Declare(source=read_features(folder / "dutch.toml"), levels=2)
+    dutch = declare.token(Token(language="dutch"))
+    # --8<-- [end:looked-up]
+    # --8<-- [start:serialize]
+    assert serialize(dutch, levels=2) == {
+        "token": "language:dutch",
+        "features": [
+            {"role": "similar_to", "token": "language:german", "weight": 0.8},
+            {
+                "role": "has_property",
+                "token": "family:germanic",
+                "features": [{"role": "part_of", "token": "family:indo_european"}],
+            },
+        ],
+    }
+    # --8<-- [end:serialize]
+    # --8<-- [start:levels]
+    assert serialize(dutch, levels=0) == {"token": "language:dutch"}
+    assert deserialize(serialize(dutch, levels=2)) == dutch
+    # --8<-- [end:levels]
 
 
 def test_read_your_own_features() -> None:

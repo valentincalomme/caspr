@@ -86,6 +86,10 @@ class Declare:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    def token(self, token: Token) -> Token:
+        """Declare features on one token, to look at it or to write it out."""
+        return self._token(token, frozenset(), self.levels)
+
     def request(self, request: Request) -> Request:
         """Declare features on every token, but never the answer on the input."""
         answers = frozenset(candidate.key for candidate in request.candidates)
@@ -93,7 +97,7 @@ class Declare:
             request,
             input=replace(request.input, tokens=tuple(self._place(token, answers) for token in request.input.tokens)),
             task=self._place(request.task, frozenset()),
-            candidates=tuple(self._token(candidate, frozenset(), self.levels) for candidate in request.candidates),
+            candidates=tuple(self.token(candidate) for candidate in request.candidates),
         )
 
     def example(self, example: Example) -> Example:

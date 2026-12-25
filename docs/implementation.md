@@ -136,7 +136,7 @@ What a built part promises is in its spec, if it has one (8.6). This section has
 
 ```
 src/caspr/
-  core/          tokens, features, inputs, requests, vocabulary. Standard library only
+  core/          tokens, features, inputs, requests, vocabulary, writing tokens out. Standard library only
   data/          sources, datasets, splits, features, word pairs, samplers. No torch
   model/         merge, encoder, reader (the cross-attention), comparison with candidates
   objective/     ranking hinge

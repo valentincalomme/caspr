@@ -97,7 +97,8 @@ Describing every letter by hand would be tedious. The library comes with feature
 
 <!-- code: tests/usage/test_tokens.py:source-imports -->
 ```python
-from caspr.data.features import DeclaredFeatures, default_features, read_features, shuffle_features
+from caspr.core.serialize import deserialize, serialize
+from caspr.data.features import Declare, DeclaredFeatures, default_features, read_features, shuffle_features
 ```
 
 <!-- code: tests/usage/test_tokens.py:defaults -->
@@ -179,7 +180,40 @@ assert to_germanic.token == Token(family="germanic")  # only the name, as in the
 assert table.features(to_germanic.token) == germanic.features  # from its own entry
 ```
 
-You write such a file by hand, or with a program of your own. The library only reads it.
+## A token written out in full
+
+A file spreads what is known about Dutch over several entries. To see all of it in one place, look the token up and write it out:
+
+<!-- code: tests/usage/test_tokens.py:looked-up -->
+```python
+declare = Declare(source=read_features(folder / "dutch.toml"), levels=2)
+dutch = declare.token(Token(language="dutch"))
+```
+
+<!-- code: tests/usage/test_tokens.py:serialize -->
+```python
+assert serialize(dutch, levels=2) == {
+    "token": "language:dutch",
+    "features": [
+        {"role": "similar_to", "token": "language:german", "weight": 0.8},
+        {
+            "role": "has_property",
+            "token": "family:germanic",
+            "features": [{"role": "part_of", "token": "family:indo_european"}],
+        },
+    ],
+}
+```
+
+Every feature stands inside the token it belongs to, down to a maximum depth: `levels`. What lies deeper is left out. That also ends a loop, such as Dutch that is similar to German and German to Dutch. The result is plain data, so `json.dumps` can write it.
+
+With 0 levels only the name is left. `deserialize` makes the token again from what was written:
+
+<!-- code: tests/usage/test_tokens.py:levels -->
+```python
+assert serialize(dutch, levels=0) == {"token": "language:dutch"}
+assert deserialize(serialize(dutch, levels=2)) == dutch
+```
 
 ## Your own features in a file
 

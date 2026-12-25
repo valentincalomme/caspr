@@ -289,3 +289,13 @@ def test_the_defaults_can_be_shuffled() -> None:
     shuffled = shuffle_features(default_features(), seed=0)
     assert shuffled.table.keys() == default_features().table.keys()
     assert shuffled.table != default_features().table
+
+
+@pytest.mark.spec("FEATURES-20")
+def test_one_token_can_be_looked_up() -> None:
+    """Dutch and German point to each other, and the levels end that."""
+    source = declared(
+        ("language:dutch", "similar_to", "language:german"), ("language:german", "similar_to", "language:dutch")
+    )
+    assert Declare(source=source, levels=1).token(DUTCH) == DUTCH.similar_to(GERMAN)
+    assert Declare(source=source, levels=2).token(DUTCH) == DUTCH.similar_to(GERMAN.similar_to(DUTCH))
