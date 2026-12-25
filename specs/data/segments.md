@@ -16,6 +16,7 @@ Turns one or more texts into a single input. How that is done can be replaced, b
 - **SEGMENTS-2** Every segment is a token that covers exactly its own characters.
 - **SEGMENTS-3** Positions run on from one segment to the next, without a gap.
 - **SEGMENTS-4** A segment without text is an error.
+- **SEGMENTS-5** `LastSegmentInput` gives the same input as if only the last segment existed. It is the control that hides the first sentence.
 
 ## Not included
 - A separator character, or both together. Experiment A needs them, as other classes with the same protocol.

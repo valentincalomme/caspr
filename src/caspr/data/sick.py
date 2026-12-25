@@ -18,6 +18,11 @@ COLUMNS: Mapping[Language, tuple[str, str]] = {
 SPLITS: Mapping[str, Split] = {"TRAIN": "train", "TRIAL": "dev", "TEST": "test"}
 ANSWERS: Mapping[str, Token] = {"ENTAILMENT": ENTAILMENT, "NEUTRAL": NEUTRAL, "CONTRADICTION": CONTRADICTION}
 
+NEGATIONS: Mapping[Language, frozenset[str]] = {
+    "en": frozenset({"no", "not", "nobody", "nothing", "none", "without", "n't", "isn't"}),
+    "nl": frozenset({"geen", "niet", "niemand", "niets", "zonder"}),
+}
+
 
 def read_sick(path: Path, *, language: Language) -> Dataset:
     """Read all pairs in one language."""

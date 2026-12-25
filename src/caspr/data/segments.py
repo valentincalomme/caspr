@@ -46,3 +46,11 @@ class SegmentInput:
                 characters.append(PlacedToken(token=token, start=position, end=position + 1))
             spans.append(PlacedToken(token=segment.token, start=start, end=len(characters)))
         return Input(tokens=(*characters, *spans))
+
+
+class LastSegmentInput:
+    """Hides everything but the last segment, to see what can be answered without the first text."""
+
+    def __call__(self, segments: Sequence[Segment], /) -> Input:
+        """Build the input from the last segment only."""
+        return SegmentInput()(segments[-1:])

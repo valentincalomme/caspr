@@ -14,7 +14,17 @@ ALLOWED = {
     "data": {"caspr.core"},
     "model": {"caspr.core", "torch"},
     "objective": {"torch"},
-    "experiments": {"caspr.core", "caspr.data", "caspr.model", "caspr.objective", "torch"},
+    "evaluation": {"caspr.core", "torch"},
+    "training": {"caspr.core", "caspr.model", "caspr.objective", "torch", "lightning"},
+    "experiments": {
+        "caspr.core",
+        "caspr.data",
+        "caspr.model",
+        "caspr.objective",
+        "caspr.evaluation",
+        "caspr.training",
+        "torch",
+    },
 }
 
 
