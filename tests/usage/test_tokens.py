@@ -171,6 +171,23 @@ def test_a_token_holds_only_what_was_written() -> None:
     # --8<-- [end:explicit]
 
 
+def test_a_token_in_a_file() -> None:
+    """Every token that has features gets an entry of its own."""
+    folder = Path(__file__).parent
+    # --8<-- [start:in-code]
+    germanic = Token(family="germanic").part_of(family="indo_european")
+    dutch = Token(language="dutch").similar_to(language="german", weight=0.8).has_property(germanic)
+    # --8<-- [end:in-code]
+    # --8<-- [start:same-in-file]
+    table = read_features(folder / "dutch.toml")
+
+    to_german, to_germanic = table.features(dutch)
+    assert to_german == dutch.features[0]
+    assert to_germanic.token == Token(family="germanic")  # only the name, as in the file
+    assert table.features(to_germanic.token) == germanic.features  # from its own entry
+    # --8<-- [end:same-in-file]
+
+
 def test_read_your_own_features() -> None:
     """A TOML file has a list of features per token."""
     folder = Path(__file__).parent

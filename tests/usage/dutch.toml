@@ -1,0 +1,7 @@
+"language:dutch" = [
+  { role = "similar_to", token = "language:german", weight = 0.8 },
+  "family:germanic",
+]
+"family:germanic" = [
+  { role = "part_of", token = "family:indo_european" },
+]

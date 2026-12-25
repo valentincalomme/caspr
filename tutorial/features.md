@@ -139,9 +139,51 @@ assert dutch.features[0].token.features == german.features
 
 The model gives a prediction either way. It just knows less.
 
+## The same token, written to a file
+
+Printed as a text, a token is only its key and value. The features are left out, because the text is a name. To write the features down, use a TOML file. Take this token:
+
+<!-- code: tests/usage/test_tokens.py:in-code -->
+```python
+germanic = Token(family="germanic").part_of(family="indo_european")
+dutch = Token(language="dutch").similar_to(language="german", weight=0.8).has_property(germanic)
+```
+
+In a file it looks like this:
+
+<!-- code: tests/usage/dutch.toml -->
+```toml
+"language:dutch" = [
+  { role = "similar_to", token = "language:german", weight = 0.8 },
+  "family:germanic",
+]
+"family:germanic" = [
+  { role = "part_of", token = "family:indo_european" },
+]
+```
+
+- The name of the token comes first, then the list of its features.
+- A feature says its role, the name of the token it points to, and a weight or a polarity if that isn't 1.
+- A feature with the role `has_property` can be only the name.
+- A token inside a token becomes an entry of its own. Dutch only names Germanic, and what is known about Germanic is written once, however many languages point to it.
+
+Read back, the table holds the same features:
+
+<!-- code: tests/usage/test_tokens.py:same-in-file -->
+```python
+table = read_features(folder / "dutch.toml")
+
+to_german, to_germanic = table.features(dutch)
+assert to_german == dutch.features[0]
+assert to_germanic.token == Token(family="germanic")  # only the name, as in the file
+assert table.features(to_germanic.token) == germanic.features  # from its own entry
+```
+
+You write such a file by hand, or with a program of your own. The library only reads it.
+
 ## Your own features in a file
 
-A TOML file has a list of features per token. A feature that is only a text has the role `has_property`. This is `frisian.toml`:
+Describe something new in the same form. This is `frisian.toml`, with a language that CASPr doesn't know yet:
 
 <!-- code: tests/usage/frisian.toml -->
 ```toml
