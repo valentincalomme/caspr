@@ -105,6 +105,8 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 **When training ends (Settled, 25 December 2026).** The only real end is that no training example gives any loss. Everything else is early stopping: on time, on the number of training examples, or on something else. The design is in 8.4.
 
+**Reported weights (Settled, 25 December 2026).** Always those at the end of training, never the best ones along the way. If a task is expected to peak early and then get worse, that calls for a stopping rule about that task, chosen before the run.
+
 **Parked:** introducing, pausing and resuming tasks by rule, per-example loss logs, embedding movement callback, multi-GPU. No core experiment needs them.
 
 ## 6. Decide at repo start
@@ -233,7 +235,7 @@ watch_from = 640       # tasks with fewer training examples are not watched
 ```
 
 - **Every task keeps a minimum share (Settled),** so that it isn't forgotten.
-- **A task with little data gets a fixed share, equal to that minimum (Settled).** It is not watched. The limit of 640 is a proposal: watching takes 64 examples, which is a tenth of 640.
+- **A task with little data gets a fixed share, equal to that minimum (Settled).** It is not watched. Both numbers are a starting point and can be adjusted. What matters is that there is a floor. The 640 comes from watching 64 examples, which is a tenth of it.
 - **Watched examples come out of the task's own amount.** A task with 1,000 examples trains on 936 and watches 64, so "1,000 examples" is the whole truth.
 
 - **The sampler picks tasks, not examples.** Every task has its own fixed order of examples, made from the seed. The tenth NLI example is the same one in every run with that seed, whatever the sampler does.
@@ -283,6 +285,7 @@ class MaxHours: ...
 - **"No loss" has to be checked with care.** Loss is measured without dropout, over the whole training set. To keep that cheap, remember per example whether it gave loss the last time, and only do the full check when none did. This is one yes or no per example, not the per-example logs that are Parked.
 - **At zero loss, the run has to be stopped actively.** The gradient is zero, but weight decay and the momentum of the optimizer would still move the weights.
 - **Always set a second rule.** Zero loss may never come, for example if two equal texts have different labels. In the training part of SICK this does not occur (4,439 pairs, English and Dutch, checked). Whether a small model gets there is unknown.
+- **A rule about one task** is one more class, written when an experiment needs it. If it looks at held-out examples, those count as data of that task.
 - **Hours differ per machine and per day.** A run that stopped on time records its last step, and a repeat stops at that step.
 - **Unknown or missing settings stop the run.** No silent defaults for anything an experiment varies.
 - **Every run records:** the full settings, the commit, a hash of `uv.lock`, the fingerprint of the data, the machine, the number of steps, the hours, why it stopped, every score per seed, and the plan of the sampler.

@@ -85,7 +85,7 @@ Train on the existing tasks, then add a held-out language or task. Measure the n
 - Imbalance: add the new task next to existing ones that have 10 or 100 times more data.
 - **How often the new task is drawn (Settled, 25 December).** Every task has a minimum share, so that it isn't forgotten. A task with less data than a threshold gets that share as a fixed one, and the adaptive sampler doesn't watch it.
   - **Why:** the sampler watches 64 held-out examples per task. For Dutch with 10 examples, that would be 64 extra texts that steer the training.
-  - **Open:** the threshold and the share. Proposal: 640 training examples, and a third of an equal share, as in the design check (8.19). Then 10 and 100 examples get the fixed share, and 1,000 is watched.
+  - **Starting values:** 640 training examples, and a third of an equal share, as in the design check (8.19). They can be adjusted, as long as there is a floor. Runs that are compared use the same values. Then 10 and 100 examples get the fixed share, and 1,000 is watched.
   - **Exception:** the conditions with 0% and 1% old data below go under the minimum on purpose. They measure what the minimum is good for.
 - Baselines: random placement of the new token, and a fine-tuned small pretrained encoder.
 - **What others found.** Step 3 has a precedent. Label tuning (Müller et al., 2022) changes only the label embeddings and shares one encoder between tasks. It is cheap, but scores below tuning the full model. Expect step 3 to land below step 4. About five to six points below, from 8 to 512 examples. What is new here is step 1: starting from declared features instead of from a label's name.
@@ -330,6 +330,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 **Settled**
 - Splits are fixed. Validation covers every task. Test never drives a decision.
 - Use official test sets where they exist.
+- Report the weights at the end of training, never the best ones along the way (25 December). If a task may peak early, give it a stopping rule beforehand.
 
 **Also**
 - Remove the answer from the input features.
@@ -354,8 +355,6 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 2. Licences of SIB-200 and Breaking NLI.
 3. The second task for RQ1, next to NLI. Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features.
 4. A one-page protocol for A. The others reuse its setup.
-5. The minimum share per task, and below how many examples a task gets it as a fixed share (section 2, C).
-6. Which weights of a run are reported: the last ones, or the best on validation. With 10 training examples, a validation set of hundreds is extra data too.
 
 ## 8. Design checks (Settled as part of the paper and the code)
 

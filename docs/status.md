@@ -45,8 +45,6 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
-| Minimum share per task, and below how many examples it is fixed? | Proposal: a third of an equal share, and 640 examples | Experiments B and C |
-| Which weights of a run are reported? | The last ones, or the best on validation. With 10 training examples, validation is extra data too | All experiments |
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have
