@@ -29,7 +29,7 @@ Stage 1 needs a choice for the margin.
 - Spans may be declared relative to their own sentence, as long as the offset is added when the input is built.
 - Checks such as "sentences are in order and don't overlap" belong to the code that builds an input for a task.
 
-**Pilot.** `pilot/pilot.py` is one file that trains a small model on SICK, without features, and measures the speed of the machine. It is meant to be thrown away. It shows what stage 1 and 2 have to do, not how the code should look.
+**Pilot.** `pilot/pilot.py` is one file that trains a small model on SICK, without features, and measures the speed of the machine. It shows what stage 1 and 2 have to do, not how the code should look. The real code should replace it as soon as possible, and then it is deleted (Settled, 25 December 2026). That is when stage 2 can train on SICK and measure the speed.
 
 **Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in the experiments doc, section 8.
 - `positions.py`: start and end against the alternatives.
@@ -359,4 +359,4 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 - **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
 - **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
 - **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.
-- **The pilot** is meant to be thrown away. Proposal: write no tests for it, and delete it once the real code replaces it.
+- **The pilot gets no tests (Settled).** The real code replaces it as soon as possible, and then it is deleted.

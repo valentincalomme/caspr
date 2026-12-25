@@ -30,6 +30,8 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 4. **Write Section 4.** It can start now, next to the pilot.
 5. **Compare our merge with R-GCN.** Everything after it uses the winner.
 
+Next to this: build stages 1 and 2 of the real code (`docs/implementation.md`, section 1), so that it replaces the pilot as soon as possible.
+
 ## Open questions
 
 | Question | Options or proposal | Decides |
