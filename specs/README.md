@@ -24,13 +24,8 @@ A part has a spec if the thesis describes it, or if it holds a real choice, such
 
 - The folders follow those of `src/caspr`: the spec of `src/caspr/model/merge.py` is `specs/model/merge.md`. Start from `template.md`.
 - **A promise is one sentence that a test can check,** with a number: `MERGE-1`. Numbers are never used twice. A promise that is no longer true stays as a line that only says "Dropped", with the reason.
-- **Agreed and built are two separate things:**
-
-| Field | Values | Who changes it |
-|---|---|---|
-| `status` | `proposed`, `settled` | Only Valentin makes a spec settled |
-| `built` | `no`, `yes` | Whoever builds it, once every promise has a test |
-
+- **`built`** is `no` or `yes`. Whoever builds the part sets it to `yes`, once every promise has a test.
+- A spec holds as it stands. If Valentin disagrees with one, he changes it.
 - Something undecided goes under "Open questions". It is never written as a promise.
 
 ## From promise to test

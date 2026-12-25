@@ -1,6 +1,5 @@
 ---
 id: POSITIONS
-status: proposed
 built: yes
 code: src/caspr/model/positions.py
 thesis: 3.3.2 Positions

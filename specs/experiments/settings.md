@@ -1,6 +1,5 @@
 ---
 id: SETTINGS
-status: proposed
 built: yes
 code: src/caspr/experiments/settings.py
 thesis: none

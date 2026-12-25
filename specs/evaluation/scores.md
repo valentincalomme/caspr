@@ -1,6 +1,5 @@
 ---
 id: SCORES
-status: proposed
 built: yes
 code: src/caspr/evaluation/scores.py
 thesis: none

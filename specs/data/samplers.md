@@ -1,6 +1,5 @@
 ---
 id: SAMPLER
-status: proposed
 built: yes
 code: src/caspr/data/samplers.py
 thesis: 3.7 Training on Many Tasks

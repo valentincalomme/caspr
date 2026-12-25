@@ -1,6 +1,5 @@
 ---
 id: REPLAY
-status: proposed
 built: no
 code: src/caspr/data/replay.py
 thesis: 3.7 Training on Many Tasks

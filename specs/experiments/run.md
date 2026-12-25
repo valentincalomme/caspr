@@ -1,6 +1,5 @@
 ---
 id: RUN
-status: proposed
 built: yes
 code: src/caspr/experiments/run.py
 thesis: none

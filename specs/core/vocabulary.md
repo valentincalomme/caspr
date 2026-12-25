@@ -1,6 +1,5 @@
 ---
 id: VOCABULARY
-status: proposed
 built: yes
 code: src/caspr/core/vocabulary.py
 thesis: 3.2.1 The Identity of a Token

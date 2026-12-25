@@ -1,6 +1,5 @@
 ---
 id: IDENTITY
-status: proposed
 built: yes
 code: src/caspr/model/identity.py
 thesis: 3.2.1 The Identity of a Token

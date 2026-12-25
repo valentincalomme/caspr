@@ -1,6 +1,5 @@
 ---
 id: WORD_PAIRS
-status: proposed
 built: yes
 code: src/caspr/data/word_pairs.py
 thesis: 3.4.4 Tasks about Two Texts

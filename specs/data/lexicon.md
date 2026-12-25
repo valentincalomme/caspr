@@ -1,6 +1,5 @@
 ---
 id: LEXICON
-status: proposed
 built: yes
 code: src/caspr/data/lexicon.py
 thesis: none

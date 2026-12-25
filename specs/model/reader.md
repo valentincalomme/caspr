@@ -1,6 +1,5 @@
 ---
 id: READER
-status: proposed
 built: yes
 code: src/caspr/model/reader.py
 thesis: 3.4.1 A Task Is a Token on the Text

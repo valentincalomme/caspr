@@ -1,6 +1,5 @@
 ---
 id: NAME
-status: proposed
 built: no
 code: src/caspr/package/module.py
 thesis: 3.2.3 Gates

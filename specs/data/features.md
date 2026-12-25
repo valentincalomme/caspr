@@ -1,6 +1,5 @@
 ---
 id: FEATURES
-status: proposed
 built: yes
 code: src/caspr/data/features.py
 thesis: 3.1.4 Where Features Come From

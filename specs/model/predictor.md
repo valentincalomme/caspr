@@ -1,6 +1,5 @@
 ---
 id: PREDICTOR
-status: proposed
 built: yes
 code: src/caspr/model/predictor.py
 thesis: 3.5.1 The Nearest Candidate

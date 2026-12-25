@@ -1,6 +1,5 @@
 ---
 id: FIT
-status: proposed
 built: yes
 code: src/caspr/training/fit.py
 thesis: none

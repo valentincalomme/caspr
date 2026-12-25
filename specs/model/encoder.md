@@ -1,6 +1,5 @@
 ---
 id: ENCODER
-status: proposed
 built: yes
 code: src/caspr/model/encoder.py
 thesis: 3.3.4 The Encoder
