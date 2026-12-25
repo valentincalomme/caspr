@@ -218,9 +218,9 @@ About 19,500 requests per language, 60 intents, 55 slot types, CC BY 4.0. Source
 - NLI datasets can contain shortcuts. Always report a baseline that sees only the hypothesis.
 - Keep all translations of one sentence in the same split.
 
-**Resources per language:** WordNet is English only. UniMorph 3.0 covers English, French and German inflection, but its paper doesn't mention Dutch. Universal Dependencies has all four: Dutch 306,503 words, English 620,509, French 1,157,171, German 3,753,947 (version 2.5).
+**Resources per language:** The original WordNet is English only. Open Dutch WordNet and the French WOLF share its concepts. UniMorph 3.0 covers English, French and German inflection, but its paper doesn't mention Dutch. Universal Dependencies has all four: Dutch 306,503 words, English 620,509, French 1,157,171, German 3,753,947 (version 2.5).
 
-**Word pairs (Settled, 25 December 2026):** Wordnet and ConceptNet together. Wordnet gives the meanings and what is broader, ConceptNet gives most of the Dutch words (`specs/data/lexicon.md`). German needs another source, because its wordnet lacks words such as "Hund".
+**Word pairs (Settled, 25 December 2026):** Wordnet and ConceptNet together. How they are combined is a proposal: Wordnet gives the meanings and what is broader, ConceptNet gives most of the Dutch words (`specs/data/lexicon.md`). German needs another source, because its wordnet lacks words such as "Hund".
 
 **Open:** SICK or MultiNLI as main training set, French and German NLI training data, and the licences of SIB-200 and Breaking NLI.
 

@@ -1,6 +1,6 @@
 # CASPr implementation
 
-The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs, each tested on made-up data only. What each part promises is in `specs/`.
+The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs. No run was long enough yet to compare anything. What each part promises is in `specs/`.
 
 Labels as in the research doc. **Test for anything added here:** which experiment needs it? If none, leave it out.
 
