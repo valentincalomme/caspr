@@ -49,10 +49,10 @@ def test_many_tokens_at_once(merge: GatedMerge) -> None:
 
 @pytest.mark.spec("EMBEDDER-4")
 def test_a_new_token_gives_a_vector_too(merge: GatedMerge) -> None:
-    """What is known about it makes a difference, also if the token itself is new."""
+    """Two new ones differ, and what is known about one makes a difference too."""
     embed = TokenEmbedder(merge=merge, vocabulary=VOCABULARY)
     frisian, described = Token.of("language:frisian"), Token.of("language:frisian", GERMANIC)
-    assert torch.equal(embed(frisian), embed(Token.of("language:klingon")))
+    assert not torch.allclose(embed(frisian), embed(Token.of("language:klingon")))
     assert not torch.allclose(embed(frisian), embed(described))
     assert not torch.allclose(embed(described), embed(DUTCH))
 

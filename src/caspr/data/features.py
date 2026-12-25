@@ -6,7 +6,7 @@ Spec: specs/data/features.md
 import random
 import tomllib
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
@@ -35,10 +35,6 @@ class DeclaredFeatures:
     def features(self, token: Token, /) -> tuple[Feature, ...]:
         """Look the token up."""
         return self.table.get(_bare(token), ())
-
-    def tokens(self) -> Iterator[Token]:
-        """Every token with its features. A vocabulary needs them, also those that don't occur in training."""
-        return (replace(token, features=features) for token, features in self.table.items())
 
     def __or__(self, other: DeclaredFeatures) -> DeclaredFeatures:
         """Combine two sources. What the second one says about a token replaces what the first one says."""

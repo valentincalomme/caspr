@@ -4,12 +4,15 @@ Spec: specs/model/identity.md
 """
 
 from collections.abc import Sequence
+from functools import cache
+from hashlib import shake_256
 from typing import Protocol, override
 
 import torch
 from torch import Tensor, nn
 from torch.nn import functional
 
+from caspr.core.vocabulary import ROWS
 from caspr.model.batch import TokenIds
 
 
@@ -20,13 +23,44 @@ class Merge(Protocol):
         """Return vectors of shape (rows, tokens, size)."""
 
 
-class SymbolTable(nn.Embedding):
-    """One row per symbol. It can grow."""
+APART = 1.0  # how much an unknown symbol has of its own: 1 is as much as what it shares, 0 is nothing
 
-    def add_copies(self, rows: Sequence[int]) -> None:
-        """Add a copy of each of these rows at the end. The weight is a new parameter then."""
-        self.weight = nn.Parameter(torch.cat([self.weight.detach(), self.weight.detach()[rows]]))
+
+class SymbolTable(nn.Embedding):
+    """One row per symbol. It can grow.
+
+    A symbol without a row gets the row of what is unknown under its key, moved in a direction of its own.
+    """
+
+    @override
+    def forward(self, input: Tensor) -> Tensor:
+        rows, which = input % ROWS, input // ROWS
+        found: Tensor = super().forward(rows)
+        if not which.any():
+            return found
+        return found + self._directions(which)
+
+    def add_copies(self, numbers: Sequence[int]) -> None:
+        """Add rows at the end with what these numbers stand for now. The weight is a new parameter then."""
+        with torch.no_grad():
+            copies = self(torch.tensor(numbers, device=self.weight.device))
+        self.weight = nn.Parameter(torch.cat([self.weight.detach(), copies]))
         self.num_embeddings = len(self.weight)
+
+    def _directions(self, which: Tensor) -> Tensor:
+        """Return nothing for a symbol with a row, and always the same step for the same unknown symbol."""
+        different, where = which.unique(return_inverse=True)
+        steps = [_signs(one, self.embedding_dim) if one else [0] * self.embedding_dim for one in different.tolist()]
+        directions = torch.tensor(steps, dtype=self.weight.dtype, device=self.weight.device)
+        step: float = APART * (2 * self.embedding_dim) ** -0.5  # so that it is as long as a random row
+        return step * directions[where]
+
+
+@cache
+def _signs(which: int, count: int) -> list[int]:
+    """Return 1s and -1s that look random, the same on every computer."""
+    drawn = shake_256(str(which).encode()).digest(count)
+    return [1 if byte % 2 else -1 for byte in drawn]
 
 
 def symbol_table(*, symbols: int, size: int) -> SymbolTable:

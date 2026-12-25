@@ -26,13 +26,14 @@ def test_give_every_symbol_a_number() -> None:
 
 
 def test_a_new_value_is_never_an_error() -> None:
-    """It keeps its key, and its value is unknown."""
+    """It keeps its key, and it is told apart from other new values."""
     # --8<-- [start:unknown]
     vocabulary = Vocabulary.of([Token.of("character:a")])
     new = Token.of("character:ß")  # not in the vocabulary
 
     assert vocabulary.key(new) == vocabulary.key(Token.of("character:a"))
-    assert vocabulary.value(new) == vocabulary.unknown(new)
+    assert not vocabulary.knows(new)
+    assert vocabulary.value(new) != vocabulary.value(Token.of("character:ñ"))
     # --8<-- [end:unknown]
 
 
@@ -82,7 +83,7 @@ def test_a_token_with_and_without_features() -> None:
     # --8<-- [end:optional]
     # --8<-- [start:new]
     klingon, frisian = Token.of("language:klingon"), Token.of("language:frisian")
-    assert embed(klingon).equal(embed(frisian))
+    assert not torch.allclose(embed(klingon), embed(frisian))
 
     close_to_dutch = Feature(role=Token.of("role:similar_to"), token=dutch, weight=0.9)
     described = Token.of("language:frisian", close_to_dutch)
@@ -121,9 +122,10 @@ def test_a_polarity_turns_a_feature_around() -> None:
 def test_what_is_known_can_be_used_without_examples() -> None:
     """A character with features doesn't need to occur in training."""
     # --8<-- [start:known]
-    in_training = [Token.of(f"character:{letter}") for letter in "hallo"]
-    vocabulary = Vocabulary.of([*in_training, *default_features().tokens()])
+    known = default_features()
+    vocabulary = Vocabulary.of(Token.of(f"character:{x}", *known.features(Token.of(f"character:{x}"))) for x in "hello")
 
     accented = Token.of("character:é")
-    assert vocabulary.value(accented) != vocabulary.unknown(accented)
+    assert not vocabulary.knows(accented)
+    assert any(vocabulary.knows(feature.token) for feature in known.features(accented))
     # --8<-- [end:known]

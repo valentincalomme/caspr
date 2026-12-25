@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 import torch
 
+from caspr.core.vocabulary import ROWS
 from caspr.model.batch import FeatureIds, TokenIds
 from caspr.model.identity import IdentityMerge, symbol_table
 
@@ -16,7 +17,6 @@ def ids(*pairs: tuple[int, int]) -> TokenIds:
         where=torch.arange(len(pairs))[None],
         keys=table[:, 0],
         values=table[:, 1],
-        unknowns=table[:, 1],
         features=FeatureIds(
             tokens=none,
             polarities=none.float(),
@@ -77,13 +77,40 @@ def test_a_token_with_features_is_refused() -> None:
         IdentityMerge(symbols=5, size=16)(replace(plain, features=declared))
 
 
+def unknown(which: int, *, row: int = 1) -> int:
+    """The number of an unknown symbol that uses this row."""
+    return row + ROWS * which
+
+
+@pytest.mark.spec("IDENTITY-6")
+def test_unknown_symbols_share_a_part_and_have_a_part_of_their_own() -> None:
+    """Two unknown languages are closer to each other than to a random symbol, and never the same."""
+    torch.manual_seed(0)
+    table = symbol_table(symbols=3, size=2048)
+    known, shared, one, again, other = table(torch.tensor([0, 1, unknown(5), unknown(5), unknown(6)]))
+    assert torch.equal(one, again)
+    assert torch.linalg.vector_norm(one - shared).item() == pytest.approx(0.5**0.5)
+    alike = torch.cosine_similarity(torch.stack([one, one, one]), torch.stack([shared, other, known]))
+    assert alike.tolist() == pytest.approx([0.5**0.5, 0.5, 0], abs=0.1)
+
+
+@pytest.mark.spec("IDENTITY-6")
+def test_the_shared_part_learns_from_every_unknown_symbol() -> None:
+    """Only the part of its own is fixed."""
+    table = symbol_table(symbols=2, size=4)
+    table(torch.tensor([unknown(5), unknown(6)])).sum().backward()
+    assert table.weight.grad is not None
+    assert table.weight.grad.tolist() == [[0, 0], [2, 2]]
+
+
 @pytest.mark.spec("IDENTITY-5")
 def test_the_table_can_grow() -> None:
-    """The old rows stay as they are, and the new ones are copies that learn on their own."""
+    """The old rows stay, and a new one starts with the vector that the symbol had. After that it learns on its own."""
     table = symbol_table(symbols=2, size=4)
     before = table.weight.detach().clone()
-    table.add_copies([1, 1])
-    assert table.weight.equal(before[[0, 1, 1, 1]])
+    as_unknown = table(torch.tensor([unknown(5), unknown(6)])).detach()
+    table.add_copies([unknown(5), unknown(6)])
+    assert table.weight.equal(torch.cat([before, as_unknown]))
     table(torch.tensor([3])).sum().backward()
     assert table.weight.grad is not None
     assert table.weight.grad.any(dim=1).tolist() == [False, False, False, True]

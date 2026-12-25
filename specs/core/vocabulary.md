@@ -16,13 +16,14 @@ Gives every symbol a number. There is one table for all of them, so that a symbo
 - **VOCABULARY-3** The numbers don't depend on the order in which tokens are given.
 - **VOCABULARY-4** The symbols of features and roles are included, at every level.
 - **VOCABULARY-5** Dropped: an unknown value was an error unless `<unknown>` was declared under its key. Replaced by 6 and 7.
-- **VOCABULARY-6** Every key has one symbol for what is unknown under it, such as an unknown language. A value without a number gets that one, so nothing new is ever an error (Valentin, 25 December 2026).
+- **VOCABULARY-6** Every key has a row for what is unknown under it, such as an unknown language. A value without a row of its own uses that one, so nothing new is ever an error (Valentin, 25 December 2026).
 - **VOCABULARY-7** A new value keeps its key. A new key is an unknown concept, because keys are concepts (VOCABULARY-2), and so are the values under it.
-- **VOCABULARY-8** New symbols can be added later. They get the next numbers, the others keep theirs, and the number that stood for each of them until then is returned.
+- **VOCABULARY-8** New symbols can be added later. They get the next rows, the others keep theirs, and the number that each new one had until then is returned.
+- **VOCABULARY-9** Different unknown symbols have different numbers, and the same one always has the same (Valentin, 25 December 2026). The number says which row is used and which unknown symbol it is. The second part is made from the name with a hash of 32 bits, so that nothing has to be remembered.
 
 ## Not included
-- How the unknown symbols are learned, and when something new is added: `specs/training/fit.md`, FIT-15 and FIT-16.
+- How the unknown symbols are learned, and when something new is added: `specs/training/fit.md`, FIT-16.
 - The vectors that belong to the numbers: `specs/model/identity.md`.
 
 ## Open questions
-- Two new values with the same key and the same features get the same vector until they have been trained on, so a task can't choose between them. Features are what tells them apart.
+- None.

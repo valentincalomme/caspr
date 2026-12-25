@@ -265,7 +265,7 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 
 **Asked by Valentin, 25 December 2026:** the library should be easy to explain, with a tutorial that shows code from the tests. It is in `tutorial/`, from creating a token to running an experiment.
 
-- **Every example is a test** in `tests/usage/`. The pages include marked parts of those files, and `tests/test_tutorial.py` fails if a page has code of its own, a marked part is not shown, or a command is not explained.
+- **Every example is a test** in `tests/usage/`. The pages hold copies of marked parts of those files, so that they can be read on GitHub (Valentin, 25 December 2026: no separate HTML file). `python tests/test_tutorial.py` writes the copies, and as a test it fails if a copy is out of date, a page has code of its own, a marked part is not shown, or a command is not explained.
 - **It is built with Zensical** (`zensical.toml`) into `out/tutorial`, and the build is part of the automatic checks. It is not published anywhere. Working notes stay in `docs/`, outside of it.
 - **A change to the interface changes the tutorial** in the same pull request.
 
@@ -285,23 +285,36 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 
 Valentin: "There should always be a special "unknown" embedding. If during training, a new value, like Spanish, occurs, it should be assigned the unknown embedding, which will then learn from the signal of that training example. At the same time, a new entry in the language embedding table should be made for spanish, with the value of the unknown value as the starting value. Next time Spanish occurs, it has a value, and it works as usual. The whole point is that an unknown value may mean something specific and shouldn't be fully random."
 
-**Built,** with a table that knows French, Dutch and German:
+Also: "there is no replacing known values with unknown. This isn't a dropout situation", and "during training, we should allocate slots to values as we encounter them". And: "there should be a way to differentiate different unknown values. We might not know what Spanish and Portuguese are yet, but we know they are different."
+
+**Built.** The vector of an unknown value is `row of "unknown language" + part of its own`. The part of its own is made from the name, so it is always the same and never has to be stored or learned. With a table that knows French, Dutch and German:
 
 | Step | Spanish uses | What learns |
 |---|---|---|
-| First training example with Spanish | "unknown language" | "unknown language" |
-| Right after that step | its own row, a copy of "unknown language" | |
+| First training example with Spanish | "unknown language" + its own part | "unknown language" |
+| Right after that step | its own row, which starts with exactly that vector | |
 | Next example with Spanish | its own row | its own row |
 
-Features count all along. Frisian that is declared as similar to Dutch gets a vector nearer to Dutch than a language without features, also while its own value is still unknown.
+Every experiment starts with an empty table, so all values get their row in this way. Features count all along: Frisian declared as similar to Dutch is nearer to Dutch than a language without features. Checkpoints and saved models keep the added rows.
 
 **Filled in by Claude, and easy to change:**
-- **The copy is made after the step,** so it includes what the first example taught.
-- **All symbols are still in one table,** and every key has its own unknown row in it. That gives the same as a table per key, and a key keeps the same embedding as its concept (IDENTITY-3).
+- **All symbols are in one table,** and every key has its own unknown row in it. A key keeps the same embedding as its concept (IDENTITY-3).
 - **A new key is an unknown concept.** Its values are looked up there too, until the key is added.
-- **Predicting adds nothing.** Only a training example is something to learn from.
-- **What is in the examples when a model is made gets its own random row,** as before. On the ten made-up pairs with 4 seeds and two margins, this learned all ten in 8 of 8 runs, within 144 steps. Starting with an empty table, so that everything begins as a copy, did so in 3 of 8 within 900 steps. All labels are then the same at first, and stay near each other for long. So copies are for what comes later. This was a small check, not a design check.
-- **2% of the values in the inputs are hidden in every step** (FIT-15), and use the unknown value of their key. Without this the unknown values would learn nothing in a run where everything is in the table from the start, which is how all experiments run now. The share is `training.unknown_share`. The 2% is a guess and was never tested.
+- **Values that are known in a feature file but don't occur in training get no row.** Before, they had a random row that never learned anything.
+- **The part of its own is as large as a random row** (`APART` in `src/caspr/model/identity.py`). Checked on the ten made-up pairs, with and without features, 4 seeds each, at most 900 steps. A small check, not a design check:
+
+| Start | Runs that learned all ten | Steps they took |
+|---|---|---|
+| Own part 0.03 | 3 of 8 | 438 to 672 |
+| Own part 0.1 | 5 of 8 | 237 to 669 |
+| Own part 0.3 | 7 of 8 | 198 to 501 |
+| **Own part 1** | 8 of 8 | 132 to 273 |
+| Every value its own random row before training, as it was | 8 of 8 | 90 to 144 |
+
+**Open: "unknown" hardly learns.** A value is new only once, and most are new in the first steps, where the learning rate is still near zero. In those runs with features the unknown rows changed by about 1% of their length, and rows of known values by 4 to 9%. So "unknown language" stays close to its random start. Options:
+- **Leave it.** What an unknown value means then comes from its key and its features.
+- **The average of the known values.** "Unknown language" is the average of French, Dutch and German. Nothing is hidden and nothing extra is learned, but it is not what a first example taught.
+- **Learn from the first few examples** with a new value instead of only the first one.
 
 ### 8.10 Recursive embedding, and what ends a loop (Open)
 

@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from caspr.core.tokens import Feature, Token
-from caspr.core.vocabulary import Symbol, Vocabulary, symbols_of, unknown_symbol
+from caspr.core.vocabulary import ROWS, Symbol, Vocabulary, symbols_of, unknown_symbol
 
 DUTCH = Token.of("language:dutch")
 
@@ -47,15 +47,20 @@ def test_features_of_features_are_included() -> None:
     assert len(numbers) == 5
 
 
+def row(number: int) -> int:
+    """The row that a number points to."""
+    return number % ROWS
+
+
 @pytest.mark.spec("VOCABULARY-6")
-def test_every_key_has_its_own_unknown_value() -> None:
-    """A new language is not the same as a new letter."""
-    letter = Token.of("character:a")
-    vocabulary = Vocabulary.of([DUTCH, letter])
-    german, new_letter = Token.of("language:german"), Token.of("character:b")
-    assert vocabulary.value(german) == vocabulary.value(Token.of("language:french")) == vocabulary.unknown(DUTCH)
-    assert vocabulary.value(new_letter) == vocabulary.unknown(letter)
-    assert len({vocabulary.value(token) for token in (DUTCH, german, letter, new_letter)}) == 4
+def test_every_key_has_a_row_for_what_is_unknown() -> None:
+    """A new language is not the same kind of thing as a new letter."""
+    vocabulary = Vocabulary.of([DUTCH, Token.of("character:a")])
+    rows = {row(vocabulary.value(Token.of(new))) for new in ("language:german", "language:french")}
+    assert rows == {list(vocabulary).index(unknown_symbol("language"))}
+    assert row(vocabulary.value(Token.of("character:b"))) == list(vocabulary).index(unknown_symbol("character"))
+    assert vocabulary.knows(DUTCH)
+    assert not vocabulary.knows(Token.of("language:german"))
 
 
 @pytest.mark.spec("VOCABULARY-7")
@@ -64,19 +69,35 @@ def test_a_new_key_is_a_new_concept() -> None:
     vocabulary = Vocabulary.of([DUTCH])
     rain, weather = Token.of("weather:rain"), Token.of("concept:weather")
     assert vocabulary.key(Token.of("language:german")) == vocabulary.key(DUTCH)
-    assert vocabulary.key(rain) == vocabulary.value(rain) == vocabulary.value(weather) == vocabulary.unknown(weather)
+    assert vocabulary.key(rain) == vocabulary.value(weather) != vocabulary.value(rain)
+    unknown_concept = list(vocabulary).index(unknown_symbol("concept"))
+    assert row(vocabulary.key(rain)) == row(vocabulary.value(rain)) == unknown_concept
+
+
+@pytest.mark.spec("VOCABULARY-9")
+def test_unknown_symbols_can_be_told_apart() -> None:
+    """Nobody said what Spanish and Portuguese are, but they are two languages. Always the same two numbers."""
+    first, second = (Vocabulary.of(known) for known in ([DUTCH], [DUTCH, Token.of("character:a")]))
+    spanish, portuguese = Token.of("language:spanish"), Token.of("language:portuguese")
+    assert first.value(spanish) != first.value(portuguese)
+    assert first.value(spanish) == first.value(Token.of("language:spanish"))
+    assert first.value(spanish) // ROWS == second.value(spanish) // ROWS != 0
+    assert first.value(DUTCH) // ROWS == 0
 
 
 @pytest.mark.spec("VOCABULARY-8")
-def test_new_symbols_get_the_next_numbers() -> None:
-    """The others keep theirs. What comes back is where the new ones were looked up before."""
+def test_new_symbols_get_the_next_rows() -> None:
+    """The others keep theirs. What comes back is the number that each had before."""
     vocabulary = Vocabulary.of([DUTCH])
     before = list(vocabulary)
     spanish, rain = Token.of("language:spanish"), Token.of("weather:rain")
-    unknown_language, unknown_concept = vocabulary.value(spanish), vocabulary.value(rain)
-    assert vocabulary.add(symbols_of([DUTCH, spanish])) == [unknown_language]
+    as_unknown = vocabulary.value(spanish)
+    assert vocabulary.add(symbols_of([DUTCH, spanish])) == [as_unknown]
     assert vocabulary.value(spanish) == len(before)
-    assert vocabulary.add(symbols_of([rain])) == [unknown_concept] * 3  # the key, its unknown value and "rain"
+    key, value = vocabulary.key(rain), vocabulary.value(rain)
+    added = vocabulary.add(symbols_of([rain]))
+    assert len(added) == 3  # the key, "rain", and any other weather
+    assert {key, value} < set(added)
     assert list(vocabulary)[: len(before)] == before
     assert vocabulary.add(symbols_of([DUTCH, spanish, rain])) == []
 
@@ -92,4 +113,4 @@ def test_the_same_numbers_after_writing_the_symbols_down() -> None:
 
 def test_an_empty_vocabulary_knows_that_there_are_concepts() -> None:
     """So there is a number for everything, whatever a vocabulary is made from."""
-    assert list(Vocabulary([])) == [unknown_symbol("concept")] == [Symbol("concept", "<unknown>")]
+    assert list(Vocabulary()) == [unknown_symbol("concept")] == [Symbol("concept", "<unknown>")]

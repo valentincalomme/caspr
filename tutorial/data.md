@@ -1,33 +1,70 @@
 # Your own data
 
+<!-- code: tests/usage/test_experiments.py:data-imports -->
 ```python
---8<-- "tests/usage/test_experiments.py:data-imports"
+from caspr.data.entailment import CONTRADICTION, ENTAILMENT, NEUTRAL
+from caspr.data.pairs import Dataset, Origin, Pair, pair_examples
+from caspr.data.segments import SegmentInput
+from caspr.data.splits import split_by_text
 ```
 
 These sentences are made up, and stand for whatever you have.
 
+<!-- code: tests/usage/test_experiments.py:pairs -->
 ```python
---8<-- "tests/usage/test_experiments.py:pairs"
+SENTENCES = (
+    ("a dog runs", "an animal runs", ENTAILMENT),
+    ("a dog runs", "no dog runs", CONTRADICTION),
+    ("a cat sleeps", "an animal sleeps", ENTAILMENT),
+    ("a cat sleeps", "a cat dreams", NEUTRAL),
+    ("a bird sings", "no bird sings", CONTRADICTION),
+    ("a bird sings", "a bird flies", NEUTRAL),
+    ("a horse eats", "an animal eats", ENTAILMENT),
+    ("a horse eats", "a horse drinks", NEUTRAL),
+)
 ```
 
 A `Pair` holds two sentences and the answer. Its `Origin` says where it comes from, so that every example can be traced back.
 
+<!-- code: tests/usage/test_experiments.py:dataset -->
 ```python
---8<-- "tests/usage/test_experiments.py:dataset"
+def read_sentences() -> Dataset:
+    """Turn the sentences into pairs, each with an origin and a split."""
+    texts = [{premise, hypothesis} for premise, hypothesis, _ in SENTENCES]
+    splits = split_by_text(texts, test=2, dev=2, seed=0)
+    pairs = [
+        Pair(
+            origin=Origin(source="made up", item=str(line), line=line, language="en"),
+            split=split,
+            premise=premise,
+            hypothesis=hypothesis,
+            answer=answer,
+        )
+        for line, ((premise, hypothesis, answer), split) in enumerate(zip(SENTENCES, splits, strict=True))
+    ]
+    return Dataset(pairs=tuple(pairs), dropped=())
 ```
 
 `split_by_text` divides the pairs over training, development and test. Pairs that share a sentence stay together, so no sentence is in two splits.
 
+<!-- code: tests/usage/test_experiments.py:splits -->
 ```python
---8<-- "tests/usage/test_experiments.py:splits"
+dataset = read_sentences()
+assert [len(dataset.split(name)) for name in ("train", "dev", "test")] == [4, 2, 2]
+
+texts = {name: {pair.premise for pair in dataset.split(name)} for name in ("train", "dev", "test")}
+assert texts["train"].isdisjoint(texts["test"] | texts["dev"])
 ```
 
 If all pairs are connected through shared sentences, they all go to training. That happens with the ten pairs of the earlier pages.
 
 ## From pairs to examples
 
+<!-- code: tests/usage/test_experiments.py:to-examples -->
 ```python
---8<-- "tests/usage/test_experiments.py:to-examples"
+examples = pair_examples(dataset.split("train"), build=SegmentInput())
+
+assert len(examples) == 4
 ```
 
 From here on it is the same as in [training](training.md): declare features, make a vocabulary, train.

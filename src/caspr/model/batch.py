@@ -1,7 +1,7 @@
 """Turns requests into tensors."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import torch
 from torch import Tensor
@@ -45,7 +45,6 @@ class TokenIds:
     where: Tensor
     keys: Tensor
     values: Tensor
-    unknowns: Tensor  # the number that the value would have if it were new
     features: FeatureIds
 
     def to(self, device: torch.device) -> TokenIds:
@@ -54,7 +53,6 @@ class TokenIds:
             where=self.where.to(device),
             keys=self.keys.to(device),
             values=self.values.to(device),
-            unknowns=self.unknowns.to(device),
             features=self.features.to(device),
         )
 
@@ -114,16 +112,6 @@ def make_batch(requests: Sequence[Request], vocabulary: Vocabulary) -> Batch:
     )
 
 
-def with_unknown_values(batch: Batch, *, share: float) -> Batch:
-    """Make the value of some tokens in the inputs unknown. Their keys and features stay.
-
-    The choice is made once per token, so a letter is unknown everywhere in the batch, as a new letter would be.
-    """
-    inputs = batch.inputs
-    chosen = (torch.rand(len(inputs.values)) < share).to(inputs.values.device)
-    return replace(batch, inputs=replace(inputs, values=torch.where(chosen, inputs.unknowns, inputs.values)))
-
-
 def _placed(rows: Sequence[Sequence[PlacedToken]], vocabulary: Vocabulary) -> tuple[TokenIds, Places]:
     """Fill up short rows by repeating their first token, marked as absent."""
     longest = max(len(row) for row in rows)
@@ -143,7 +131,6 @@ def token_ids(rows: Sequence[Sequence[Token]], vocabulary: Vocabulary) -> TokenI
         where=torch.tensor([[table[token] for token in row] for row in rows]),
         keys=_numbers(vocabulary.key(token) for token in table),
         values=_numbers(vocabulary.value(token) for token in table),
-        unknowns=_numbers(vocabulary.unknown(token) for token in table),
         features=_feature_ids(table, vocabulary),
     )
 

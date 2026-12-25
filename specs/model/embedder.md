@@ -13,7 +13,7 @@ Takes a token with its features and returns its vector (asked by Valentin, 25 De
 ## Promises
 - **EMBEDDER-1** A token gives one vector, with or without features.
 - **EMBEDDER-2** The vector is the one that the model uses for that token, in the input, as a task and as a candidate.
-- **EMBEDDER-4** A token that is not in the vocabulary gives a vector too, from its key, its features and the unknown value.
+- **EMBEDDER-4** A token that is not in the vocabulary gives a vector too, from its key, its features, what is shared by all unknown values of that key, and a part of its own.
 - **EMBEDDER-3** Many tokens at once give the same vectors as one by one.
 
 ## Not included

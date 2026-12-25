@@ -24,7 +24,7 @@ def learn_by_heart(
     examples: Sequence[Example], *, merge: IdentitySettings | GatedSettings, seed: int, rounds: int
 ) -> tuple[Predictor, Outcome]:
     """Train a model that is just large enough for ten examples, until none gives any loss."""
-    vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
+    vocabulary = Vocabulary()  # training adds what it meets
     settings = ModelSettings(size=64, layers=2, reader_layers=1, heads=4, dropout=0.0, merge=merge)
     model = build_model(settings, vocabulary, seed=seed)
     outcome = Training(

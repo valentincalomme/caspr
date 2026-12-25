@@ -10,12 +10,33 @@ A model has three parts, and each can be replaced.
 
 The answer is the candidate that is nearest to the projection.
 
+<!-- code: tests/usage/test_model.py:imports -->
 ```python
---8<-- "tests/usage/test_model.py:imports"
+import torch
+from torch import Tensor
+
+from caspr.core.vocabulary import Vocabulary
+from caspr.data.entailment import entailment_request
+from caspr.data.features import Declare
+from caspr.data.segments import SegmentInput
+from caspr.data.ten_pairs import ten_pairs
+from caspr.model.caspr import CasprModel
+from caspr.model.encoder import TransformerEncoder
+from caspr.model.merge import GatedMerge, Gates, LearnedGates
+from caspr.model.predictor import Predictor
+from caspr.model.reader import AttentionReader
 ```
 
+<!-- code: tests/usage/test_model.py:build -->
 ```python
---8<-- "tests/usage/test_model.py:build"
+def small_model(vocabulary: Vocabulary, *, gates: Gates) -> CasprModel:
+    """Build a model with random weights."""
+    size = 64
+    return CasprModel(
+        merge=GatedMerge(symbols=len(vocabulary), size=size, gates=gates),
+        encoder=TransformerEncoder(size=size, layers=2, heads=4, dropout=0.0),
+        reader=AttentionReader(size=size, layers=1, heads=4, dropout=0.0),
+    )
 ```
 
 All parts need the same size.
@@ -24,16 +45,28 @@ All parts need the same size.
 
 Declare the features first, and make the vocabulary after that, so that it contains the features too.
 
+<!-- code: tests/usage/test_model.py:examples -->
 ```python
---8<-- "tests/usage/test_model.py:examples"
+declare = Declare(levels=1)
+examples = [declare.example(example) for example in ten_pairs(build=SegmentInput())]
+vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
 ```
 
 ## Ask something
 
 A `Predictor` holds a model and its vocabulary. This model has random weights, so its answer is a guess.
 
+<!-- code: tests/usage/test_model.py:untrained -->
 ```python
---8<-- "tests/usage/test_model.py:untrained"
+torch.manual_seed(0)
+model = small_model(vocabulary, gates=LearnedGates(size=64))
+predictor = Predictor(model=model, vocabulary=vocabulary)
+
+request = declare.request(entailment_request("a dog runs", "an animal runs", build=SegmentInput()))
+prediction = predictor.predict(request)
+
+assert prediction.answer in request.candidates
+assert prediction.distances[prediction.answer] == min(prediction.distances.values())
 ```
 
 A prediction has the distance to every candidate, and the answer is the smallest.
@@ -44,8 +77,16 @@ Every part has a protocol: a class that says how the part is called, and nothing
 
 For example: do gates help at all? Compare them with gates that are always open.
 
+<!-- code: tests/usage/test_model.py:own-gates -->
 ```python
---8<-- "tests/usage/test_model.py:own-gates"
+class OpenGates:
+    """Lets everything through."""
+
+    def __call__(self, _: Tensor, roles: Tensor, __: Tensor, /) -> Tensor:
+        """Return a 1 for every number of every group."""
+        return roles.new_ones(len(roles), 2 * roles.shape[-1])
+
+model = small_model(vocabulary, gates=OpenGates())
 ```
 
 The same works for these:

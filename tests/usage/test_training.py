@@ -29,13 +29,13 @@ from caspr.training.stopping import MaxExamples, NothingLeftToLearn
 # --8<-- [start:examples]
 declare = Declare(levels=1)
 examples = [declare.example(example) for example in ten_pairs(build=SegmentInput())]
-vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
 # --8<-- [end:examples]
 
 
 # --8<-- [start:training]
 def small_training(*, rounds: int) -> Training:
     """Prepare to train a small model on the ten pairs."""
+    vocabulary = Vocabulary()  # empty. Training adds what it meets
     torch.manual_seed(0)
     model = CasprModel(
         merge=GatedMerge(symbols=len(vocabulary), size=64, gates=LearnedGates(size=64)),
@@ -64,7 +64,7 @@ def predictor() -> Predictor:
     outcome = training.run()
 
     assert outcome.reason == "nothing left to learn"
-    predictor = Predictor(model=training.model, vocabulary=vocabulary)
+    predictor = Predictor(model=training.model, vocabulary=training.vocabulary)
     # --8<-- [end:run]
     return predictor  # noqa: RET504, the page shows the name
 

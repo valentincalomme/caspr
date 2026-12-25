@@ -16,12 +16,24 @@ uv sync
 
 Does "a dog runs" entail "an animal runs"? This trains a small model on ten made-up pairs of sentences, and then asks it about the first one. It takes a few seconds without a graphics card.
 
+<!-- code: tests/usage/test_quick_start.py:imports -->
 ```python
---8<-- "tests/usage/test_quick_start.py:imports"
+from caspr.data.entailment import ENTAILMENT
+from caspr.data.features import Declare
+from caspr.data.segments import SegmentInput
+from caspr.data.ten_pairs import ten_pairs
+from caspr.experiments.first_prediction import learn_by_heart
+from caspr.experiments.settings import GatedSettings
 ```
 
+<!-- code: tests/usage/test_quick_start.py:learn -->
 ```python
---8<-- "tests/usage/test_quick_start.py:learn"
+declare = Declare(levels=1)
+examples = [declare.example(example) for example in ten_pairs(build=SegmentInput())]
+predictor, _ = learn_by_heart(examples, merge=GatedSettings(kind="gated"), seed=0, rounds=300)
+
+a_dog_runs = examples[0]
+assert predictor.predict(a_dog_runs.request).answer == ENTAILMENT
 ```
 
 The model has learned these ten pairs by heart. That shows that the parts work together, and says nothing about language.

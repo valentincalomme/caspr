@@ -42,11 +42,11 @@ def test_save_and_load_a_model(tmp_path: Path) -> None:
     assert loaded.embedder(entailment).equal(predictor.embedder(entailment))
     # --8<-- [end:save]
     # --8<-- [start:something-new]
-    spanish, klingon = Token.of("language:spanish"), Token.of("language:klingon")
+    spanish = Token.of("language:spanish")
     whole_text = PlacedToken(token=spanish, start=0, end=request.input.length)
     in_spanish = replace(request, input=Input(tokens=(*request.input.tokens, whole_text)))
     vocabulary = loaded.vocabulary
-    assert vocabulary.value(spanish) == vocabulary.unknown(spanish)
+    assert not vocabulary.knows(spanish)
 
     Training(
         model=loaded.model,
@@ -58,6 +58,5 @@ def test_save_and_load_a_model(tmp_path: Path) -> None:
         settings=FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.05),
     ).run()
 
-    assert vocabulary.value(spanish) != vocabulary.unknown(spanish)
-    assert loaded.embedder(spanish).equal(loaded.embedder(klingon))  # a copy, until the next Spanish example
+    assert vocabulary.knows(spanish)
     # --8<-- [end:something-new]

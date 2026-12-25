@@ -96,11 +96,11 @@ def test_a_run_gets_the_features_it_asks_for(dataset: Dataset, tiny: RunSettings
     assert letters(shuffled, dataset)["character:a"] not in ({}, letters(default, dataset)["character:a"])
     word = default.word_pairs["is a"].splits["test"][0].request.input.tokens[0].token
     assert word.features
-    assert default.parameters == shuffled.parameters > none.parameters
+    assert min(default.parameters, shuffled.parameters) > none.parameters
 
 
 def test_a_letter_that_is_new_in_the_test_can_be_read(dataset: Dataset, tiny: RunSettings) -> None:
-    """It is known by default, although it never occurred in training."""
+    """What is known about it helps, although it never occurred in training."""
     trained = train(dataset, with_features(tiny, "default", levels=2), look=quiet)
     new = replace(dataset.split("test")[0], hypothesis="\u00e9\u00e9n hond")
     assert trained.score([new]) in {0, 100}

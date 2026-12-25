@@ -11,13 +11,14 @@ from torch import Tensor
 
 from caspr.core.requests import Example, Input, PlacedToken
 from caspr.core.tokens import Token
-from caspr.core.vocabulary import Symbol, Vocabulary
+from caspr.core.vocabulary import Symbol, Vocabulary, unknown_symbol
 from caspr.data.mix import MixedTasks
 from caspr.data.rounds import RoundsByLength
 from caspr.data.samplers import AdaptiveSampler, Rounds, TaskExamples
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.model.caspr import CasprModel
+from caspr.model.embedder import TokenEmbedder
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.identity import IdentityMerge, SymbolTable
 from caspr.model.predictor import Predictor
@@ -70,14 +71,13 @@ def table_of(model: CasprModel) -> Tensor:
     return table.weight.detach().clone()
 
 
-def training_on(  # noqa: PLR0913, everything that a test changes
+def training_on(
     examples: Sequence[Example],
     vocabulary: Vocabulary,
     *,
     model: CasprModel | None = None,
     rounds: int = 1,
     batch_size: int = 1,
-    unknown_share: float = 0.0,
 ) -> Training:
     """Without weight decay, so that a row of the table only changes if it is used."""
     return Training(
@@ -87,23 +87,8 @@ def training_on(  # noqa: PLR0913, everything that a test changes
         objective=RankingHinge(margin=1.0),
         course=RoundsByLength([example.request.input.length for example in examples], batch_size=batch_size, seed=0),
         rules=[],
-        settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.0, unknown_share=unknown_share),
+        settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.0),
     )
-
-
-@pytest.mark.spec("FIT-15")
-def test_the_unknown_values_are_learned() -> None:
-    """Every letter is in the vocabulary, so without hidden values the unknown letter is never used."""
-    letter = VOCABULARY.unknown(Token.of("character:a"))
-
-    def moved(share: float) -> bool:
-        model = tiny_model()
-        before = table_of(model)[letter]
-        training_on(EXAMPLES, VOCABULARY, model=model, rounds=5, batch_size=4, unknown_share=share).run()
-        return not torch.equal(before, table_of(model)[letter])
-
-    assert moved(0.2)
-    assert not moved(0.0)
 
 
 def named(language: str) -> Example:
@@ -124,8 +109,9 @@ def test_something_new_teaches_the_unknown_value_and_then_has_its_own() -> None:
     """Spanish is new. The first time the unknown language learns from it, the second time Spanish does."""
     vocabulary = vocabulary_with("dutch", "french")
     dutch, spanish = Token.of("language:dutch"), Token.of("language:spanish")
-    unknown = vocabulary.unknown(dutch)
+    unknown = list(vocabulary).index(unknown_symbol("language"))
     training = training_on([named("spanish")], vocabulary, rounds=3)
+    embed = TokenEmbedder(merge=training.model.merge, vocabulary=vocabulary)
     start = table_of(training.model)
 
     training.do_round()
@@ -133,23 +119,25 @@ def test_something_new_teaches_the_unknown_value_and_then_has_its_own() -> None:
     assert not first[unknown].equal(start[unknown])
     assert first[vocabulary.value(dutch)].equal(start[vocabulary.value(dutch)])
     assert vocabulary.value(spanish) == len(start) == len(first) - 1
-    assert first[vocabulary.value(spanish)].equal(first[unknown])
+    assert embed(spanish).equal(
+        TokenEmbedder(merge=training.model.merge, vocabulary=vocabulary_with("dutch", "french"))(spanish)
+    )
 
     training.do_round()
     second = table_of(training.model)
     assert len(second) == len(first)
-    assert not torch.equal(second[vocabulary.value(spanish)], first[vocabulary.value(spanish)])
+    assert not second[vocabulary.value(spanish)].equal(first[vocabulary.value(spanish)])
 
 
 @pytest.mark.spec("FIT-16")
 def test_a_model_can_start_without_any_symbol() -> None:
-    """After one round, everything in the examples has its own place, and no two are the same anymore."""
-    vocabulary = Vocabulary([])
-    training = training_on(EXAMPLES, vocabulary, rounds=2, batch_size=4)
-    training.run()
+    """In the end everything in the examples has its own place, and all ten pairs are learned."""
+    vocabulary = Vocabulary()
+    model = tiny_model(symbols=len(vocabulary))
+    training = training_on(EXAMPLES, vocabulary, model=model, rounds=300, batch_size=4)
+    training.rules = [NothingLeftToLearn()]
+    assert training.run().reason == "nothing left to learn"
     assert set(vocabulary) == set(VOCABULARY)
-    labels = [vocabulary.value(candidate) for candidate in EXAMPLES[0].request.candidates]
-    assert len(table_of(training.model)[labels].unique(dim=0)) == len(labels)
 
 
 @pytest.mark.spec("FIT-16")
@@ -182,13 +170,6 @@ def test_going_on_after_something_was_added(tmp_path: Path) -> None:
     symbols_after, broken = train_until(6, tmp_path / "broken.ckpt")
     assert symbols_after == symbols
     assert broken.equal(unbroken)
-
-
-@pytest.mark.parametrize("share", [-0.1, 1.0])
-def test_a_share_that_is_not_one_is_refused(share: float) -> None:
-    """With everything unknown, nothing could be learned from the text."""
-    with pytest.raises(ValueError, match="at least 0 and below 1"):
-        FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.0, unknown_share=share)
 
 
 def two_tasks() -> Course:

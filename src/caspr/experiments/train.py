@@ -92,9 +92,7 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
     }
     tasks = {"entailment": pairs, **{name: made.splits["train"] for name, made in word_pairs.items()}}
     examples = [example for own in tasks.values() for example in own]
-    known = source.tokens() if source else ()
-    used = (token for example in examples for token in example.request.tokens())
-    vocabulary = Vocabulary.of([*known, *used])
+    vocabulary = Vocabulary()  # training adds what it meets
     model = build_model(settings.model, vocabulary, seed=settings.seed)
     predictor = Predictor(model=model, vocabulary=vocabulary)
 
@@ -114,7 +112,6 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
             seed=settings.seed,
             learning_rate=training.learning_rate,
             weight_decay=training.weight_decay,
-            unknown_share=training.unknown_share,
         ),
     ).run(on_round=on_round, checkpoint=checkpoint)
     parameters = sum(parameter.numel() for parameter in model.parameters())

@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 
 from caspr.core.requests import Example, Request
 from caspr.core.tokens import Feature, Token
-from caspr.core.vocabulary import Vocabulary, symbols_of
+from caspr.core.vocabulary import Vocabulary
 from caspr.data.entailment import NEUTRAL, entailment_request
 from caspr.data.features import (
     KNOWN,
@@ -254,17 +254,14 @@ def test_a_token_is_described_in_one_file(tmp_path: Path) -> None:
 
 @pytest.mark.spec("FEATURES-16")
 def test_a_character_that_is_new_in_the_test_set() -> None:
-    """The model never saw this letter, and still knows that it is an "e" with an accent."""
-    source = default_features()
-    declare = Declare(source=source, levels=1)
-    training = declare.request(RUNS)
-    test = declare.request(entailment_request("\u00e9", "a", build=SegmentInput()))
-    accent = next(f.token for f in test.input.tokens[0].token.features if f.token.key == "accent")
-    without = Vocabulary.of(training.tokens())
-    assert without.value(accent) == without.unknown(accent)
-    vocabulary = Vocabulary.of([*training.tokens(), *source.tokens()])
-    new = [given for token in test.tokens() for given in (token, *everything(token))]
-    assert not vocabulary.add(symbols_of(new))
+    """The model never saw this letter, and still knows that it is an "a" with an accent."""
+    declare = Declare(source=default_features(), levels=1)
+    vocabulary = Vocabulary.of(declare.request(RUNS).tokens())
+    new = declare.request(entailment_request("\u00e1", "a", build=SegmentInput())).input.tokens[0].token
+    assert not vocabulary.knows(new)
+    met = {feature.token.key: vocabulary.knows(feature.token) for feature in new.features}
+    assert met["letter"]
+    assert not met["accent"]
 
 
 @pytest.mark.spec("FEATURES-17")

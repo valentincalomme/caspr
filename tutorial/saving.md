@@ -1,31 +1,74 @@
 # Save and load
 
+<!-- code: tests/usage/test_saving.py:imports -->
 ```python
---8<-- "tests/usage/test_saving.py:imports"
+from caspr.core.requests import Example, Input, PlacedToken
+from caspr.core.tokens import Token
+from caspr.core.vocabulary import Vocabulary
+from caspr.data.rounds import RoundsByLength
+from caspr.data.segments import SegmentInput
+from caspr.data.ten_pairs import ten_pairs
+from caspr.experiments.build import build_model
+from caspr.experiments.saved import load_model, save_model
+from caspr.experiments.settings import GatedSettings, ModelSettings
+from caspr.model.predictor import Predictor
+from caspr.objective.hinge import RankingHinge
+from caspr.training.fit import FitSettings, Training
 ```
 
 To load a model, the library has to build it again first. So a model that you want to keep is built from settings:
 
+<!-- code: tests/usage/test_saving.py:build -->
 ```python
---8<-- "tests/usage/test_saving.py:build"
+examples = ten_pairs(build=SegmentInput())
+vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
+settings = ModelSettings(
+    size=64, layers=2, reader_layers=1, heads=4, dropout=0.0, merge=GatedSettings(kind="gated")
+)
+predictor = Predictor(model=build_model(settings, vocabulary, seed=0), vocabulary=vocabulary)
 ```
 
 Train `predictor.model` as in [training](training.md), or not, and save it. The file holds the weights, the vocabulary and the settings, so loading only needs the path.
 
+<!-- code: tests/usage/test_saving.py:save -->
 ```python
---8<-- "tests/usage/test_saving.py:save"
+save_model(folder / "small.pt", predictor, settings)
+loaded = load_model(folder / "small.pt")
+
+request = examples[0].request
+assert loaded.predict(request) == predictor.predict(request)
+
+entailment = request.candidates[0]
+assert loaded.embedder(entailment).equal(predictor.embedder(entailment))
 ```
 
 ## Teach it something new
 
 To train further, pass `loaded.model` and `loaded.vocabulary` to `Training`. The new examples can hold something that the model has never seen, such as a first text in Spanish:
 
+<!-- code: tests/usage/test_saving.py:something-new -->
 ```python
---8<-- "tests/usage/test_saving.py:something-new"
+spanish = Token.of("language:spanish")
+whole_text = PlacedToken(token=spanish, start=0, end=request.input.length)
+in_spanish = replace(request, input=Input(tokens=(*request.input.tokens, whole_text)))
+vocabulary = loaded.vocabulary
+assert not vocabulary.knows(spanish)
+
+Training(
+    model=loaded.model,
+    examples=[Example(request=in_spanish, answer=entailment)],
+    vocabulary=vocabulary,
+    objective=RankingHinge(margin=0.2),
+    course=RoundsByLength([in_spanish.input.length], batch_size=1, seed=0),
+    rules=[],
+    settings=FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.05),
+).run()
+
+assert vocabulary.knows(spanish)
 ```
 
-1. The first Spanish example uses the vector of an unknown language, so that one learns from it.
-2. Right after that step, Spanish gets its own row in the table. It starts as a copy of the unknown one.
+1. In the first Spanish example, Spanish is still unknown. What all unknown languages share learns from it.
+2. Right after that step, Spanish gets its own row in the table. It starts with the vector it had.
 3. From the next Spanish example on, that row learns like any other.
 
 A prediction adds nothing to the table.
