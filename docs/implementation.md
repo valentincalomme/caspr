@@ -20,7 +20,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 **Built of stage 1:** tokens and features as data, inputs from segments, one vocabulary, the merge with groups and gates, encoder, reader, nearest candidate and hinge. `caspr.experiments.first_prediction` learns ten made-up pairs by heart and predicts them.
 
 **Built of later stages,** but not yet used in any experiment:
-- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). Which features letters and languages get is still to be chosen.
+- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. The contents are a first proposal.
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are not connected to a training loop yet. Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`), with a made-up list of nine concepts.
 
@@ -159,7 +159,7 @@ tests/           same folders as src/caspr
 | Protocol | Implementations | Needed for |
 |---|---|---|
 | `Source`, `Adapter`, `Filter`, `Annotator` | one per dataset or task | All |
-| `FeatureSource` | `DeclaredFeatures`, `NoFeatures`. Shuffled is a declared table with its features swapped | A |
+| `FeatureSource` | `DeclaredFeatures`: the defaults, or a table of one's own. None means without features. Shuffled is a declared table with its features swapped | A |
 | `InputBuilder` | `SegmentInput`, `SeparatorInput`, both together | A |
 | `Sampler` | `AdaptiveSampler`, `UniformSampler`, `SizeSampler`, `ReplaySampler` | B |
 | `Merge` | `GatedMerge`, `RGCNMerge` | A |
@@ -189,7 +189,6 @@ class FeatureSource(Protocol):
     """Says what is declared about a token."""
     def features(self, token: Token) -> tuple[Feature, ...]: ...
 
-class NoFeatures: ...                       # the model without explicit knowledge
 class DeclaredFeatures: ...                 # a table, read from a TOML file
 
 def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatures: ...   # the control of experiment A

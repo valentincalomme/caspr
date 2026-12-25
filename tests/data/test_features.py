@@ -1,5 +1,6 @@
 """Tests of looking up features and declaring them."""
 
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -9,8 +10,17 @@ from hypothesis import strategies as st
 
 from caspr.core.requests import Example, Request
 from caspr.core.tokens import Feature, Token
+from caspr.core.vocabulary import UNKNOWN, Vocabulary
 from caspr.data.entailment import NEUTRAL, entailment_request
-from caspr.data.features import Declare, DeclaredFeatures, FeatureSource, NoFeatures, read_features, shuffle_features
+from caspr.data.features import (
+    KNOWN,
+    Declare,
+    DeclaredFeatures,
+    FeatureSource,
+    default_features,
+    read_features,
+    shuffle_features,
+)
 from caspr.data.segments import SegmentInput
 
 LANGUAGES = """
@@ -62,6 +72,17 @@ def test_features_are_read_from_a_file(languages: DeclaredFeatures) -> None:
     assert languages.features(Token.of("language:finnish")) == ()
 
 
+@pytest.mark.spec("FEATURES-19")
+def test_a_property_has_a_short_form(tmp_path: Path) -> None:
+    """Most features are properties, and a file has to be easy to read and to write."""
+    path = tmp_path / "features.toml"
+    path.write_text('"character:a" = ["sound:vowel", { role = "part_of", token = "script:latin" }]', encoding="utf-8")
+    assert read_features(path).features(A) == (
+        feature("has_property", "sound:vowel"),
+        feature("part_of", "script:latin"),
+    )
+
+
 @pytest.mark.spec("FEATURES-2")
 @pytest.mark.parametrize(
     ("entry", "problem"),
@@ -82,7 +103,7 @@ def test_a_mistake_in_the_file_is_an_error(tmp_path: Path, entry: str, problem: 
 @pytest.mark.spec("FEATURES-3")
 def test_no_features_changes_nothing() -> None:
     """The version without features differs in nothing else."""
-    assert Declare(source=NoFeatures(), levels=2).request(RUNS) == RUNS
+    assert Declare(source=None, levels=2).request(RUNS) == RUNS
 
 
 @pytest.mark.spec("FEATURES-4")
@@ -187,3 +208,87 @@ def test_the_answer_stays_right() -> None:
     source = declared(("relation:neutral", "is_a", "answer:open"), ("relation:entailment", "is_a", "answer:certain"))
     answer = Declare(source=source, levels=1).example(example).answer
     assert (str(answer), str(answer.features[0].token)) == (str(NEUTRAL), "answer:open")
+
+
+def properties(source: FeatureSource, text: str) -> dict[str, str]:
+    """What a token has as properties, by key."""
+    return {f.token.key: f.token.value for f in source.features(Token.of(text)) if f.role.value == "has_property"}
+
+
+@pytest.mark.spec("FEATURES-12")
+def test_defaults_are_declared_without_asking() -> None:
+    """Every file in the folder counts, and the rest of the request stays as it is."""
+    request = Declare(levels=1).request(RUNS)
+    assert {"letter:a", "sound:vowel"} <= {str(token) for token in everything(request.input.tokens[0].token)}
+    files = list(KNOWN.glob("*.toml"))
+    assert len(files) >= 2
+    assert default_features().table.keys() == {token for path in files for token in read_features(path).table}
+
+
+@pytest.mark.spec("FEATURES-13")
+def test_another_source_replaces_the_defaults() -> None:
+    """No default is mixed in without being asked for."""
+    request = Declare(source=declared(("character:n", "is_a", "sound:nasal")), levels=2).request(RUNS)
+    assert {str(token) for given in request.tokens() for token in everything(given)} == {"sound:nasal"}
+
+
+@pytest.mark.spec("FEATURES-14")
+def test_own_features_can_be_added_to_the_defaults() -> None:
+    """A new language takes one line, and changing what is known about Dutch another."""
+    own = declared(("language:frisian", "has_property", "family:germanic"), ("language:dutch", "is_a", "kind:language"))
+    both = default_features() | own
+    assert properties(both, "language:frisian") == {"family": "germanic"}
+    assert both.features(DUTCH) == own.features(DUTCH)
+    assert both.features(GERMAN) == default_features().features(GERMAN)
+
+
+@pytest.mark.spec("FEATURES-15")
+def test_a_token_is_described_in_one_file(tmp_path: Path) -> None:
+    """Otherwise the name of a file would decide which one counts."""
+    paths = [tmp_path / "one.toml", tmp_path / "two.toml"]
+    for path in paths:
+        path.write_text('"character:a" = []', encoding="utf-8")
+    with pytest.raises(ValueError, match=r"'character:a' in .*two.toml was already described"):
+        read_features(*paths)
+
+
+@pytest.mark.spec("FEATURES-16")
+def test_a_character_that_is_new_in_the_test_set() -> None:
+    """The model never saw this letter, and still knows that it is an "e" with an accent."""
+    source = default_features()
+    declare = Declare(source=source, levels=1)
+    training = declare.request(RUNS)
+    test = declare.request(entailment_request("\u00e9", "a", build=SegmentInput()))
+    unknown = Token(key="character", value=UNKNOWN)
+    with pytest.raises(KeyError):
+        Vocabulary.of([unknown, *training.tokens()]).key(test.input.tokens[0].token.features[-2].token)
+    vocabulary = Vocabulary.of([unknown, *training.tokens(), *source.tokens()])
+    new = [given for token in test.tokens() for given in (token, *everything(token))]
+    assert all(vocabulary.key(token) >= 0 and vocabulary.value(token) >= 0 for token in new)
+
+
+@pytest.mark.spec("FEATURES-17")
+def test_known_letters_agree_with_unicode() -> None:
+    """The file is written by hand, so a slip is easily made."""
+    marks = {"acute", "grave", "circumflex", "diaeresis", "tilde", "ring above", "cedilla", "caron"}
+    source = default_features()
+    letters = [token.value for token in source.table if properties(source, str(token)).get("symbol") == "letter"]
+    assert len(letters) == 2 * (26 + 24)
+    for letter in letters:
+        base, *accents = list(unicodedata.normalize("NFD", letter))
+        known = properties(source, f"character:{letter}")
+        assert known["case"] == ("upper" if letter.isupper() else "lower")
+        assert known["letter"] == base.lower()
+        names = [
+            unicodedata.name(accent).removeprefix("COMBINING ").removesuffix(" ACCENT").lower() for accent in accents
+        ]
+        assert set(names) <= marks
+        assert [known["accent"]] == [name.removesuffix(" above") for name in names] if names else "accent" not in known
+
+
+@pytest.mark.spec("FEATURES-18")
+def test_the_defaults_can_be_shuffled() -> None:
+    """The control of experiment A needs no other files."""
+    shuffled = shuffle_features(default_features(), seed=0)
+    assert shuffled.table.keys() == default_features().table.keys()
+    assert shuffled.table != default_features().table
