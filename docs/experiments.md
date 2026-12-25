@@ -181,7 +181,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 - **Negatives decide the difficulty.** Random pairs are too easy, and the model only learns topic overlap.
 - Swapping the two texts is a free check: translation should stay the same, "is a" should not.
-- Split by concept, not by pair. Otherwise a word seen in training returns in the test set.
+- Split by concept, not by pair. Otherwise a word seen in training returns in the test set. **Exception (Settled, 25 December):** broad words that other words are a kind of, such as "animal", may be on both sides. What matters is that the training examples don't return: "dog" and "animal" is a test pair only if "dog" is new.
 
 ### Translation (second task)
 - Text: MASSIVE requests, parallel in 51 languages including Dutch, and Tatoeba, short sentences.

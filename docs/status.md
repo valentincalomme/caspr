@@ -16,7 +16,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Appendix A. Design checks | Results are in `docs/experiments.md`, section 8. Not yet written as an appendix |
 | Literature | 117 sources, 116 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below |
-| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Next to it are the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
+| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. The merge with features, the samplers and word pairs as tasks are built as well, but only tested on made-up data and not used in an experiment. Next to it are the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
 
 ## The first real result
@@ -50,9 +50,13 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
 | Do word pairs and WordNet go straight into the real code, and not into the pilot? | Proposal: yes, since the pilot is to be deleted. Issue 22 | Milestones 4 and 5 |
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
+| Which source of word pairs, and what about words with several meanings? | `specs/data/word_pairs.md` | Milestone 4 |
+| Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
+| Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have
+- The merge, the samplers and the word pairs are tested on made-up data only. The samplers are not connected to training.
 - The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.
 - `design_checks/generate.py` ran with one seed. In `combine.py` one variant was never finished.
 - The pilot ran without a graphics card only. It is not tested on one.
