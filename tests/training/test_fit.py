@@ -274,6 +274,30 @@ def test_going_on_gives_the_same_weights_as_not_stopping(
     assert outcome.progress.hours > 0
 
 
+@pytest.mark.spec("FIT-14")
+def test_breaking_off_while_saving_keeps_the_round_before(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second time, only half of the file is written. Going on from the first still gives the same weights."""
+    checkpoint = tmp_path / "run.ckpt"
+    save = torch.save
+
+    def save_half(state: dict[str, object], file: Path) -> None:
+        save(state, file)
+        if state["rounds"] == 2:
+            file.write_bytes(file.read_bytes()[:1000])
+            raise BrokenOffError
+
+    unbroken, first, second = (tiny_model(dropout=0.2) for _ in range(3))
+    train(unbroken, rounds=3)
+    with monkeypatch.context() as patch:
+        patch.setattr(torch, "save", save_half)
+        with pytest.raises(BrokenOffError):
+            train(first, rounds=3, checkpoint=checkpoint)
+    seen: list[int] = []
+    train(second, rounds=3, checkpoint=checkpoint, on_round=seen.append)
+    assert seen == [2, 3]
+    assert weights(second).equal(weights(unbroken))
+
+
 @pytest.mark.spec("FIT-11")
 @pytest.mark.parametrize("rules", [[], [MaxExamples(limit=1)]])
 def test_a_finished_run_does_not_go_on(tmp_path: Path, rules: list[StopRule]) -> None:

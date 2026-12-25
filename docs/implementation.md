@@ -86,10 +86,14 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 **Mixing tasks (Settled).** Adaptive by default, as in the research doc, 3.7. Another class gives uniform sampling, which the other documents also call equal. Experiment B needs a third one, by size. The design is in 8.3.
 
-**PyTorch Lightning and MLflow (Settled, 25 December 2026).** Lightning runs the training, MLflow records the runs. Both stay in one folder each (8.1). With Lightning:
-- Hide task choice inside one training stream, so Lightning sees an ordinary dataloader.
-- Do not rely on callback order. Keep updates of the sampler in one place.
-- Store the state of the sampler in the checkpoint.
+**Plain PyTorch and MLflow (Settled, 25 December 2026).** A loop of our own runs the training, MLflow records the runs. Both stay in one folder each (8.1). Lightning was settled first and used until the evening of the same day. Valentin prefers plain PyTorch as long as it takes little extra code, and the file became shorter: 250 lines instead of 281. What he wanted from Lightning comes from:
+
+| Wanted | Where it is |
+|---|---|
+| Logging | MLflow, in `tracking/` |
+| Same seed, same weights | A seed per round, in `training/fit.py` |
+| Stop and continue | A checkpoint after every round, with the state of the sampler, in `training/fit.py` |
+| Data linked to a run from the start | `data/manifest.toml` with checksums, and the data report that is recorded when a run starts |
 
 **When training ends (Settled, 25 December 2026).** The only real end is that no training example gives any loss. Everything else is early stopping: on time, on the number of training examples, or on something else. The design is in 8.4.
 
@@ -100,8 +104,8 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 ## 6. Decide at repo start
 
 **Settled, 25 December 2026**
-- **Training and tracking:** Lightning and MLflow (section 5).
-- **Python 3.15.** Lightning 2.6.6 lists support up to 3.13 only, but it ran on 3.15.3 in our small test (8.3), as did MLflow 3.19.0 and PyTorch 2.16.0. On the beta 3.15.0b4 MLflow failed, so use a final version.
+- **Training and tracking:** plain PyTorch and MLflow (section 5).
+- **Python 3.15.** MLflow 3.19.0 and PyTorch 2.16.0 ran on 3.15.3 in our small test (8.3). On the beta 3.15.0b4 MLflow failed, so use a final version.
 - **An experiment is a TOML file,** read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is.
 
 - **Tests cover everything,** not only `src/caspr`. Design checks become tests as well (8.7).
@@ -137,7 +141,7 @@ src/caspr/
   model/         merge, encoder, reader (the cross-attention), comparison with candidates
   objective/     ranking hinge
   evaluation/    metrics, and the reference scores such as word overlap
-  training/      the only place that imports Lightning
+  training/      the training loop, checkpoints and the rules that end a run
   tracking/      the only place that imports MLflow
   experiments/   settings, build.py, run.py
 experiments/     one TOML file per experiment
@@ -147,7 +151,7 @@ tests/           same folders as src/caspr
 
 - **Imports point one way:** `core` knows nothing of the rest. `data` and `model` know only `core`, and not each other. Only `experiments/build.py` knows every concrete class.
 - `tests/test_import_rules.py` checks this on every run. It also keeps PyTorch out of `core` and `data`.
-- So Lightning or MLflow can be replaced without touching the model or the data.
+- So the training loop or MLflow can be replaced without touching the model or the data.
 
 ### 8.2 Protocols and injection
 
@@ -227,12 +231,12 @@ watch_from = 640       # tasks with fewer training examples are not watched
 
 - **The sampler picks tasks, not examples.** Every task has its own fixed order of examples, made from the seed. The tenth NLI example is the same one in every run with that seed, whatever the sampler does.
 - **Every plan is recorded,** so a run can be repeated with some tasks skipped (experiments doc, B).
-- **One round between two looks is one Lightning epoch.** At the start of a round, the batches of the whole round are planned. At the end, the answers on the held-out examples go to the sampler, and a checkpoint is saved. The shares never change halfway a round.
-- **Randomness belongs to a round.** Every round gets its own seeds, made from the seed of the run and the number of the round. The dataloader has a generator of its own.
-- **Skipping leaves gaps.** A step can end up without examples. Lightning leaves out such a step and calls no hooks for it, so its step counter falls behind. The learning rate has to follow the step of the plan instead.
+- **Everything happens between rounds.** At the start of a round, the batches of the whole round are planned. At the end, the answers on the held-out examples go to the sampler, and a checkpoint is saved. The shares never change halfway a round.
+- **Randomness belongs to a round.** Every round gets its own seeds, made from the seed of the run and the number of the round.
+- **Skipping leaves gaps.** A step can end up without examples. It still has to count as a step, because the learning rate follows the step of the plan.
 - **Skipping makes batches smaller.** Divide the summed loss by the planned size of the batch, not by what is left. Otherwise an example counts more when other tasks are skipped.
 
-**Tried on made-up data,** with throwaway scripts that are not in the repository (Lightning 2.6.6, PyTorch 2.16.0, processor only, Python 3.15.3):
+**Tried on made-up data,** with throwaway scripts that are not in the repository (then still with Lightning 2.6.6, PyTorch 2.16.0, processor only, Python 3.15.3):
 - A run that stopped after 6 of 12 rounds and continued ended with exactly the same weights as an unbroken one, with the adaptive and the uniform sampler, and also with two loading processes. Without the seeds per round it did not, not even with uniform sampling (seen on Python 3.13 and 3.14).
 - A plan recorded with the adaptive sampler and repeated with tasks skipped gave the other tasks the same examples at the same steps.
 - Not tested on a graphics card.

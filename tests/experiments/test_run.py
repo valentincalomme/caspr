@@ -93,7 +93,7 @@ def test_a_run_that_was_broken_off_goes_on(
     unbroken = Runner(dataset, tmp_path / "other", MemoryTracker())
     unbroken(one)
     runner.break_off_at = "round 2"
-    with pytest.raises(SystemExit):  # what Lightning makes of it
+    with pytest.raises(KeyboardInterrupt):
         runner(one)
     assert not runner.tracker.finished("test")
     assert len(list(tmp_path.glob("*.ckpt"))) == 1
