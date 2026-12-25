@@ -98,7 +98,7 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 **Mixing tasks (Settled).** Adaptive by default, as in the research doc, 3.7. One setting switches it off and gives uniform sampling, which the other documents also call equal. Experiment B needs a third choice, by size. The design is in 8.3.
 
-**Lightning or a plain loop: Open.** Valentin called PyTorch Lightning and MLflow "a great way" to get trackable and reproducible runs. Proposal: use both. If Lightning:
+**PyTorch Lightning and MLflow (Settled, 25 December 2026).** Lightning runs the training, MLflow records the runs. Both stay in one folder each (8.1). With Lightning:
 - Hide task choice inside one training stream, so Lightning sees an ordinary dataloader.
 - Do not rely on callback order. Keep updates of the mix in one place.
 - Store the state of the mix in the checkpoint.
@@ -107,10 +107,10 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 ## 6. Decide at repo start
 
+Lightning and MLflow are Settled (section 5). Still open:
+
 | Question | Options | Proposal |
 |---|---|---|
-| Training loop | Lightning, or a plain loop | Lightning, only inside `caspr/training` |
-| Experiment tracking | MLflow, or plain files per run | MLflow with a local SQLite file, only inside `caspr/tracking` |
 | Python version | 3.13 or 3.14 | 3.13. Lightning 2.6.6 lists support up to 3.13. It also ran on 3.14 in our small test (8.3) |
 | How an experiment is written down | A TOML file, Python code, or a tool such as Hydra | TOML, read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is |
 | What 100% coverage covers | Only `src/caspr`, or every script | Lines and branches of `src/caspr`. Not `design_checks/`, `pilot/`, `slides/` and `paper/` |
@@ -250,6 +250,7 @@ seed = [0, 1, 2, 3, 4]
 - **Finished runs are skipped,** found by a hash of settings, code and data. So a long series can be stopped at night and continued.
 - **Tables and figures of Section 5 are made from the recorded runs** by a script, never typed over.
 - **What "reproducible" means here:** the same result on the same machine with the same versions. On another machine, a result within the spread between seeds. The thesis should say it that way.
+- MLflow keeps its records in one local SQLite file, without a server. Its older way, a folder of files, no longer gets updates.
 - Tracking sits behind a small Protocol (`settings`, `score`, `file`), with a version in memory for the tests.
 
 ### 8.5 Data

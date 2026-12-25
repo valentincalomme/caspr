@@ -45,7 +45,6 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
 | Does the MIT license also cover the paper text? | Everything, or only the code. The `LICENSE` file is back as it was and makes no exception | Before the repository goes public |
-| Lightning and MLflow? | Proposal: both, each in one folder. Valentin leans towards them | Implementation |
 | Python version, form of the experiment files, what 100% coverage covers | Proposals in `docs/implementation.md`, section 6 | Implementation |
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
 | How does the adaptive mix affect B and C? | Options in `docs/implementation.md`, section 8.3 | Experiments B and C |
