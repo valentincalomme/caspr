@@ -16,10 +16,20 @@ Looks up what is known about a token, and declares it on every token of a reques
 **Sources**
 - **FEATURES-1** Features are read from a TOML file, so a new token, role, key or value needs no change to the code.
 - **FEATURES-2** A file with an unknown field, a role that is missing, or a token that points to itself is an error.
-- **FEATURES-3** Without features, a request stays exactly as it was.
+- **FEATURES-3** With None as the source, a request stays exactly as it was. That is the version without features.
 - **FEATURES-4** Shuffled features give every token the features of another token with the same key, and no two tokens get those of the same one.
 - **FEATURES-5** The same seed always gives the same shuffle, whatever the order in the file.
 - **FEATURES-6** Shuffling is an error for a key with one token only, because there is nothing to swap with.
+
+**What is known by default** (asked by Valentin, 25 December 2026)
+- **FEATURES-12** If no source is passed, the features in `src/caspr/data/known/` are declared. Every TOML file in that folder is read, so adding a file is enough.
+- **FEATURES-13** Another source takes the place of the defaults completely.
+- **FEATURES-14** Two sources can be combined with `defaults | own`. A token that is in both gets the features of the second one only.
+- **FEATURES-15** A token that is described in two files of one source is an error.
+- **FEATURES-16** A character that never occurred in training can be used if it is known by default, once the vocabulary was made with `tokens()` of the source.
+- **FEATURES-17** The defaults for characters agree with the Unicode standard on case and accents.
+- **FEATURES-19** In a file, a feature that is only a text has the role `has_property`: `"character:a" = ["sound:vowel"]`.
+- **FEATURES-18** The defaults can be shuffled as they are.
 
 **Declaring them on a request**
 - **FEATURES-7** The input, the task and the candidates all get their features, next to those that were already there.
@@ -29,10 +39,14 @@ Looks up what is known about a token, and declares it on every token of a reques
 - **FEATURES-11** The answer of an example stays the right one.
 
 ## Not included
-- Which features characters and languages get. That is Valentin's choice, and only a file.
+- Characters of other scripts than Latin, and similarities between languages. They are only more lines in a file, and Valentin's choice.
+- A setting that says which features a run gets. An experiment file has no silent defaults (SETTINGS-1), so there the defaults have to be asked for by name.
 - Features of words. A word is a span that has to be found in the text first (issue 25).
 - Features computed from the training data.
 
 ## Open questions
+- **Are the contents of the default files right?** They are a first proposal: `characters.toml` and `languages.toml`.
+- **The defaults may be used in training and test, because they are simply known** (Valentin, 25 December 2026). That holds as long as nothing in them was counted in a dataset. How often a character occurs in Dutch, for example, belongs to the training data and not in these files.
+- "y" is neither declared as a vowel nor as a consonant, since it can be both. Leave it like that?
 - FEATURES-9 hides the whole key and not only the right answer, because what is missing would give the answer away. Is that too strict anywhere? In a task that produces characters, no character could say that it is the capital of another one.
 - Shuffling can give a token features that are equal to its own, if two tokens are described in the same way. How often that happens has to be counted before experiment A.
