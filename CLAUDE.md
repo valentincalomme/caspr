@@ -4,7 +4,7 @@ CASPr (Character-Attentive Structured Projections) is Valentin's Master's thesis
 
 ## Read first
 1. `docs/status.md`: where we are, what comes next, what is open. Always.
-2. The document of the layer you work on: `docs/research.md`, `docs/experiments.md` or `docs/implementation.md`.
+2. The document of the layer you work on: `docs/research.md`, `docs/experiments.md` or `docs/implementation.md`. Results of design checks are in `docs/design-checks.md`.
 3. For code: `docs/plan.md`, the issue, and the spec of the part in `specs/`.
 4. For paper text: the section itself in `paper/`, and `literature/reading-notes.md`.
 
@@ -62,7 +62,7 @@ The exact wording is in `paper/1-introduction.md`, section 1.6.
 - Run `python paper/check_citations.py` before calling a section done.
 
 ## Code
-- No torch and no third-party dependencies in `caspr/core`, once it exists.
+- No torch and no third-party dependencies in `caspr/core`.
 - Frozen `kw_only` dataclasses, Protocols over base classes, PEP 695 generics, Literal or enums over free strings, no Any.
 - Vary data, not code: a new task or label is an entry, not a branch. Registries where a second case exists.
 - Explicit seeds, no global random state in the data layer.

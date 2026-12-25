@@ -43,6 +43,6 @@ Decides which tasks fill the batches of the next round. Adaptive, uniform and by
 - Repeating a recorded plan: `specs/data/replay.md`.
 
 ## Open questions
-- **Does the last look count alone, or also the ones before?** Built as in the design check (`docs/experiments.md`, 8.19): half the last look, half the history. So a task that has just come to rest keeps a larger share for a few rounds. The first version of SAMPLER-5 didn't allow that.
+- **Does the last look count alone, or also the ones before?** Built as in the design check (`docs/design-checks.md`, 8.19): half the last look, half the history. So a task that has just come to rest keeps a larger share for a few rounds. The first version of SAMPLER-5 didn't allow that.
 - **Which shares does the adaptive sampler start with?** Built as proposed: equal ones, SAMPLER-14.
 - **Do the uniform sampler and the one by size also leave out the watched examples?** Built as yes. Otherwise SAMPLER-3 can't hold, and the adaptive run would be the only one with fewer training examples.

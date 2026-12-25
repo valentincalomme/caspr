@@ -13,10 +13,10 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | 3. CASPr | Draft 6, with twelve figures. Waits for comments |
 | 4. Experimental setup | Not written. The main choices are made, so it can start |
 | 5 to 7. Results, conclusions, future work | Only the shape, in `docs/research.md` |
-| Appendix A. Design checks | Results are in `docs/experiments.md`, section 8. Not yet written as an appendix |
+| Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
 | Literature | 117 sources, 116 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below |
-| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. No run was long enough yet to say whether they help. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether they help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
+| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
 
 ## The first real result

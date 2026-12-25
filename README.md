@@ -6,7 +6,8 @@
 |---|---|
 | `docs/status.md` | Where we are, what comes next, and what is still open. **Start here** |
 | `docs/research.md` | The claims, the design and every decision, by section of the paper |
-| `docs/experiments.md` | Experiments, datasets, evidence per claim, and the results of the design checks |
+| `docs/experiments.md` | Experiments, datasets and evidence per claim |
+| `docs/design-checks.md` | The results of the design checks, the basis for Appendix A |
 | `docs/implementation.md` | What to build, when, and for which experiment |
 | `docs/plan.md` | The milestones of the code. The work itself is in the issues on GitHub |
 | `specs/` | What each part of the code promises, linked to its tests and to the thesis |

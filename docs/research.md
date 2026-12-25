@@ -100,170 +100,118 @@ Text: see `paper/2-related-work.md`. It follows the same three gaps as the intro
 
 ## 3. CASPr
 
+How the design works is explained in `paper/3-caspr.md`. This section only has what the paper doesn't say: what was decided, what was rejected and why, and what is still open. Numbers such as 8.7 refer to `docs/design-checks.md`.
+
 ### 3.1 Token formalism (Settled)
-- A Token is a node: key, value, features, optional start and end.
-- A Feature is an edge: a role, a polarity from -1 to 1, a weight, and a value that is itself a Token.
-- Example: Dutch has edges to germanic and latin, and a `similar_to` edge of 0.8 to German.
-- A value is looked up under its key (`language.en`), a key under the reserved key `concept`. So the task token (concept, language) and the feature key `language` share one symbol.
-- Key, value and features merge into one vector, normalised to unit length, so feature-rich tokens do not win by being longer.
+Paper: 3.1 and 3.2, with the equations in 3.2.1 to 3.2.3 and the worked example in 3.2.5.
 
-Numbers need no embedding of their own: questions that produce text have positions, not slot numbers (see 3.2).
+**Settled**
+- A token is a node: key, value, features, optional start and end. A feature is an edge: a role, a polarity, a weight, and a token.
+- **Identity:** half key, half value. It has to work without any features. A value is looked up under its key, a key under the reserved key `concept`, so `language:dutch` and `concept:language` share the symbol "language".
+- **Merge:** group features by role and key, average each group by weight, multiply by a gate per number, add to the identity, normalize.
+- **The gate sees only the kinds:** the token's key, the role and the feature's key.
+- **Polarity (-1 to 1) and weight (0 or more) are separate.** With one number, a lone 0.2 would equal 1.0, and +0.8 with -0.8 would divide by zero.
+- **Polarity only multiplies the value half.** Otherwise -1 also flips the key half. It also separates "known to be neutral" (0) from "nothing declared". A layer that changes the size must therefore come after the merge.
+- **Similarity is a weight (25 December).** A place on the feature's own scale is a polarity, a comparison with other features is a weight. The consequence to live with: weights can't say "not much like any of them". If the degree itself matters, it is a polarity. The same holds for `expects`.
+- **Features of features:** worked out in levels, so loops do no harm. One or two levels in practice, two is the maximum we use.
+- **Our merge or R-GCN is decided by experiment.** At equal performance we keep our merge. If R-GCN is clearly more accurate on real tasks, we use it. See experiment A.
+- Numbers need no embedding of their own: tasks that produce text have positions, not slot numbers (3.2).
 
-**How a token becomes one vector (Settled: groups and gates)**
+**Why, from the design checks**
 
-1. **Identity.** A token is a key and a value: `language:dutch`, `character:d`, `concept:fruit`, `pos:verb`. Every key has its own table of values, so the "dutch" of `language:dutch` and of `nationality:dutch` are different vectors.
-2. **Feature.** The identity of another token, linked by a role, a polarity and a weight. The role is a verb and is itself a key and a value: `role:has_property`, `role:similar_to`.
-   - **Polarity (-1 to 1) is meaning:** how far the feature holds. `sentiment:positive` at 0.2 is slightly positive, at 1 fully, at -1 not at all. It matters even when the feature is alone.
-   - **Weight (0 or more) is importance:** how much the feature counts compared with the others in its group. Alone in its group, it has no effect.
-   - Both are 1 unless declared otherwise.
-3. **Group.** Features are grouped by role, then by their key. All `similar_to language:...` form one group, `has family:...` another.
-4. **Average.** The value half of each feature is multiplied by its polarity. Then each group becomes one vector, by an average that uses the weights.
-5. **Gate (settled: number gate).** Every position in the vector has its own gate, between 0 and 1. The group's average is multiplied by its gates, number by number, and added to the identity. The result is normalized to unit length.
-6. **No features, no problem.** Without features the token is just its identity, normalized. The same formula covers both cases.
+| Choice | Result on made-up data | Check |
+|---|---|---|
+| Groups and gates instead of a plain sum | New labels: 84 against 70 when all groups matter, 58 against 30 when some don't. One gate over all features did no better than the sum | 8.7 |
+| A gate per number instead of per group | Equal at filtering useless groups (53 against 57, and 86 against 82, ranges overlap). Better at telling roles apart (88 against 71) | 8.7, 8.11, 8.4 |
+| Gates that see kinds only | Seeing the values too makes no difference (59 against 58). A separate table per kind does worse (43 against 53) | 8.7, 8.11 |
+| Half key, half value | All five ways reach 97 to 98 within one label set. Compared across sets: 95, against 64 for key + value. A small network gets 97, but has more to learn | 8.8 |
+| Two levels | A new language in a new family: 20 with one level, 86 with two, 87 to 88 with more | 8.9 |
+| Polarity on the value half | 83 against 71 with 30 texts per label, no difference with many | 8.14 |
 
-**In equations**
+R-GCN was equal with hidden values, and slightly better without: 85 against 77, and 52 against 47 (8.15).
 
-| Step | Equation |
-|---|---|
-| Identity of any token | `x = [E(key) ; E(value)]`, two halves of d/2 numbers |
-| Group g | all features with the same role and the same key |
-| Feature i with polarity | `x_i = [E(key) ; p_i E(value)]`, polarity only on the value half |
-| Average | `a_g = sum_i w_i x_i / sum_i w_i`, with weight w_i |
-| Gates | `gamma_g = sigmoid(W [token key ; role ; feature key] + b)`, d numbers between 0 and 1 |
-| Filter | `m_g = gamma_g * a_g`, position by position |
-| Combine | `s = x + sum_g m_g` |
-| Scale | `t = s / length(s)` |
+**Rejected**
+- **Adding everything:** some features drown out the rest. **Averaging without gates:** no filter. **Attention:** each feature gets weaker as more are added. **A network:** too opaque.
+- **A group gate:** it makes the whole average stronger or weaker, and can't let one part through and hold back another. What it had going for it: it can be read as "how much does family count", and a gate per number can't.
+- **Rotation per role.** Slightly better at telling roles apart (93 against 88, 8.4), but it is a second mechanism to explain, `similar_to` would need an exception, and leaving it out made no difference in 8.11.
 
-W, b and the vectors E are learned. Without features there are no groups, so `t = x / length(x)`.
+**Future work (Settled)**
+- **Feature dropout.** The architecture allows it, and it is not a choice to defend. No dropout of features in the main experiments. To take along (8.13): dropping groups makes the model robust to missing features, but makes it rely on names, so new labels collapse. Hiding a token's value now and then prevents that, but never do so for tokens without features.
+- **Negation** as more than a sign.
 
-**Worked example (d = 4, made-up numbers).** Dutch [1, 0, 0.6, 0.2] has family germanic [0, 1, 0.8, 0.4] and is similar to German [1, 0, 0.9, 0.1] with weight 0.8 and English [1, 0, 0.1, 0.9] with weight 0.5, all polarities 1. Averages: A = [0, 1, 0.8, 0.4], B = [1, 0, 0.59, 0.41]. Gates: [0.1, 0.5, 0.9, 0.5] and [0.1, 0.5, 0.8, 0.1]. Total [1.1, 0.5, 1.79, 0.44], length 2.20, final [0.50, 0.23, 0.81, 0.20].
+**Negation is a negative polarity (Settled).** No separate role, and no claim about it. Don't present it as a contribution.
+- **Main example:** sentiment as one feature, `sentiment:positive`, at -1, 0 and 1. A model trained on those three also placed -0.5 and 0.5: 50 to 77% right, against 0 to 11% with separate labels or two features (8.14).
+- In a task, "it cannot be Z" adds nothing once "it could be X or Y" is declared. If only the exclusion is known, taking Z out of the candidates works as well (99 against 99, 8.12).
+- If "not" is used, a plain minus is the best form for a label that was never excluded in training: 99, against 68 for a "not" role and 60 for a learned rotation.
+- Only a negative polarity can say "probably not Z", such as -0.3. Not tested.
+- Exceptions to something inherited (a penguin is a bird, but doesn't fly) are not tested, so possibly future work.
+- Often absence can be a value of its own, such as `cases:none`.
 
-**Why.** In the design check (experiments doc, 8.7) this beat a plain sum on labels never seen in training: 84% against 70% when all groups matter equally, 58% against 30% when some don't matter. Grouping stops a feature with many values from outweighing one with a single value. The gate turns down groups that don't help. One gate over all features together, the earlier design, did no better than the sum.
-
-**Details of this design (Settled unless marked open)**
-- **The gate sees only the kinds:** the token's key, the role and the feature's key. So it learns, for example, how much the family of a language counts. Letting it see the values as well made no difference (59 against 58), and kinds alone work the same for a new token.
-- **Why a number gate and not a group gate.** A group gate is one number per group, like a volume knob: the whole average gets louder or softer, its direction stays the same. A number gate is one number per position, like an equalizer: some parts get through and others don't, so the direction changes.
-  - Filtering useless groups: equally good (57 against 53 on new labels, 82 against 86 when all groups matter, ranges overlap, 8.7). The same holds with few and with many labels (8.11).
-  - Telling roles apart when they point to the same kind of token: the number gate is better, 88 against 71 (8.4).
-  - Reading: a group gate can be read as "how much does family count". A number gate can't.
-  - The gates are computed from the kinds (token key, role, feature key). A separate table per kind of group, where nothing is shared, did worse (43 against 53).
-  - **In plain words:** similar languages tend to share grammar, but not the number of speakers. So from "Dutch is similar to German" the model should take over the grammar and leave out the speakers. A volume knob can't do that, a gate per number can. In a real model the numbers have no names, and the gates are learned.
-- **Rejected, with the reason:** adding everything (some features drown out the rest), averaging without gates (no filter), attention (each feature gets weaker as more are added), a network (too opaque).
-- **Rotation is dropped,** since the number gate keeps roles apart. It did slightly better at telling roles apart (93 against 88), but it is a second mechanism to explain, and `similar_to` would need an exception. In 8.11, leaving it out made no difference.
-- **Feature dropout is future work (Settled).** It is something the architecture allows, not a choice to defend. Same for negation. No dropout in the main experiments. Findings to take along (8.13): dropping groups makes the model robust to missing features, but on its own it makes it rely on names, so new labels collapse. Hiding a token's value now and then prevents that, but never for tokens without features.
-- **Polarity and weight are separate (Settled).** Merging them into one number fails: dividing by the polarities makes a lone 0.2 equal to 1.0. With two numbers only the weights are divided out, so polarity survives, and a mix of +0.8 and -0.8 no longer divides by zero.
-
-**Polarity, weight and negation**
-- **Similarity is a weight (Settled, 25 December).** The rule in Section 3 is now: a place on the feature's own scale is a polarity, a comparison with other features is a weight. **Consequence to live with:** weights say "more like German than like English". They can't say "not much like any of them": a language with only `similar_to finnish` at weight 0.1 becomes fully similar to Finnish. If the degree itself matters, it is a polarity. The same holds for `expects`.
-- **Negation is a negative polarity (Settled).** No separate role, no claim about it. A negative polarity is for what is absent, excluded, or at the other end of a scale. Which of these it is depends on the key, see "Opposites" below.
-  - **Main example: sentiment as one scale.** Negative, neutral and positive are one feature, `sentiment:positive`, at -1, 0 and 1, instead of separate features. In a design check (8.14) a model trained only on -1, 0 and 1 also placed -0.5 and 0.5: 50 to 77% right, against 0 to 11% with separate labels or two features.
-  - **Polarity only multiplies the value half (Settled).** Otherwise -1 also flips the key half, as if the feature were "not a sentiment". With little data this did better (83 against 71 overall with 30 texts per label), with a lot of data it made no difference. It also separates "known to be neutral" (polarity 0) from "nothing declared". A dense layer that changes the size must therefore come after the merge, or the halves get mixed.
-  - In a question, "it cannot be Z" adds nothing once "it could be X or Y" is declared (8.12). If only the exclusion is known, taking Z out of the list of possible answers works as well as a negative hint (99 against 99).
-  - If "not" is used, a plain minus is the best form: it also works for a label that was never excluded in training (99), while a separate "not" role (68) or a learned rotation (60) has to learn it again for each label.
-  - What only a negative polarity can say: "probably not Z", such as -0.3. Taking a label out of the list is all or nothing. Not tested.
-  - Another possible use: an exception to something inherited through another feature. A penguin is a bird, birds fly, penguins don't. Not tested, so possibly future work.
-  - Often absence can be a value of its own, such as `cases:none`.
-  - Don't present negation as a contribution.
-- **The gate can't depend on the task,** because the encoder runs once for all tasks. It learns what helps on average over tasks. Our check had one task only. What matters per task has to come from the query. The v4 paper claimed that the gate handles relevance per task, which doesn't fit this design.
-- **Gates are not a clean measure of importance.** In the check, one useless group was almost closed (0.16), the other stayed half open (0.58). Don't use gate values as an explanation without testing it.
-
-**How key and value form the identity**
-- **Settled:** half and half. The first half of the vector comes from the key, the second half from the value. It has to work without any features. The key is itself a token: `language` is `concept:language`, the same vector that a task uses to ask "which language?".
-- **Option:** a dense layer after it, to map the identity to another size. Not needed if the sizes already match.
-- **Why:** without features, all five ways reach 97 to 98% within one label set (8.8). They differ when a label is compared with other sets too, which was never trained: key + value 64%, key as a feature 87%, value only 92%, half and half 95%, a small network 97%. Half and half needs nothing extra to learn.
-- **How "language" is shared:** every symbol has one vector of half the size. `language:dutch` is [language, dutch] and `concept:language` is [concept, language], so both use the same vector for "language", in a different half. The dense layer, or the projections inside attention, can learn to connect the two halves. Not tested.
-
-**Features of features (Settled: one or two levels in practice)**
-- In theory there is no limit. In practice one or two levels are enough, and deeper costs more without adding much.
-- Features are tokens, so they can have features of their own: Dutch has `family:germanic`, and that is part_of `family:indo_european`.
-- **Loops:** Dutch is similar to German and German is similar to Dutch. Following the links would never end.
-- **Work in levels (Settled).** Level 0 is every token's plain identity. At level 1 every token is merged from its identity and the level 0 vectors of its features. At level 2 it uses their level 1 vectors, and so on. Each level only reads the one before, so loops do no harm.
-- **Two is the maximum we use.** In the design check (8.9) a new language from a family that never occurred in training went from 20% with one level to 86% with two. More levels added nothing (87 to 88) and did no harm up to six.
-- **What it buys:** not only new labels can be understood from their features, but new features too.
-- This also solves the old question of whether a reference to German carries German's own features. From level 2 on it does.
-
-**When features matter (hypothesis, fits the claim)**
-- With enough training data, the effect of features on known labels becomes negligible. In a design check (8.10) features added 17 points with one example per label, 7 with three, 1 with ten, and nothing from a hundred on.
-- For labels that were never seen, features stay essential, however much data there is about other labels.
-- Experiment A should therefore report results per amount of training data, not only at full size.
-
-**This is a graph network (precedent)**
-- A token is a node, a role is a typed edge, and the merge looks at the neighbors. That is what graph networks do.
-- **R-GCN** (Schlichtkrull et al., 2018): sums neighbors with one matrix per relation, in levels.
-- **CompGCN** (Vashishth et al., 2020): combines each neighbor with a vector for the relation, by subtracting, multiplying or a circular correlation. The closest to our merge. They suggest rotation as an extension and did not test it.
-- **RotatE** (Sun et al., 2019): a relation is a rotation of pairs of numbers. We considered this for roles and dropped it for the number gate.
-- **Our merge or R-GCN: to be decided by experiment (Settled).** In the design checks R-GCN was equal with hidden values and slightly better without: 85 against 77, and 52 against 47 (8.15). It needs a full matrix per kind of relation (d x d numbers), which mixes all numbers, so it can't be followed. Rule: at equal performance we keep our merge, if R-GCN is clearly more accurate on real tasks we use it. See experiment A.
-- **What is different in CASPr:** the graph is small and declared by hand, the resulting vectors serve as input, question and label in a text model, and polarity can be negative.
-
-**Roles: reuse ConceptNet where possible (Settled)**
-
-The role says how two tokens relate, the feature's key says what kind of thing it is. So few verbs and many keys: `has_property case:upper`, not `has_case upper`.
-
-**The list to work with (reviewed 25 December 2026).** Ordered by what is linked, so that every role has its own place:
-
-| Links | Role | From ConceptNet | Polarity | Covers | Status |
-|---|---|---|---|---|---|
-| Anything to its properties | `has_property` | HasProperty | -1 to 1 | family, script, case, number, language | Settled |
-| Concept to concept | `is_a` | IsA | -1 to 1 | also verbs: running is_a movement, as an apple is_a fruit | Settled |
-| Concept to concept | `part_of` | PartOf | -1 to 1 | wheel and car, Germanic and Indo-European | Settled |
-| Same kind to same kind | `similar_to` | SimilarTo | 0 to 1 only, never negative | `language:dutch` and `language:german` | Settled |
-| Word to concept | `means` | ours | -1 to 1 | "hond" and "dog" both mean `concept:dog`. No `synonym` between words needed | Settled |
-| Concept to concept | `antonym` | Antonym | 0 to 1 | pairs from a resource, when the scale is not known | Only if an experiment uses it |
-| Word to word | `form_of` | FormOf | 0 or 1 | "ran" and "run" | Only if an experiment uses it |
-| Task to its answer | `expects` | ours | -1 to 1 | hints, and what the answer should be like | Settled |
-
-- **Useful for NLI:** `is_a` is the relation behind many entailments: a dog is an animal, running is moving.
-- `similar_to` and `antonym` go both ways. The others have a direction.
-- ConceptNet has more that we may need later: UsedFor, CapableOf, AtLocation, MadeOf, HasContext (a field or dialect).
-
-**Opposites (Settled: be careful).** "Not hot" is not the same as "cold". So an opposite is never a negative `similar_to`.
-- **What -1 means depends on the key, and the schema has to say so.** On a scale it is the other end: `temperature:hot` at -1 is cold, `sentiment:positive` at -1 is negative. For a property that is there or not, it is absence: `grammar:cases` at -1 is no cases.
-- "Not hot" and "not positive" are not points on the scale. They mean anywhere but the top, and one number can't say that. Don't declare them as -1.
+**Opposites (Settled: be careful).** "Not hot" is not "cold", so an opposite is never a negative `similar_to`.
+- What -1 means depends on the key, and the schema has to say so: the other end of a scale (`temperature:hot`), or absence (`grammar:cases`).
+- "Not hot" and "not positive" are not points on a scale. Don't declare them as -1.
 - Two opposites on one scale are linked through that scale, without an `antonym` link.
+- **Not declared is not the same as 0.** Today both give the same vector, which means "unknown". "Certainly not" is -1.
+
+**Roles: reuse ConceptNet where possible (Settled).** Few verbs and many keys: `has_property case:upper`, not `has_case upper`. What each role links, with examples, is in the paper, 3.1.2. Reviewed 25 December 2026:
+
+| Role | From ConceptNet | Polarity | Status |
+|---|---|---|---|
+| `has_property` | HasProperty | -1 to 1 | Settled |
+| `is_a`, also for verbs | IsA | -1 to 1 | Settled |
+| `part_of` | PartOf | -1 to 1 | Settled |
+| `similar_to`, same kind to same kind | SimilarTo | 0 to 1 only, never negative | Settled |
+| `means`, word to concept, so no `synonym` is needed | ours | -1 to 1 | Settled |
+| `expects`, task to its answer | ours | -1 to 1 | Settled |
+| `antonym`, when the scale is not known | Antonym | 0 to 1 | Only if an experiment uses it |
+| `form_of` | FormOf | 0 or 1 | Only if an experiment uses it |
+
+- `similar_to` and `antonym` go both ways. The others have a direction.
+- **A new verb** is needed when the same feature could be linked to the same token in two ways that mean different things. It has no learned gates yet, so it needs training examples.
+- **Premise and hypothesis are not verbs (Settled).** They are the identity of a span, `segment:premise`.
+- ConceptNet has more that we may need later: UsedFor, CapableOf, AtLocation, MadeOf, HasContext. It stores negation as separate relations, such as NotHasProperty (Speer et al., 2017, only the list of relations was checked).
+
+**Watch out**
+- **The gate can't depend on the task,** because the encoder runs once for all tasks. It learns what helps on average. The check had one task only. The v4 paper claimed otherwise.
+- **Gates are not a measure of importance.** In 8.7 one useless group was almost closed (0.16), the other stayed half open (0.58). Don't use gate values as an explanation without testing it.
+- **How the two halves connect:** "language" is the first half of `language:dutch` and the second half of `concept:language`. The projections inside attention can learn to link them. Not tested.
+
+**When features matter (hypothesis, fits the claim).** For known labels their effect fades with data: 17 points with one example per label, 7 with three, 1 with ten, nothing from a hundred on (8.10). For labels never seen they stay essential. So experiment A reports results per amount of training data.
+
+**Precedents**
+- LightFM sums feature vectors (Kula, 2015).
+- **R-GCN** (Schlichtkrull et al., 2018): one matrix per relation, in levels. **CompGCN** (Vashishth et al., 2020): combines each neighbor with a vector for the relation, the closest to our merge. They suggest rotation and did not test it. **RotatE** (Sun et al., 2019): a relation is a rotation.
+- **What is different in CASPr:** the graph is small and declared by hand, the vectors serve as input, task and label in a text model, and polarity can be negative.
+
+**Revisit:** two uses of "German" share a symbol but not always a vector, since a reference to German carries no features at the first level. Phrase the sharing claim at symbol level.
 
 **Translation and other generation (Settled)**
-- Translation is both a yes/no question about a pair and a generation task. The first is a cheap way to make training tasks, and doesn't replace the second.
-- Some tasks are generative by nature, such as making a word plural.
-- **Say what to produce with `expects` (Settled).** `task:inflection` expects `number:plural`. `task:translation` expects `language:french`. The language of the source is a feature of the input text. `translates_from` and `translates_to` are dropped. It is also a way of steering.
-- **Length (Settled): no limit to words and short phrases.** Word-level tasks are useful, but longer texts have to be shown too. Slower output is accepted: it is the known price of characters. ByT5 is 1.5 to 2.6 times slower than mT5 on single words, 3.7 to 6.4 on summaries, up to 9.5 on sentence pairs.
-- **How characters are produced: several strategies, to be compared (Settled).** One at a time, all at once, or in rounds. CASPr allows all of them, and that is worth emphasizing. The choice comes later, from evidence and the speed that is needed. The input is encoded once in every case. First check: only one at a time is reliable when there are several correct answers (8.17).
-- **Combining is not free.** A model that never saw two expectations together can't combine them (experiments doc, 8.18). Train some combinations, or ask in two steps.
-
-- **When a new verb is needed:** if the same feature could be linked to the same token in two ways that mean different things. Cold can be the opposite of hot and similar to chilly, so that takes two verbs. `family:germanic` can only be had, so `has_property` is enough.
-- **Anyone can add a verb, but it has to be learned.** A new label can be understood from its features on the first day. A new verb has no learned gates yet, so it needs training examples.
-- **Not declared is not the same as 0.** Today both give the same vector, which means "unknown". "Certainly not" is -1.
-- **Roles of segments:** premise and hypothesis are not verbs. They are the identity of a span, `segment:premise` (Settled). That also avoids using the word "role" for two things.
-- **Negation in ConceptNet** is stored as separate relations, such as NotHasProperty (Speer et al., 2017, only the list of relations was checked).
-
-**Precedent for summing features:** LightFM sums feature vectors (Kula, 2015).
-
-**Revisit:** two uses of "German" share a symbol but not always a vector, since a reference to German carries no features. Phrase the sharing claim at symbol level.
+- Translation is both a yes/no task about a pair and a generation task. The first is a cheap way to make training tasks, and doesn't replace the second.
+- **Say what to produce with `expects`:** `number:plural`, `language:french`. The language of the source is a feature of the input text. `translates_from` and `translates_to` are dropped.
+- **Length: no limit to words and short phrases.** Longer texts have to be shown too. Slower output is accepted: ByT5 is 1.5 to 2.6 times slower than mT5 on single words, 3.7 to 6.4 on summaries, up to 9.5 on sentence pairs.
+- **How characters are produced: several strategies, to be compared.** One at a time, all at once, or in rounds. That CASPr allows all of them is worth emphasizing. The choice comes later, from evidence and the speed that is needed. First check: only one at a time is reliable when there are several correct answers (8.17).
+- **Combining is not free.** A model that never saw two expectations together can't combine them (8.18). Train some combinations, or ask in two steps.
 
 ### 3.2 Input structure (Settled)
-- **Characters are the only part that is always there.** Everything else is a span.
-- **A span is any token with a start and an end** that says something about a stretch of text: a word, a name, a sentence, the whole text. Segments are not a separate thing. `segment:premise` is a span whose key is `segment`.
-- **Every span has a value (Settled, 25 December).** `segment:word`, `segment:text`, `segment:premise`: one key for all spans. Without this, a span such as `word` would have a key and no value.
-- **Spans are optional.** A question can be placed on any stretch of text, declared or not. Declare a span only when there is something to say about it, or when there are no characters (placeholders).
-- **Why:** in the design check (8.16), declaring every word without saying anything about it changed nothing, with or without spaces between words. Declaring its category did.
-- Spans may contain each other or overlap. There is no tree to fill in. Which span contains which follows from start and end.
-- Spans are declared in pre-processing, never invented by the model.
-- The features of a sentence reach its characters through attention, because start and end show what lies inside. In 8.1 every character found the label of its own segment.
+Paper: 3.3.1 and 3.3.2.
+
+**Settled**
+- **Characters are the only part that is always there.** Everything else is a span: any token with a start and an end. Segments are not a separate thing.
+- **Every span has a value (25 December):** `segment:word`, `segment:text`, `segment:premise`. One key for all spans.
+- **Spans are optional.** Declare one only when there is something to say about it, or when there are no characters. Declaring every word without saying anything about it changed nothing, declaring its category did (8.16).
+- Spans may contain each other or overlap. There is no tree. They are declared in pre-processing, never invented by the model.
+- What is said about a sentence reaches its characters through attention: in 8.1 every character found the label of its own segment.
 - The version without explicit knowledge is the same model with nothing declared.
-- **What is given up:** the structure no longer guarantees that sentences are in order, don't overlap and cover the whole text. Where a task needs that, check it when the input is built.
-
-**Positions (Settled)**
-- Everything in an input is a contiguous interval with a start and an end. That is all that is defined about position.
-- The end is exclusive. In "a dog runs", the word "dog" is 2 to 5, its "d" is 2 to 3, the whole text is 0 to 10. A placeholder has a length too, see 3.5.
-- Positions run on across segments: premise 0 to 30, hypothesis 30 to 55, root 0 to 55.
-- The model sees them through rotary attention (Su et al., 2021). Half of the rotary dimensions turn with the start, the other half with the end. Token vectors stay unchanged, so "a" is the same "a" everywhere.
-- Before, after, next to and inside all follow from the two differences. None of them is declared.
+- **What is given up:** nothing guarantees that sentences are in order, don't overlap and cover the whole text. Where a task needs that, check it when the input is built.
+- **Positions:** every input token has a start and an end, end exclusive, and nothing else. They run on across segments: premise 0 to 30, hypothesis 30 to 55, the whole text 0 to 55.
+- Rotary attention, half of the dimensions for the start and half for the end, so token vectors stay unchanged.
 - Two tokens can share an interval, such as a one-letter word and its letter. The key tells them apart.
-- Labels have no position. A task gets one only when it is used as a query (3.3). Neither enters the encoder.
+- Labels have no position. A task gets one when it is placed on a text (3.3). Neither enters the encoder.
 
-**Why not the alternatives**
-- Adding a position vector changes the token itself. It also clashes with a space shared with labels, which have no position.
-- One number per token (only the start, or the middle) loses the length of a span. A design check confirms it, see the experiments doc, section 8.1.
-- Restarting positions in every segment makes character 5 of both texts look like the same place.
+**Rejected**
+- **Adding a position vector** changes the token itself, and clashes with a space shared with labels, which have no position.
+- **One number per token** loses the length of a span (8.1).
+- **Restarting positions in every segment** makes character 5 of both texts look like the same place.
 
 **Watch out:** the model can learn "first text = premise" and ignore the declared role. Experiment A should also shuffle the order of the segments.
 
@@ -272,133 +220,86 @@ The role says how two tokens relate, the feature's key says what kind of thing i
 **Revisit:** Heo et al. let each head learn its own mix of the two axes. That was usually, not always, a little better, for about 0.01% extra parameters. In our case a mix of start and end can express the middle or the length.
 
 ### 3.3 Encoder and projection (Settled)
-1. The encoder runs once and never sees the task.
-2. A query is placed on an interval of the input: all of it, a segment, a span or a character.
-3. The query is the task token with that start and end, the only form.
-4. Cross-attention over the encoded input gives one projected vector.
-5. It is compared with labels, characters or positions. The nearest wins.
+Paper: 3.3.4 and 3.4.
 
-Classification, tagging, segmentation, generation and extraction differ only in where the query is placed, the task token and the comparison set.
+**Settled**
+- The encoder runs once and never sees the task.
+- **A task is a token placed on the text with a start and an end,** the only form. It can be put on any interval, also one that no token declares. No function combines it with the text.
+- Cross-attention gives one projected vector, and the nearest label, character or position wins. Classification, tagging, segmentation, generation and extraction differ only in where the task is placed, the task token and the comparison set.
+- **Tasks about two separate places,** such as whether "she" is "Anna", are future work. In generation, tasks are placed where the next characters will come (used in 8.17).
 
-**How the query is built (Settled)**
-- A query is the task token, placed on the text with a start and an end. The task says what, the interval says where.
-- So it is a token like any other: key, value, features, start, end. No function has to be designed to combine it with the text.
-- It can be put on any interval, also one that no token declares.
-- The encoded vector of the anchor is not mixed in. With rotary positions that vector no longer says explicitly where it is, and in the design check mixing learned slower and failed a new question with a frozen encoder (experiments doc, section 8.2).
-- **Two tokens on the same interval are no problem.** The same interval holds the same text, so the same question has the same answer. "a" as a word and "a" as a letter only differ in which question is asked.
-- Questions about two separate places, such as whether "she" is "Anna", are future work (Settled). In generation, queries are placed where the next characters will come (used in 8.17).
+**Rejected:** mixing in the encoded vector of the place it is about. With rotary positions that vector no longer says where it is, and in the check mixing learned slower and failed a new task with a frozen encoder (8.2).
 
-**Relations between two inputs (Settled as an idea, details open)**
+**Relations between two texts (Settled as an idea, details open).** The input has two segments, the task covers both, and only the task changes. Examples are in the paper, 3.4.4.
+- One pair can hold several relations at once: "maandag" and "Monday" are a translation and the same kind of thing. So ask one yes/no task per relation, instead of forcing one label.
+- **Watch out:** if a relation is already declared as a feature on the words, the task answers itself. Hide that feature when asking for it.
 
-Many tasks ask the same thing: how do these two texts relate? The input is a root with two segments, the query covers both, and only the question changes.
-
-| Pair | Question | Order matters? |
-|---|---|---|
-| "maandag", "Monday" | Is it a translation? | No |
-| "big", "large" | Are they synonyms? | No |
-| "Monday", "Friday" | Are they the same kind of thing (days of the week)? | No |
-| "dog", "animal" | Is the first a kind of the second? | Yes |
-| "a dog runs", "an animal runs" | Does the first entail the second? | Yes |
-
-- It works for words and for sentences, so cheap word pairs can feed harder sentence tasks. NLI needs to know that a dog is an animal, and the fourth question teaches exactly that.
-- One pair can hold several relations at once. "maandag" and "Monday" are a translation and the same kind of thing. So ask one yes/no question per relation, instead of forcing one label.
-- **Watch out:** if a relation is already declared as a feature on the words, the question answers itself. Hide that feature when asking for it.
-
-**Attention between queries (Settled as a feature to highlight, not a claim)**
-- After reading the input, task queries can attend to each other's results. The language result can inform word category: "chat" is a cat in French and a conversation in English.
-- It mirrors the token side. Tokens are connected through shared features, queries through attention. Both give concepts a way to inform each other.
-- The difference: feature links are declared, query links are learned. Do not present the second as explicit knowledge.
+**Attention between tasks (Settled as a feature to highlight, not a claim)**
+- All tasks that are asked together see each other, and links are randomly blocked in training, so that each task stays usable alone.
+- Feature links are declared, links between tasks are learned. Do not present the second as explicit knowledge.
 - The cost: a task's answer can depend on which other tasks are asked.
-- **Settled:** all tasks that are asked together see each other, and links are randomly blocked in training, so that each task stays usable alone.
 
 **Open:** how many rounds of attention between tasks. Pairs are read together in the current design. Encoding them separately and comparing by distance is an alternative that has not been discussed.
 
-**Wording (Settled, 25 December).** One word: **task**. A task is what is asked about a text, and it is a token placed on that text. "Question" and "query" are no longer used for it in the thesis. Some notes in this document still use them, with the same meaning.
+**Wording (Settled, 25 December).** One word: **task**. "Question" and "query" are no longer used for it in the thesis. Some notes still use them, with the same meaning.
 
 ### 3.4 Steering through data (Settled as core, details open)
+Paper: 3.6, with the ways to steer.
 
-| Way to steer | Example |
-|---|---|
-| Change features on input or targets | Declare that a dog is an animal, and see whether the entailment follows |
-| Add a feature to the query | Ask for language, with the hint "germanic" |
-| Ask one query several times with different features, and combine | Language with hints on script, on family, and none |
-| Put the target distribution in the query | Candidates nl 0.6, de 0.3, fr 0.1 |
+- All ways use features on tokens or the list of candidates, so no new mechanism is needed. A distribution is one `expects` feature per candidate label, with its probability as the weight.
+- If the answers to one task with different hints disagree, that is a sign of uncertainty.
+- **Features against prompts:** within a schema a fact has one form, and nothing is spent on learning paraphrases. The limit: a feature can only say what the schema covers, and someone has to choose the schema.
+- **It has to be trained for.** Hints must vary in training: often absent, sometimes wrong. The same goes for the candidate set.
+- **Settled:** several answers are combined by averaging their distances.
 
-- All four use features on tokens, so no new mechanism is needed. A distribution fits naturally: one `expects` feature per candidate label, with its probability as the weight.
-- Asking several times is cheap, because the encoder runs once.
-- If the answers disagree, that is a sign of uncertainty.
-
-**Features vs prompts**
-- Within a fixed schema, a fact has one form: `family = germanic`. A prompt can state it in endless ways, and the model has to learn that they all mean the same.
-- That makes this an argument for explicitness and for data efficiency: nothing is spent on learning paraphrases.
-- The order of features does not matter either, as long as pooling ignores order.
-- The limit: a prompt can say anything, a feature only what the schema covers. Someone also has to choose the schema. CASPr trades open-ended flexibility for precision.
-
-**It has to be trained for.** A model that never saw hints will not know what to do with them. One that always saw correct hints will just copy them. So query features must vary in training: often absent, sometimes wrong. The same goes for the candidate set.
-
-**Settled:** several answers are combined by averaging their distances.
-
-**Open**
-- Whether averaging and normalisation preserve the declared weights well enough to act as probabilities.
+**Open:** whether averaging and normalization preserve the declared weights well enough to act as probabilities.
 
 ### 3.5 Placeholders and templates (Settled as a feature to show)
-- A placeholder is an ordinary span with no text. Its features carry the meaning: "I ate a [means concept:fruit]".
-- For NLI: "a [means concept:animal] is running" entails "something is moving".
-- One template states a pattern that would otherwise need many filled-in examples.
-- Redacted text works the same way: "[category = person] called from [category = city]" keeps the structure without the content.
-- It is not a separate special token to learn. `fruit` is the same symbol the model meets as a feature and as a label elsewhere.
+Paper: 3.3.3.
 
-**The condition.** That only helps if the model also knows that "apple" is a fruit. A template teaches the pattern, word pairs or a word category task teach which words fit it. Expected: the two together do more than the sum of each. This would show different kinds of knowledge combining through shared symbols.
-
-**Limits**
+- A placeholder is an ordinary span with no text. Its features carry the meaning. It is not a special token to learn.
+- **The condition:** a template teaches the pattern, and only helps if word pairs or a word category task teach which words fit it. Expected: the two together do more than the sum of each.
 - Say "learns from redacted data", not "guarantees privacy". The remaining context, or the features themselves, can still identify someone.
-- Placeholders contain no characters, so the step from template to real text has to be tested.
+- The step from template to real text has to be tested, because placeholders contain no characters.
 
-**Length of a placeholder**
-- **Settled:** placeholders are ordered, also when they directly follow each other. So a placeholder always has a length of at least 1.
-- It stays one token, whatever its length. Start and end are declared, so it can cover seven positions without seven tokens.
-- **Settled:** the length is realistic, and comes from the training data or from the user.
-- **Settled:** when it comes from the training data, draw a new one each time from the lengths of its type (words, names, cities) in training, and use the average of the type where one value is needed.
-- **Why:** trained on templates and tested on real words, a length of 0 or 1 gave 33% and 29%, the average 81%, a drawn length 85% (experiments doc, section 8.5). The last two are too close to call overall. On short words the drawn length was clearly better, 72% against 44%.
-- **A user should not enter the true length of redacted text.** It narrows down what was hidden. In a fixed-width font the number of characters alone gives away about 2.9 of 17.2 bits of a surname (Bland et al., 2023).
+**Length (Settled)**
+- At least 1, so that placeholders that directly follow each other are ordered. It stays one token, whatever its length.
+- Realistic, from the training data or from the user. From the training data: draw a new one each time from the lengths of its type in training, and use the average of the type where one value is needed.
+- **Why:** trained on templates and tested on real words, a length of 0 or 1 gave 33% and 29%, the average 81%, a drawn length 85% (8.5). The last two are too close to call overall. On short words the drawn length was clearly better, 72% against 44%.
+- **A user should not enter the true length of redacted text.** In a fixed-width font the number of characters alone gives away about 2.9 of 17.2 bits of a surname (Bland et al., 2023).
 - Averages differ per language and per type, so take them from the data.
-- Tokens without a position are not affected. Labels and feature values never enter the encoder.
 
 ### 3.6 Learning objective (Settled)
-- Ranking hinge: the correct target must be nearer than all others. Then loss and gradient are zero.
+Paper: 3.5.
+
+- Ranking hinge: the correct target must be nearer than all others, by one small flat margin. Then loss and gradient are zero.
+- The sum over the wrong candidates is divided by their number, so that tasks with many labels don't weigh more.
 - Precedence extends this to tiers: earlier tiers nearer than later ones, no order inside a tier.
-- One small flat margin. The sum over the wrong candidates is divided by their number, so that tasks with many labels don't weigh more (Settled).
-- Target embeddings are computed from features. A new label is added by declaring its features.
 - Reciprocal distance is for reporting only.
-- As in collaborative filtering, both sides learn: the model weights and the token embeddings.
+- **A new label:** tune its own value first, and leave the shared features alone. Placing it by averaging its examples is a condition in experiment C. That sets a vector directly, while label embeddings are computed from features.
 
 **Revisit**
 - With zero margin, all targets on one point also gives zero loss.
 - Unit length makes Euclidean distance and cosine similarity rank targets the same way. Snell et al. (2017) found Euclidean clearly better than cosine without that normalization (68.2 vs 51.5 with five examples). Test normalizing one side only, or none.
 
-**A new label (Settled):** tune its own value first, and leave the shared features alone. Placing it by averaging its examples is a condition in experiment C. That sets a vector directly, while label embeddings are computed from features.
-
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 
 ### 3.7 Training on many tasks (Settled: adaptive)
-- **Mixing is adaptive and follows how settled a task is.** The same held-out examples go through the model at regular intervals. The more a task still changes, the more often it is drawn, with a minimum share for every task, so that none is forgotten. A task with little data gets that share as a fixed one (Settled, 25 December).
-- **Purpose:** speed only. It should not make any task worse. That is an assumption, and part of experiment B.
-- **What to measure:** in the design check (8.19) the movement of the projections was no use, because solved tasks keep moving along with the shared network. Counting how often the answer changes worked as well as counting errors, and needs no labels.
+Paper: 3.7. Code: `docs/implementation.md`, 8.3.
+
+- **Mixing is adaptive and follows how often the answers on a fixed set of held-out examples change.** Every task has a minimum share. A task with little data gets that share as a fixed one (25 December).
+- **Purpose:** speed only. That no task gets worse is an assumption, and part of experiment B.
+- **Not the movement of the projections:** solved tasks keep moving along with the shared network. Counting changed answers worked as well as counting errors, and needs no labels (8.19).
 - **Settled is not solved.** A task can rest at a low score (Swayamdipta et al., 2020). Monitor the score too.
 - **Which examples:** a separate set, not the validation set that we report or use for choosing models. Otherwise it influences training.
-- Compare with equal sampling and sampling by size. The three can be exchanged without touching the rest of the code (Settled, 25 December).
+- Compare with equal sampling and sampling by size. The three can be exchanged without touching the rest of the code (25 December).
 
 ### 3.8 Confidence (Parked)
 Prediction, ranking and confidence are separate outputs. Worth a paragraph. No research question depends on it.
 
-### 3.9 Decisions of 25 December 2026
+### 3.9 Other decisions of 25 December 2026
 - **Where features come from (Settled):** existing resources where possible, some computed from the training data (such as how often a character occurs in a language), some defined by us (characters have many properties that no dataset lists), and some learned as a task (an apple is a fruit).
 - **Knowledge that is there by default (Settled):** the fundamental features come with CASPr as files, and are used unless others or none are passed. They may be used in training and in test, because they are simply known. That holds as long as nothing in them was counted in a dataset.
-- **Tasks that see each other (Settled):** all tasks that are asked together, with links randomly blocked in training.
-- **Loss (Settled):** divided by the number of wrong candidates, so that tasks with many labels don't weigh more.
-- **Combining answers when steering (Settled):** average the distances.
-- **New label (Settled):** tune its own value first.
-- **Two separate places, such as "she" and "Anna" (Settled):** future work.
 - **Tiered orderings (Settled):** mentioned, no experiment, unless a relevant use case turns up.
 - **RQ4 (Settled):** the current wording is final.
 - **Combining expectations (Open):** by experiment. Train some combinations, test on others, compare with asking in steps.
@@ -438,8 +339,8 @@ Written last. Three outcomes are worth preparing for:
 ## 7. Future work
 
 - Languages and tasks further away than those tested in RQ3.
-- Dropping groups of features during training, together with sometimes hiding a token's value (experiments doc, 8.13).
-- Negation as more than a sign: exceptions to inherited features, "probably not" (8.12).
+- Dropping groups of features during training, together with sometimes hiding a token's value (design check 8.13).
+- Negation as more than a sign: exceptions to inherited features, "probably not" (design check 8.12).
 - Confidence profiles and outlier detection.
 - Correcting attention after deployment.
 - Producing whole documents, and faster ways to produce long texts.

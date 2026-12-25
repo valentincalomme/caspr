@@ -34,4 +34,4 @@ After milestone 6 there is a complete thesis with a smaller scope.
 | `needs input` | Valentin has to choose or approve something first. The issue says what |
 | `approved` | Set by Valentin, after refining. Claude works on approved issues only |
 
-The issues of milestone 1 are the exception: they are being built already, because Valentin asked for a first prediction.
+The issues that were closed up to 25 December 2026 were built without this label.
