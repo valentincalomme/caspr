@@ -11,11 +11,11 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 | 1 | Token types, embedder, small encoder, projection, hinge. One in-memory dataset | One task overfits ten examples |
 | 2 | Real data loading, splits, metrics, run config, seeds | The pilot on SICK, and any reported number |
 | 2b | Two-segment inputs, word spans with features from a lexical resource, pairs with hard negatives | NLI and all pair tasks |
-| 3 | Several tasks, with the mix as a switch: adaptive, uniform or by size. Features on/off | Experiments A and B |
+| 3 | Several tasks, with a sampler that can be replaced: adaptive, uniform or by size. Features on/off | Experiments A and B |
 | 3b | Load a trained model, add a task or language, place tokens by averaging, freeze the model or not, re-test old tasks | Experiment C |
 | 3c | Random query features and candidate sets in training. Ask one encoded input many queries | Experiment D |
 | 3d | Spans without text, template expansion, a redaction step in pre-processing | Experiment E |
-| 4 | Attention between queries, separate heads, target-to-target loss, as switches | Showcases |
+| 4 | Attention between queries, separate heads, target-to-target loss, each in its own class | Showcases |
 
 Stage 1 needs a choice for the margin.
 
@@ -55,7 +55,7 @@ Stage 1 needs a choice for the margin.
 
 **What the code has to be (Settled, 25 December 2026, in Valentin's words):**
 - thoroughly tested: 100% coverage, with well-documented tests
-- modular and reusable, on SOLID principles. Different approaches are tried by injecting another component or changing a flag, not by writing code per experiment
+- modular and reusable, on SOLID principles. Different approaches are tried by injecting another component, with a clear protocol for every part, not by writing code per experiment
 - experiments that can be tracked and reproduced
 - data handling that is explicit, transparent and reproducible
 - ideally, easy to connect to the part of the research it implements
@@ -69,7 +69,7 @@ Section 8 proposes how. **Also:**
 - Raise on construction errors, soft-drop messy data.
 - Name things honestly.
 
-**Revisit: registries everywhere.** Useful for tasks and ablation switches. Elsewhere, wait for a second case. This limits "modular" on purpose: a part becomes replaceable when an experiment replaces it (8.2).
+**Revisit: registries everywhere.** Useful for tasks and ablation switches. Elsewhere, wait for a second case. This is about registries only. Every main part does have a Protocol, also with one implementation (8.2).
 
 ## 3. Data pipeline
 
@@ -96,24 +96,23 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 ## 5. Training loop
 
-**Mixing tasks (Settled).** Adaptive by default, as in the research doc, 3.7. One setting switches it off and gives uniform sampling, which the other documents also call equal. Experiment B needs a third choice, by size. The design is in 8.3.
+**Mixing tasks (Settled).** Adaptive by default, as in the research doc, 3.7. Another class gives uniform sampling, which the other documents also call equal. Experiment B needs a third one, by size. The design is in 8.3.
 
 **PyTorch Lightning and MLflow (Settled, 25 December 2026).** Lightning runs the training, MLflow records the runs. Both stay in one folder each (8.1). With Lightning:
 - Hide task choice inside one training stream, so Lightning sees an ordinary dataloader.
-- Do not rely on callback order. Keep updates of the mix in one place.
-- Store the state of the mix in the checkpoint.
+- Do not rely on callback order. Keep updates of the sampler in one place.
+- Store the state of the sampler in the checkpoint.
 
 **Parked:** introducing, pausing and resuming tasks by rule, per-example loss logs, embedding movement callback, multi-GPU. No core experiment needs them.
 
 ## 6. Decide at repo start
 
-Lightning and MLflow are Settled (section 5). Still open:
+**Settled, 25 December 2026**
+- **Training and tracking:** Lightning and MLflow (section 5).
+- **Python 3.15.** Lightning 2.6.6 lists support up to 3.13 only, but it ran on 3.15.3 in our small test (8.3), as did MLflow 3.19.0 and PyTorch 2.16.0. On the beta 3.15.0b4 MLflow failed, so use a final version.
+- **An experiment is a TOML file,** read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is.
 
-| Question | Options | Proposal |
-|---|---|---|
-| Python version | 3.13 or 3.14 | 3.13. Lightning 2.6.6 lists support up to 3.13. It also ran on 3.14 in our small test (8.3) |
-| How an experiment is written down | A TOML file, Python code, or a tool such as Hydra | TOML, read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is |
-| What 100% coverage covers | Only `src/caspr`, or every script | Lines and branches of `src/caspr`. Not `design_checks/`, `pilot/`, `slides/` and `paper/` |
+**Open:** what 100% coverage covers. Proposal: lines and branches of `src/caspr`, not `design_checks/`, `pilot/`, `slides/` and `paper/`.
 
 Keep CI to lint, types and tests. The import rules and the thesis links of 8.6 run as tests.
 
@@ -123,7 +122,7 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 
 | What | When | What changes |
 |---|---|---|
-| `LICENSE` | Done | Nothing. Whether it covers the paper text is open |
+| `LICENSE` | Done | Nothing. It covers everything in the repository, also the paper text |
 | Automatic checks | Citation check: done. Lint, types and tests: with the first real code | One Linux job |
 | Ruff, mypy, pytest, pre-commit, `pyproject.toml` | With the first real code | Trimmed. `design_checks/`, `pilot/` and `slides/` are excluded |
 | Property tests for tokens (`tests/strategies/token.py`, `tests/unit/token.py`) | Stage 1 | Add weight, start and end. The role becomes a token |
@@ -133,7 +132,7 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 
 Not carried over: the documentation site.
 
-## 8. Design of the codebase (proposal, 25 December 2026)
+## 8. Design of the codebase (proposal, 25 December 2026, Settled where marked)
 
 Nothing here is built. Names and skeletons are a starting point for writing the code by hand. They follow the stages of section 1, so a file is only made when its stage needs it.
 
@@ -142,7 +141,7 @@ Nothing here is built. Names and skeletons are a starting point for writing the 
 ```
 src/caspr/
   core/          Token, Feature, Input, Example, schema of keys and roles. Standard library only
-  data/          sources, adapters, filters, annotators, splits, feature sources, task mix. No torch
+  data/          sources, adapters, filters, annotators, splits, feature sources, samplers. No torch
   model/         merge, encoder, reader (the cross-attention), comparison with candidates
   objective/     ranking hinge
   evaluation/    metrics, and the reference scores such as word overlap
@@ -158,24 +157,35 @@ tests/           same folders as src/caspr
 - So Lightning or MLflow can be replaced without touching the model or the data.
 - **`.gitignore` has to change first.** Its line `data/` hides every folder with that name, so also `src/caspr/data/`. It should be `/data/*`, with an exception for the manifest.
 
-### 8.2 Switches
+### 8.2 Protocols and injection
 
-A component receives its parts in the constructor and only knows their Protocol. `build.py` reads the settings and picks the parts. **Something becomes a switch only if an experiment compares it:**
+**Settled, 25 December 2026:**
+- **Every main part has a clear Protocol,** even if there is only one implementation.
+- **A variant is a class, not a flag.** A component receives its parts in the constructor and only knows their Protocol. It never asks which variant it has.
+- **Not everything is configurable.** A second class is written when an experiment compares it.
 
-| Switch | Choices | Needed for |
+| Protocol | Implementations | Needed for |
 |---|---|---|
-| `features` | none, declared, shuffled. And per place: words, segments, labels | A |
-| `layout` | segments, separator, both. Order of the texts fixed or shuffled | A |
-| `merge` | gates, gates without roles, R-GCN | A |
-| `levels` | 0, 1, 2 | A, parts |
-| `tasks`, `languages`, `amount` | lists and numbers | A, B, C |
-| `mix` | adaptive, uniform, by size | B |
-| `adapt` | declare, average, tokens only, all, from scratch. Share of old data | C |
-| `hints` | none, correct, irrelevant, wrong | D |
-| `placeholders` | marker, type, type with features, removed | E |
-| `producer` | one at a time, all at once, in rounds | Generation |
+| `Source`, `Adapter`, `Filter`, `Annotator` | one per dataset or task | All |
+| `FeatureSource` | `DeclaredFeatures`, `NoFeatures`, `ShuffledFeatures` | A |
+| `InputBuilder` | `SegmentInput`, `SeparatorInput`, both together | A |
+| `Sampler` | `AdaptiveSampler`, `UniformSampler`, `SizeSampler`, `ReplaySampler` | B |
+| `Merge` | `GatedMerge`, `RGCNMerge` | A |
+| `Encoder`, `Reader`, `Objective` | one each | All |
+| `Producer` | one at a time, all at once, in rounds | Generation |
+| `Adaptation` | declare, average, tokens only, all, from scratch | C |
+| `Tracker` | `MLflowTracker`, `MemoryTracker` for tests | All |
 
-**Not a switch,** because it is Settled and no experiment on real data varies it: start and end positions, how a query is formed, half key and half value, polarity on the value half. The alternatives stay in `design_checks/`.
+Three things are not classes:
+- **Plain values:** tasks, languages, amount of data, seed, number of levels, share of old data.
+- **Data:** hints (D) and placeholders (E) are other tokens in the input or the task, so the code stays the same.
+- **Settled parts of the design,** such as start and end positions or half key and half value. The alternatives stay in `design_checks/`.
+
+**One place turns names into classes.** The TOML file is text, so somewhere `kind = "uniform"` has to become a `UniformSampler`. That is a small factory in `experiments/build.py`, and the only place that knows the names. In a test or a notebook, you pass the object yourself:
+
+```python
+trainer = CasprTrainer(model=model, sampler=UniformSampler(tasks=tasks, seed=0), tracker=MemoryTracker())
+```
 
 ```python
 class Merge(Protocol):
@@ -195,35 +205,40 @@ class ShuffledFeatures:                     # the control of experiment A
     seed: int
 ```
 
-### 8.3 The task mix
+### 8.3 The sampler
 
 ```python
-class TaskMix(Protocol):
-    def shares(self) -> Mapping[TaskName, float]: ...
+class Sampler(Protocol):
+    """Decides which tasks fill the batches of the next round."""
+    def plan(self, round: int) -> Plan: ...          # per step, which task fills each place
     def observe(self, answers: Mapping[TaskName, Sequence[Answer]]) -> None: ...
-    def state(self) -> MixState: ...
-    def restore(self, state: MixState) -> None: ...
+    def state(self) -> SamplerState: ...
+    def restore(self, state: SamplerState) -> None: ...
 
-class UniformMix: ...     # observe does nothing
-class BySizeMix: ...      # observe does nothing
-class AdaptiveMix: ...    # minimum_share, smoothing
+class AdaptiveSampler: ...   # tasks whose answers still change are drawn more often
+class UniformSampler: ...    # observe does nothing
+class SizeSampler: ...       # observe does nothing
+class ReplaySampler: ...     # repeats a recorded plan, and can skip tasks
 ```
 
 ```toml
-[mix]
-kind = "adaptive"      # or "uniform", or "by_size"
+[sampler]
+kind = "adaptive"      # or "uniform", "by_size", "replay"
 look_every = 50        # steps. The values of the design check (8.19), not tuned on real data
 minimum_share = 0.33   # of an equal share
 ```
 
-- **Everything else stays the same** when the mix changes: same stream, same seeds, same steps, and the held-out examples are looked at in every case. So the cost of looking doesn't differ between versions, and the share of each task can be compared.
-- **One round between two looks is one Lightning epoch.** At the start of a round, the batches of the whole round are drawn from the shares. At the end, the answers on the held-out examples update the mix, and a checkpoint is saved. The mix never changes halfway a round.
+- **The sampler picks tasks, not examples.** Every task has its own fixed order of examples, made from the seed. The tenth NLI example is the same one in every run with that seed, whatever the sampler does.
+- **Every plan is recorded,** so a run can be repeated with some tasks skipped (experiments doc, B).
+- **One round between two looks is one Lightning epoch.** At the start of a round, the batches of the whole round are planned. At the end, the answers on the held-out examples go to the sampler, and a checkpoint is saved. The shares never change halfway a round.
 - **Randomness belongs to a round.** Every round gets its own seeds, made from the seed of the run and the number of the round. The dataloader has a generator of its own.
-- **Tried on made-up data, with a throwaway script that is not in the repository** (Lightning 2.6.6, PyTorch 2.16.0, processor only, 12 rounds, Python 3.13 and 3.14, adaptive and uniform): a run that stopped after 6 rounds and continued ended with exactly the same weights as an unbroken one, also with two loading processes. Without the seeds per round it did not, not even with uniform sampling. Not tested on a graphics card.
+- **Skipping leaves gaps.** A step can end up without examples. Lightning leaves out such a step and calls no hooks for it, so its step counter falls behind. The learning rate has to follow the step of the plan instead.
+- **Skipping makes batches smaller.** Divide the summed loss by the planned size of the batch, not by what is left. Otherwise an example counts more when other tasks are skipped.
 
-**Open, for the experiment design:**
-- **B compares two things at once with an adaptive mix.** If a task is left out, the others get more batches. A gain can then come from sharing or from more training. Options: report the share of each task, repeat the main comparison with uniform sampling, or replay a recorded mix.
-- **Looking needs examples.** In C with 10 examples, 64 held-out texts of the new task are extra data, even without labels. Options: take them from the 10, look at the old tasks only, or use uniform sampling in C.
+**Tried on made-up data,** with throwaway scripts that are not in the repository (Lightning 2.6.6, PyTorch 2.16.0, processor only, Python 3.15.3):
+- A run that stopped after 6 of 12 rounds and continued ended with exactly the same weights as an unbroken one, with the adaptive and the uniform sampler, and also with two loading processes. Without the seeds per round it did not, not even with uniform sampling (seen on Python 3.13 and 3.14).
+- A plan recorded with the adaptive sampler and repeated with tasks skipped gave the other tasks the same examples at the same steps.
+- Not tested on a graphics card.
 
 ### 8.4 Runs that can be tracked and repeated
 
@@ -244,8 +259,9 @@ amount = [100, 500, 2000, "all"]   # made-up amounts
 seed = [0, 1, 2, 3, 4]
 ```
 
+- **A run can stop and continue without changing its result (Settled).** It continues from the last finished round, so at most one round is done again. How is in 8.3.
 - **Unknown or missing settings stop the run.** No silent defaults for anything an experiment varies.
-- **Every run records:** the full settings, the commit, a hash of `uv.lock`, the fingerprint of the data, the machine, the number of steps, the hours, every score per seed, and the share of each task per round.
+- **Every run records:** the full settings, the commit, a hash of `uv.lock`, the fingerprint of the data, the machine, the number of steps, the hours, every score per seed, and the plan of the sampler.
 - **A run with uncommitted changes is marked as a trial** and never gets into a table of the thesis.
 - **Finished runs are skipped,** found by a hash of settings, code and data. So a long series can be stopped at night and continued.
 - **Tables and figures of Section 5 are made from the recorded runs** by a script, never typed over.
@@ -294,7 +310,7 @@ A test reads the headings in `paper/` and fails if number and title don't match,
 |---|---|
 | Worked examples | The table of 3.2.5 as a test: gates given, final vector 0.50, 0.23, 0.81, 0.20 |
 | Properties, with Hypothesis | The order of features doesn't matter. A weight alone in its group has no effect. Every vector has length 1 |
-| Every choice of a switch | One set of tests per Protocol, run on all its versions |
+| Every Protocol | One set of tests per Protocol, run on all its implementations |
 | Learning | A tiny model learns ten examples by heart |
 | Repeating | Same seed, same weights. Stop and continue, same weights |
 

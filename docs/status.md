@@ -44,10 +44,10 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | SICK or MultiNLI as main training set? | Depends on the pilot | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
-| Does the MIT license also cover the paper text? | Everything, or only the code. The `LICENSE` file is back as it was and makes no exception | Before the repository goes public |
-| Python version, form of the experiment files, what 100% coverage covers | Proposals in `docs/implementation.md`, section 6 | Implementation |
+| What does 100% coverage cover? | Proposal: only `src/caspr` | Implementation |
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
-| How does the adaptive mix affect B and C? | Options in `docs/implementation.md`, section 8.3 | Experiments B and C |
+| B: do the runs with one task continue until they used as much compute as the full run? | Proposal: yes. See `docs/experiments.md`, B | Experiment B |
+| C: who sets how often the new task is drawn? | Proposal: fixed by the experiment, not by the adaptive sampler. See `docs/experiments.md`, C | Experiment C |
 
 ## Known limits of what we have
 - The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.

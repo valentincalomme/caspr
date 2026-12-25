@@ -401,7 +401,7 @@ Many tasks ask the same thing: how do these two texts relate? The input is a roo
 - **What to measure:** in the design check (8.19) the movement of the projections was no use, because solved tasks keep moving along with the shared network. Counting how often the answer changes worked as well as counting errors, and needs no labels.
 - **Settled is not solved.** A task can rest at a low score (Swayamdipta et al., 2020). Monitor the score too.
 - **Which examples:** a separate set, not the validation set that we report or use for choosing models. Otherwise it influences training.
-- Compare with equal sampling and sampling by size. One setting switches between the three (Settled, 25 December).
+- Compare with equal sampling and sampling by size. The three can be exchanged without touching the rest of the code (Settled, 25 December).
 
 ### 3.8 Confidence (Parked)
 Prediction, ranking and confidence are separate outputs. Worth a paragraph. No research question depends on it.

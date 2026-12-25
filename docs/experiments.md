@@ -51,6 +51,11 @@ Same model size, tasks and data, at several training-set sizes. The claim holds 
 ### B. Do signals help each other?
 - Conditions: each task or language alone, all together, and all but one. "All but one" shows who helps whom without running every pair.
 - Report gains as well as losses. A task that gets worse is a finding too.
+- **The runs must be comparable (Settled, 25 December).** Not identical, but for a given task they should have seen comparable examples, and used comparable compute.
+- **How (proposal, after an idea of Valentin):** run all tasks together once per seed and record which example came at which step. Repeat that run with some tasks skipped. The remaining tasks get the same examples, in the same order, at the same steps.
+  - This also works with the adaptive mix, because the recorded run is repeated and nothing is adapted again. The recorded mix does fit the full run best, so say so.
+  - **Read the results in two ways.** At the same number of examples of the task itself, such as after 1,000 batches: does sharing help? At the same compute: is sharing worth it? One run can't match both, because the full run also reads the other tasks.
+- **Open:** a run with one task ends early, since it only gets its own part of the examples. Does it then continue until it used as much compute as the full run? Proposal: yes. The number of runs stays the same, but they last longer.
 - Expect losses. Training on all tasks at once was almost always worse than combining tasks in pairs in Weller et al. (2022), with pretrained encoders. They do not compare with single-task training. UniST lost less than one point per task.
 - **Little data may make sharing harder, not easier.** Standley et al. (2020) found that tasks gained less from joint training with little data, and that small networks benefited less than large ones. CASPr has both. This is vision, so it is a warning and not a prediction, but it makes B a real test.
 - **Mixing is adaptive (Settled).** It follows how often the answers on a fixed set of held-out examples change, see 8.19. Compare it with equal sampling and sampling by size, on speed and on the final score of every task. The assumption to test: it only makes training faster, and no task gets worse.
@@ -76,6 +81,9 @@ Train on the existing tasks, then add a held-out language or task. Measure the n
 
 - Examples per new class: 0, 10, 100, 1,000. Step 2 onwards needs at least one.
 - Imbalance: add the new task next to existing ones that have 10 or 100 times more data.
+- **Open: who sets how often the new task is drawn?** The adaptive sampler watches 64 held-out examples per task, to see whether answers still change. If we add Dutch with 10 examples, it would need 64 more Dutch texts. Their labels stay hidden and the model doesn't train on them, but they do steer the training. Then "10 examples" is no longer the whole truth.
+  - Proposal: the experiment fixes the shares while something new is added, as it already does for the old data (0%, 1% or 10%, below). Then nothing has to be watched. Before that, on the existing tasks, the sampler stays adaptive.
+  - Alternatives: take the watched examples from the 10, or watch the old tasks only.
 - Baselines: random placement of the new token, and a fine-tuned small pretrained encoder.
 - **What others found.** Step 3 has a precedent. Label tuning (Müller et al., 2022) changes only the label embeddings and shares one encoder between tasks. It is cheap, but scores below tuning the full model. Expect step 3 to land below step 4. About five to six points below, from 8 to 512 examples. What is new here is step 1: starting from declared features instead of from a label's name.
 - **Idea to borrow.** Label tuning penalizes moving away from the starting position. In CASPr that would keep a tuned token near the place its features give it. This may resolve the conflict between learned and computed positions (open).
@@ -342,7 +350,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 2. Licences of SIB-200 and Breaking NLI.
 3. The second task for RQ1, next to NLI. Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features.
 4. A one-page protocol for A. The others reuse its setup.
-5. How to keep the adaptive mix from blurring B, and what it may look at in C. Options in the implementation doc, 8.3.
+5. How long the runs with one task last in B, and who sets the shares in C (section 2).
 
 ## 8. Design checks (Settled as part of the paper and the code)
 
