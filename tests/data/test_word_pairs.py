@@ -1,0 +1,194 @@
+"""Tests of the tasks about two words."""
+
+from collections.abc import Sequence
+
+import pytest
+
+from caspr.core.requests import Example
+from caspr.core.tokens import Feature, Token
+from caspr.data.features import Declare, DeclaredFeatures
+from caspr.data.few_words import few_words
+from caspr.data.segments import SegmentInput
+from caspr.data.word_pairs import (
+    FIRST,
+    KIND_OF,
+    SAME_KIND,
+    TRANSLATION,
+    YES,
+    Lexicon,
+    Link,
+    PairExamples,
+    PairMaker,
+    Relation,
+    Word,
+)
+
+LEXICON = few_words()
+WORDS = {word.text: word for word in LEXICON.words}
+every_relation = pytest.mark.parametrize("relation", [TRANSLATION, SAME_KIND, KIND_OF])
+
+
+def one_split(_: str) -> str:
+    """Keep everything together."""
+    return "train"
+
+
+def days_apart(concept: str) -> str:
+    """Test on days and on birds."""
+    return "test" if concept in {"day", "monday", "friday", "bird", "eagle"} else "train"
+
+
+def ask(relation: Relation, *, others: int = 1000, seed: int = 0) -> PairExamples:
+    """All examples of a relation in one split."""
+    maker = PairMaker(build=SegmentInput(), split_of=one_split, others_per_yes=others, seed=seed)
+    return maker.examples(LEXICON, relation)
+
+
+def texts(example: Example) -> tuple[str, str]:
+    """Read the two words back from the input."""
+    tokens = example.request.input.tokens
+    whole = "".join(placed.token.value for placed in tokens if placed.token.key == "character")
+    border = next(placed.end for placed in tokens if placed.token == FIRST)
+    return whole[:border], whole[border:]
+
+
+def answers(examples: Sequence[Example]) -> dict[tuple[str, str], bool]:
+    """The answer for every pair."""
+    return {texts(example): example.answer == YES for example in examples}
+
+
+@pytest.mark.spec("WORD_PAIRS-1")
+@pytest.mark.parametrize(
+    ("first", "second", "link"),
+    [
+        ("dog", "hond", "same"),
+        ("dog", "mammal", "broader"),
+        ("hond", "animal", "broader"),
+        ("animal", "dog", "narrower"),
+        ("dog", "kat", "sibling"),
+        ("dog", "eagle", "distant"),
+        ("dog", "bird", "distant"),
+        ("dog", "Monday", "none"),
+    ],
+)
+def test_links_follow_from_concepts(first: str, second: str, link: Link) -> None:
+    """Whatever the language of the words."""
+    assert LEXICON.link(WORDS[first], WORDS[second]) == link
+
+
+@pytest.mark.spec("WORD_PAIRS-1")
+def test_concepts_in_a_circle_are_no_problem() -> None:
+    """Resources contain mistakes, and looking up what is broader must still end."""
+    words = [Word(text=name, language="english", concept=name) for name in "ab"]
+    lexicon = Lexicon(words=words, broader={"a": ("b",), "b": ("a",)})
+    assert lexicon.link(*words) == "broader"
+
+
+@pytest.mark.spec("WORD_PAIRS-2")
+def test_a_text_has_one_meaning() -> None:
+    """The input doesn't say in which language a word is, so this holds across languages."""
+    words = [
+        Word(text="kind", language="english", concept="sort"),
+        Word(text="kind", language="dutch", concept="child"),
+    ]
+    with pytest.raises(ValueError, match="'kind' means both 'sort' and 'child'"):
+        Lexicon(words=words, broader={})
+
+
+@pytest.mark.spec("WORD_PAIRS-3")
+def test_a_new_relation_is_only_data() -> None:
+    """Being the opposite of "is a" was never thought of in the code."""
+    relation = Relation(
+        task=Token.of("task:includes"),
+        yes=frozenset({"narrower"}),
+        hard=frozenset({"broader"}),
+        given_away_by=frozenset(),
+    )
+    includes, kind_of = answers(ask(relation).splits["train"]), answers(ask(KIND_OF).splits["train"])
+    assert includes == {(second, first): answer for (first, second), answer in kind_of.items()}
+
+
+@pytest.mark.spec("WORD_PAIRS-4")
+def test_every_yes_is_there() -> None:
+    """Counted by hand on nine concepts in two languages."""
+    translation, same_kind, kind_of = (
+        {pair for pair, yes in answers(ask(relation, others=0).splits["train"]).items() if yes}
+        for relation in (TRANSLATION, SAME_KIND, KIND_OF)
+    )
+    assert len(translation) == 9 * 2
+    assert {("dog", "hond"), ("hond", "dog")} <= translation
+    # three pairs of siblings with two words each, in both orders, and the translations
+    assert len(same_kind) == 3 * 4 * 2 + 9 * 2
+    assert {("Monday", "vrijdag"), ("vrijdag", "Monday"), ("Monday", "maandag")} <= same_kind
+    # seven direct links and three from an animal to "animal" through its class, between two words each
+    assert len(kind_of) == (7 + 3) * 4
+    assert ("dog", "dier") in kind_of
+
+
+@pytest.mark.spec("WORD_PAIRS-5")
+def test_every_hard_negative_is_there() -> None:
+    """Also without any other negatives, so the answer can't be guessed from the topic."""
+    kind_of = answers(ask(KIND_OF, others=0).splits["train"])
+    assert all(kind_of[second, first] is not yes for (first, second), yes in kind_of.items())
+    translation = answers(ask(TRANSLATION, others=0).splits["train"])
+    assert translation["maandag", "Friday"] is False
+    assert ("maandag", "vrijdag") not in translation
+    same_kind = answers(ask(SAME_KIND, others=0).splits["train"])
+    assert same_kind["dog", "animal"] is same_kind["animal", "dog"] is False
+
+
+@every_relation
+@pytest.mark.spec("WORD_PAIRS-6")
+def test_the_number_of_other_negatives_is_given(relation: Relation) -> None:
+    """The same seed gives the same ones, another seed others."""
+    without, one, again, other = (
+        answers(ask(relation, others=others, seed=seed).splits["train"])
+        for others, seed in ((0, 0), (1, 0), (1, 0), (1, 1))
+    )
+    assert len(one) - len(without) == sum(without.values())
+    assert one == again
+    assert one.keys() != other.keys()
+    added = [pair for pair in one if pair not in without]
+    assert not any(one[pair] for pair in added)
+
+
+@pytest.mark.spec("WORD_PAIRS-7")
+def test_unclear_pairs_are_left_out() -> None:
+    """Are a dog and an eagle the same kind of thing? Both are animals. So nobody is asked."""
+    examples = ask(SAME_KIND)
+    assert ("dog", "eagle") not in answers(examples.splits["train"])
+    # mammal, dog and cat against eagle, and dog and cat against bird: five pairs of concepts
+    assert examples.left_out == {"the answer is not clear": 5 * 4 * 2}
+    assert answers(ask(KIND_OF).splits["train"])["dog", "eagle"] is False
+
+
+@every_relation
+@pytest.mark.spec("WORD_PAIRS-8")
+def test_what_gives_the_answer_away_can_be_hidden(relation: Relation) -> None:
+    """A fact is given to the model or asked of it, never both. Thesis: 3.1.4."""
+    told = tuple(Feature(role=role, token=Token.of("concept:mammal")) for role in relation.given_away_by)
+    source = DeclaredFeatures({FIRST: told})
+    example = ask(relation).splits["train"][0]
+    given, hidden = (
+        Declare(source=source, levels=1, hidden_roles=roles).example(example)
+        for roles in (frozenset[Token](), relation.given_away_by)
+    )
+    assert told
+    assert given != example
+    assert hidden == example
+
+
+@every_relation
+@pytest.mark.spec("WORD_PAIRS-9", "WORD_PAIRS-10")
+def test_no_word_is_in_two_splits(relation: Relation) -> None:
+    """A test word is new, and so is its translation. Every pair is asked, or counted as left out."""
+    maker = PairMaker(build=SegmentInput(), split_of=days_apart, others_per_yes=1000, seed=0)
+    examples = maker.examples(LEXICON, relation)
+    words = {split: {text for pair in answers(kept) for text in pair} for split, kept in examples.splits.items()}
+    assert words["train"].isdisjoint(words["test"])
+    assert {"dog", "hond"} <= words["train"]
+    assert {"Monday", "maandag"} <= words["test"]
+    together = ask(relation)
+    kept = sum(map(len, examples.splits.values()))
+    assert kept + examples.left_out.total() == len(together.splits["train"]) + together.left_out.total()
+    assert examples.left_out["the concepts are in different splits"] > 0
