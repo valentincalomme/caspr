@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-FIELDS = ("id", "status", "built", "code", "thesis", "needed for")
+FIELDS = ("id", "built", "code", "thesis", "needed for")
 SECTIONS = ("Purpose", "Promises", "Not included", "Open questions")
 NOT_SPECS = ("README.md", "template.md")
 PROMISE = re.compile(r"^- \*\*([A-Z][A-Z0-9_]*-\d+)\*\* (.+)$", re.MULTILINE)
@@ -59,8 +59,6 @@ def problems_in(spec: Spec, *, root: Path, tested: set[str], headings: set[str])
         yield f"missing fields: {', '.join(missing)}"
         return
     fields = spec.fields
-    if fields["status"] not in ("proposed", "settled"):
-        yield f"status is '{fields['status']}', not proposed or settled"
     if fields["built"] not in ("yes", "no"):
         yield f"built is '{fields['built']}', not yes or no"
     if not re.fullmatch(r"all|none|(?:[A-E]|S\d)(?:, (?:[A-E]|S\d))*", fields["needed for"]):
@@ -109,7 +107,7 @@ def main(root: Path) -> int:
     specs, problems = check(root)
     tested = {name for _, name in tested_promises(root)}
     for spec in specs:
-        state = f"{spec.fields.get('status', '?')}, {'built' if spec.fields.get('built') == 'yes' else 'not built'}"
+        state = "built" if spec.fields.get("built") == "yes" else "not built"
         print(f"{spec.path}: {state}, {len(tested & set(spec.active))} of {len(spec.active)} promises tested")
     print("\n".join(problems) or "no problems")
     return int(bool(problems))

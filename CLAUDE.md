@@ -4,11 +4,11 @@ CASPr (Character-Attentive Structured Projections) is Valentin's Master's thesis
 
 ## Read first
 1. `docs/status.md`: where we are, what comes next, what is open. Always.
-2. The document of the layer you work on: `docs/research.md`, `docs/experiments.md` or `docs/implementation.md`.
-3. For code: `docs/plan.md`, the issue, and the spec of the part in `specs/`.
+2. The document of the layer you work on: `docs/research.md`, `docs/experiments.md` or `docs/implementation.md`. Results of design checks are in `docs/design-checks.md`.
+3. For code: `docs/plan.md`, the issue, and the spec of the part in `specs/`, if it has one.
 4. For paper text: the section itself in `paper/`, and `literature/reading-notes.md`.
 
-`paper/style-example.md` is an old draft that only shows the tone. Its content is outdated.
+`paper/style-example.md` is the introduction of an old draft, and only shows the tone. Its content is outdated.
 
 ## Research questions
 The exact wording is in `paper/1-introduction.md`, section 1.6.
@@ -37,7 +37,7 @@ The exact wording is in `paper/1-introduction.md`, section 1.6.
 ## How we work
 - Design is by conversation. Once something is settled, write it into the right document in the same thread, and update `docs/status.md`.
 - Small steps that each end in something runnable and testable.
-- Development is spec-driven and spec-anchored: first the spec in `specs/`, then its tests, then the code. A change in behavior changes the spec in the same pull request. The steps are in `specs/README.md`.
+- Development is spec-driven and spec-anchored: first the spec in `specs/`, then its tests, then the code. Only parts that the thesis describes, or that hold a real choice, have a spec. A change in behavior changes the spec in the same pull request. The steps are in `specs/README.md`.
 - Claude writes the code of issues that Valentin labeled `approved`. For anything else, Valentin writes the code by hand: give file layout, names and skeletons, unless he asks for more. Throwaway scripts and design checks are fine.
 - Don't over-engineer. Ask whether a case is just the existing mechanism with different data.
 - When he corrects an assumption, check what else it affects.
@@ -62,7 +62,7 @@ The exact wording is in `paper/1-introduction.md`, section 1.6.
 - Run `python paper/check_citations.py` before calling a section done.
 
 ## Code
-- No torch and no third-party dependencies in `caspr/core`, once it exists.
+- No torch and no third-party dependencies in `caspr/core`.
 - Frozen `kw_only` dataclasses, Protocols over base classes, PEP 695 generics, Literal or enums over free strings, no Any.
 - Vary data, not code: a new task or label is an entry, not a branch. Registries where a second case exists.
 - Explicit seeds, no global random state in the data layer.

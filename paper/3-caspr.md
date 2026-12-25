@@ -1,6 +1,6 @@
 # 3. CASPr
 
-*Draft 6. Based on the settled decisions in `docs/research.md`. Results of design checks refer to Appendix A, which will hold the tables from `docs/experiments.md`, section 8 (A.1 is 8.1, and so on).*
+*Draft 6. Based on the settled decisions in `docs/research.md`. Results of design checks refer to Appendix A, which will hold the tables from `docs/design-checks.md` (A.1 is 8.1, and so on).*
 
 *Changed since draft 5: twelve figures, and "a dog runs" as the example throughout. The figures are in the folder `figures`, as PNG and as PDF.*
 

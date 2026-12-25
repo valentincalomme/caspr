@@ -1,6 +1,5 @@
 ---
 id: MERGE
-status: proposed
 built: yes
 code: src/caspr/model/merge.py
 thesis: 3.2 From Features to One Vector

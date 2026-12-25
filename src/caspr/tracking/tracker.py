@@ -1,7 +1,4 @@
-"""Keeps records of runs. This one keeps them in memory, for tests.
-
-Spec: specs/tracking/tracker.md
-"""
+"""Keeps records of runs. This one keeps them in memory, for tests."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field

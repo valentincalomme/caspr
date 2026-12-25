@@ -1,6 +1,5 @@
 ---
 id: TOKEN
-status: proposed
 built: yes
 code: src/caspr/core/tokens.py
 thesis: 3.1.1 Keys, Values, and Features

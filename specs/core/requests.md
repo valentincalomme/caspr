@@ -1,6 +1,5 @@
 ---
 id: REQUEST
-status: proposed
 built: yes
 code: src/caspr/core/requests.py
 thesis: 3.4.1 A Task Is a Token on the Text

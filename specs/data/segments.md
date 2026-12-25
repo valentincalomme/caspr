@@ -1,6 +1,5 @@
 ---
 id: SEGMENTS
-status: proposed
 built: yes
 code: src/caspr/data/segments.py
 thesis: 3.3.1 Characters and Spans

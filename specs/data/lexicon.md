@@ -1,6 +1,5 @@
 ---
 id: LEXICON
-status: proposed
 built: yes
 code: src/caspr/data/lexicon.py
 thesis: none
@@ -18,9 +17,12 @@ Makes one list of English and Dutch nouns with their concepts, for the tasks in 
 - **LEXICON-4** Broader concepts without a noun in the list are skipped. So "dog" and "cat" share "animal", also when "canine" is not in the list.
 - **LEXICON-5** The first source with a Dutch word for a noun decides, and the next ones only fill gaps. A setting gives the order.
 - **LEXICON-6** A Dutch word that fits several nouns goes with the most common one.
-- **LEXICON-7** A Dutch word that is written like an English noun with another meaning, such as "kind", is left out and reported.
+- **LEXICON-7** A Dutch word that is written like an English noun with another meaning, such as "kind", is left out. How many there are is recorded with every run.
 
 ## Not included
+- Reading the two sources: `wordnet.py` and `conceptnet.py`, next to the code of this part. Valentin chose both together (25 December 2026).
+- The "is a" links of ConceptNet. In Dutch there are 1,350, and among them are "een koe" (a cow) is a "hond" (dog) and "hond" is a "gebouw" (building). The English ones partly come from WordNet, which we read directly.
+- German. Its wordnet is a separate project with another format of names, and lacks words such as "Hund" for "dog".
 - Words chosen because they are in SICK. That would fit the training data to the test.
 
 ## Open questions

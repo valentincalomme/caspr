@@ -1,7 +1,4 @@
-"""Pairs of sentences with an answer, whatever dataset they come from.
-
-Spec: specs/data/pairs.md
-"""
+"""Pairs of sentences with an answer, whatever dataset they come from."""
 
 from collections import Counter
 from collections.abc import Sequence

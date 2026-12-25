@@ -1,7 +1,4 @@
-"""Reads nouns from the Open Multilingual Wordnet: what they mean, and which meanings are broader.
-
-Spec: specs/data/wordnet.md
-"""
+"""Reads nouns from the Open Multilingual Wordnet: what they mean, and which meanings are broader."""
 
 import tarfile
 from collections import defaultdict

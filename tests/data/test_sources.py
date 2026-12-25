@@ -19,13 +19,11 @@ def source(content: bytes = CONTENT) -> Source:
     return Source(address="https://example.org/a/file.txt", version="1", sha256=digest, licence="MIT", cite="Nobody")
 
 
-@pytest.mark.spec("SOURCES-1")
 def test_the_real_manifest_can_be_read() -> None:
     """Every source we use is complete."""
     assert "sick" in read_manifest(ROOT / "data" / "manifest.toml")
 
 
-@pytest.mark.spec("SOURCES-1")
 @pytest.mark.parametrize("change", ['cite = ""', 'cite = "x"\nextra = "y"', ""])
 def test_an_incomplete_source_is_an_error(tmp_path: Path, change: str) -> None:
     """An empty, an unknown and a missing field are all refused."""
@@ -35,7 +33,6 @@ def test_an_incomplete_source_is_an_error(tmp_path: Path, change: str) -> None:
         read_manifest(tmp_path / "manifest.toml")
 
 
-@pytest.mark.spec("SOURCES-3", "SOURCES-5")
 def test_a_file_is_downloaded_once(tmp_path: Path) -> None:
     """The second time, the file that is there is used, and it is what was downloaded."""
     asked: list[str] = []
@@ -50,7 +47,6 @@ def test_a_file_is_downloaded_once(tmp_path: Path) -> None:
     assert asked == ["https://example.org/a/file.txt"]
 
 
-@pytest.mark.spec("SOURCES-2", "SOURCES-4")
 def test_a_wrong_download_is_refused_and_not_kept(tmp_path: Path) -> None:
     """A source that changed since we wrote down its checksum stops everything."""
     with pytest.raises(ValueError, match=r"example\.org/a/file\.txt has checksum"):
@@ -58,7 +54,6 @@ def test_a_wrong_download_is_refused_and_not_kept(tmp_path: Path) -> None:
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.spec("SOURCES-2", "SOURCES-5")
 def test_a_file_that_was_changed_later_is_refused(tmp_path: Path) -> None:
     """It is not repaired silently either."""
     path = fetch(source(), tmp_path, get=lambda _: CONTENT)

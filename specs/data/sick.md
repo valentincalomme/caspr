@@ -1,6 +1,5 @@
 ---
 id: SICK
-status: proposed
 built: yes
 code: src/caspr/data/sick.py
 thesis: none

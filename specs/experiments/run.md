@@ -1,6 +1,5 @@
 ---
 id: RUN
-status: proposed
 built: yes
 code: src/caspr/experiments/run.py
 thesis: none
@@ -20,6 +19,7 @@ Does every run of an experiment file, one after another, and records them. It ca
 - **RUN-6** The test pairs are scored once, with the weights at the end.
 
 ## Not included
+- Files that belong to a run, such as the plan of a sampler. They come with experiment B (issue 34).
 - Keeping the trained model for later. That comes with experiment C (issue 30).
 
 ## Open questions

@@ -1,7 +1,4 @@
-"""Keeps records of runs with MLflow, in one local file.
-
-Spec: specs/tracking/tracker.md
-"""
+"""Keeps records of runs with MLflow, in one local file."""
 
 import logging
 from collections.abc import Mapping, Sequence

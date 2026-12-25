@@ -14,7 +14,6 @@ _spec.loader.exec_module(check_specs)
 
 GOOD = """---
 id: MERGE
-status: settled
 built: yes
 code: src/merge.py
 thesis: 3.2.3 Gates
@@ -56,15 +55,14 @@ def project(tmp_path: Path) -> Path:
 def test_a_project_in_order_has_no_problems(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """The overview counts promises that still hold, and leaves out dropped ones."""
     assert check_specs.main(project) == 0
-    assert capsys.readouterr().out == "specs/model/merge.md: settled, built, 1 of 1 promises tested\nno problems\n"
+    assert capsys.readouterr().out == "specs/model/merge.md: built, 1 of 1 promises tested\nno problems\n"
 
 
 @pytest.mark.parametrize(
     ("old", "new", "problem"),
     [
-        ("status: settled\n", "", "missing fields: status"),
-        ("---\nid", "id", "missing fields: id, status, built, code, thesis, needed for"),
-        ("status: settled", "status: done", "status is 'done'"),
+        ("built: yes\n", "", "missing fields: built"),
+        ("---\nid", "id", "missing fields: id, built, code, thesis, needed for"),
         ("built: yes", "built: maybe", "built is 'maybe'"),
         ("needed for: A, S1", "needed for: Z", "needed for is 'Z'"),
         ("3.2.3 Gates", "3.2.4 Gates", "no section '3.2.4 Gates'"),

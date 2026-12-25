@@ -1,6 +1,6 @@
 # CASPr implementation
 
-The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs. No run was long enough yet to compare anything. What each part promises is in `specs/`.
+The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs. No run was long enough yet to compare anything. What the main parts promise is in `specs/`.
 
 Labels as in the research doc. **Test for anything added here:** which experiment needs it? If none, leave it out.
 
@@ -21,7 +21,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 
 **Built of later stages,** but not yet used in any experiment:
 - **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. An experiment asks for them with `[data.features]`.
-- **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are not connected to a training loop yet. Repeating a recorded plan is not built.
+- **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
 Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was never tuned.
@@ -36,8 +36,8 @@ Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was neve
 - Spans may be declared relative to their own sentence, as long as the offset is added when the input is built.
 - Checks such as "sentences are in order and don't overlap" belong to the code that builds an input for a task.
 
-**Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in the experiments doc, section 8, with what each one tests.
-- Now they hold a small copy of the attention code. Once the real model exists, they should import it, so that they test what we use.
+**Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in `docs/design-checks.md`, with what each one tests.
+- They still hold a small copy of the attention code. Now that the real model exists, they should import it, so that they test what we use (issue 27).
 
 ## 2. Principles
 
@@ -105,7 +105,7 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 **Settled, 25 December 2026**
 - **Training and tracking:** plain PyTorch and MLflow (section 5).
-- **Python 3.15.** MLflow 3.19.0 and PyTorch 2.16.0 ran on 3.15.3 in our small test (8.3). On the beta 3.15.0b4 MLflow failed, so use a final version.
+- **Python 3.15.** MLflow 3.19.0 and PyTorch 2.16.0 ran on 3.15.3 in our small test. On the beta 3.15.0b4 MLflow failed, so use a final version.
 - **An experiment is a TOML file,** read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is.
 
 - **Tests cover everything,** not only `src/caspr`. Design checks become tests as well (8.7).
@@ -119,10 +119,10 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 | What | When | What changes |
 |---|---|---|
 | `LICENSE` | Done | Nothing. It covers everything in the repository, also the paper text |
-| Automatic checks | Citation check: done. Lint, types and tests: with the first real code | One Linux job |
-| Ruff, mypy, pytest, pre-commit, `pyproject.toml` | With the first real code | Trimmed. `design_checks/` and `slides/` are excluded |
+| Automatic checks | Citation check: done. Lint, types and tests: done | One Linux job |
+| Ruff, mypy, pytest, `pyproject.toml` | Done, pre-commit not | Trimmed. `design_checks/` and `slides/` are excluded |
 | Property tests for tokens (`tests/strategies/token.py`, `tests/unit/token.py`) | Stage 1 | Add weight, start and end. The role becomes a token |
-| Import rules (`.importlinter`, only in the history of `legacy`, commit 7d5c7a2) | With `caspr/core` | Rewritten to enforce "no torch in core" |
+| Import rules (`.importlinter`, only in the history of `legacy`, commit 7d5c7a2) | Done | Rewritten to enforce "no torch in core" |
 | `Sampler` | When several tasks are trained together | Minimum share per task, and a state that can be saved |
 | Ideas for signal tasks (`docs/tasks.md`, only in the history of `legacy`, commit 2f8acbe) | When choosing signal tasks | Nothing chosen yet |
 
@@ -130,27 +130,26 @@ Not carried over: the documentation site.
 
 ## 8. Design of the codebase (proposal, 25 December 2026, Settled where marked)
 
-Only the parts of stage 1 listed in section 1 are built. The other names and skeletons are a starting point. They follow the stages of section 1, so a file is only made when its stage needs it.
+What a built part promises is in its spec, if it has one (8.6). This section has the decisions behind the parts, and what is not built yet.
 
 ### 8.1 Layout
 
 ```
 src/caspr/
-  core/          Token, Feature, Input, Example, schema of keys and roles. Standard library only
-  data/          sources, adapters, filters, annotators, splits, feature sources, samplers. No torch
+  core/          tokens, features, inputs, requests, vocabulary. Standard library only
+  data/          sources, datasets, splits, features, word pairs, samplers. No torch
   model/         merge, encoder, reader (the cross-attention), comparison with candidates
   objective/     ranking hinge
   evaluation/    metrics, and the reference scores such as word overlap
   training/      the training loop, checkpoints and the rules that end a run
   tracking/      the only place that imports MLflow
-  experiments/   settings, build.py, run.py
+  experiments/   settings, build.py, train.py, run.py, table.py
 experiments/     one TOML file per experiment
 data/            manifest.toml is committed, the data itself is not
 tests/           same folders as src/caspr
 ```
 
-- **Imports point one way:** `core` knows nothing of the rest. `data` and `model` know only `core`, and not each other. Only `experiments/build.py` knows every concrete class.
-- `tests/test_import_rules.py` checks this on every run. It also keeps PyTorch out of `core` and `data`.
+- **Imports point one way:** `core` knows nothing of the rest. `data` and `model` know only `core`, and not each other. Only `experiments/` knows them all, and only its `build.py` turns names from a settings file into classes. `tests/test_import_rules.py` checks the imports.
 - So the training loop or MLflow can be replaced without touching the model or the data.
 
 ### 8.2 Protocols and injection
@@ -160,61 +159,24 @@ tests/           same folders as src/caspr
 - **A variant is a class, not a flag.** A component receives its parts in the constructor and only knows their Protocol. It never asks which variant it has.
 - **Not everything is configurable.** A second class is written when an experiment compares it.
 
-| Protocol | Implementations | Needed for |
+**Not built yet:**
+
+| Protocol | Still to come | Needed for |
 |---|---|---|
-| `Source`, `Adapter`, `Filter`, `Annotator` | one per dataset or task | All |
-| `FeatureSource` | `DeclaredFeatures`: the defaults, or a table of one's own. None means without features. Shuffled is a declared table with its features swapped | A |
-| `InputBuilder` | `SegmentInput`, `SeparatorInput`, both together | A |
-| `Sampler` | `AdaptiveSampler`, `UniformSampler`, `SizeSampler`, `ReplaySampler` | B |
-| `Merge` | `GatedMerge`, `RGCNMerge` | A |
-| `Encoder`, `Reader`, `Objective` | one each | All |
-| `StopRule` | `NothingLeftToLearn`, `MaxExamples`, `MaxCompute`, `MaxHours` | All |
-| `Producer` | one at a time, all at once, in rounds | Generation |
-| `Adaptation` | declare, average, tokens only, all, from scratch | C |
-| `Tracker` | `MLflowTracker`, `MemoryTracker` for tests | All |
+| `InputBuilder` | With a separator, and with separator and segments together | A |
+| `Merge` | R-GCN | A |
+| `Sampler` | One that repeats a recorded plan (`specs/data/replay.md`) | B |
+| `Adaptation` | Declare, average, tokens only, all, from scratch | C |
+| `Producer` | One at a time, all at once, in rounds | Generation |
 
 Three things are not classes:
 - **Plain values:** tasks, languages, amount of data, seed, number of levels, share of old data.
 - **Data:** hints (D) and placeholders (E) are other tokens in the input or the task, so the code stays the same.
 - **Settled parts of the design,** such as start and end positions or half key and half value. The alternatives stay in `design_checks/`.
 
-**One place turns names into classes.** The TOML file is text, so somewhere `kind = "uniform"` has to become a `UniformSampler`. That is a small factory in `experiments/build.py`, and the only place that knows the names. In a test or a notebook, you pass the object yourself:
-
-```python
-trainer = CasprTrainer(model=model, sampler=UniformSampler(tasks=tasks, seed=0), tracker=MemoryTracker())
-```
-
-```python
-class Merge(Protocol):
-    """Turns tokens and their features into one unit vector each."""
-    def __call__(self, tokens: TokenIds) -> Tensor: ...
-
-class FeatureSource(Protocol):
-    """Says what is declared about a token."""
-    def features(self, token: Token) -> tuple[Feature, ...]: ...
-
-class DeclaredFeatures: ...                 # a table, read from a TOML file
-
-def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatures: ...   # the control of experiment A
-```
-
 ### 8.3 The sampler
 
-**Built,** except for repeating a plan. In the settings, `steps` is the number of steps between two looks, which is one round, and `watched` is the number of examples kept apart. What the code promises is in `specs/data/samplers.md` and `specs/data/mix.md`.
-
-```python
-class Sampler(Protocol):
-    """Decides which tasks fill the batches of the next round."""
-    def plan(self, round: int) -> Plan: ...          # per step, which task fills each place
-    def observe(self, answers: Mapping[TaskName, Sequence[Answer]]) -> None: ...
-    def state(self) -> SamplerState: ...
-    def restore(self, state: SamplerState) -> None: ...
-
-class AdaptiveSampler: ...   # tasks whose answers still change are drawn more often
-class UniformSampler: ...    # observe does nothing
-class SizeSampler: ...       # observe does nothing
-class ReplaySampler: ...     # repeats a recorded plan, and can skip tasks
-```
+Specs: `specs/data/samplers.md` and `specs/data/mix.md`.
 
 ```toml
 [sampler]
@@ -228,115 +190,62 @@ watch_from = 640       # tasks with fewer training examples are not watched
 - **Every task keeps a minimum share (Settled),** so that it isn't forgotten.
 - **A task with little data gets a fixed share, equal to that minimum (Settled).** It is not watched. Both numbers are a starting point and can be adjusted. What matters is that there is a floor. The 640 comes from watching 64 examples, which is a tenth of it.
 - **Watched examples come out of the task's own amount.** A task with 1,000 examples trains on 936 and watches 64, so "1,000 examples" is the whole truth. The other samplers leave out the same 64 (proposal), so that all of them train on the same examples.
+- **The sampler picks tasks, not examples.** The tenth NLI example is the same one in every run with that seed, whatever the sampler does.
+- **Everything happens between rounds,** and every round has its own seeds, made from the seed of the run and the number of the round. That is what makes a run that was continued equal to one that wasn't.
 
-- **The sampler picks tasks, not examples.** Every task has its own fixed order of examples, made from the seed. The tenth NLI example is the same one in every run with that seed, whatever the sampler does.
-- **Every plan is recorded,** so a run can be repeated with some tasks skipped (experiments doc, B).
-- **Everything happens between rounds.** At the start of a round, the batches of the whole round are planned. At the end, the answers on the held-out examples go to the sampler, and a checkpoint is saved. The shares never change halfway a round.
-- **Randomness belongs to a round.** Every round gets its own seeds, made from the seed of the run and the number of the round.
-- **Skipping leaves gaps.** A step can end up without examples. It still has to count as a step, because the learning rate follows the step of the plan.
+**Not built yet: repeating a plan with some tasks skipped** (experiments doc, B)
+- Every plan has to be recorded with its run.
+- **Skipping leaves gaps.** A step without examples still counts as a step, because the learning rate follows the step of the plan.
 - **Skipping makes batches smaller.** Divide the summed loss by the planned size of the batch, not by what is left. Otherwise an example counts more when other tasks are skipped.
+- Tried on made-up data with throwaway scripts: a plan recorded with the adaptive sampler and repeated with tasks skipped gave the other tasks the same examples at the same steps.
 
-**Tried on made-up data,** with throwaway scripts that are not in the repository (then still with Lightning 2.6.6, PyTorch 2.16.0, processor only, Python 3.15.3):
-- A run that stopped after 6 of 12 rounds and continued ended with exactly the same weights as an unbroken one, with the adaptive and the uniform sampler, and also with two loading processes. Without the seeds per round it did not, not even with uniform sampling (seen on Python 3.13 and 3.14).
-- A plan recorded with the adaptive sampler and repeated with tasks skipped gave the other tasks the same examples at the same steps.
-- Not tested on a graphics card.
+Nothing here was tested on a graphics card.
 
 ### 8.4 Runs that can be tracked and repeated
 
-**Built,** except for recording the plan of the sampler, varying the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
+Specs: `specs/experiments/` and `specs/training/`. An experiment is one file, that names what it varies, and every combination becomes one run. `experiments/sick.toml` is a working example.
 
-An experiment is one file. It names what it varies, and every combination becomes one run:
-
-```toml
-name = "a-features"
-answers = "RQ1"
-depth = "full"                # decided beforehand, see the experiments doc, section 4
-
-[data]
-languages = ["en"]
-
-[vary]
-tasks = [["nli"]]             # the second task is still open
-data.features.kind = ["none", "default", "shuffled"]
-amount = [100, 500, 2000, "all"]   # made-up amounts
-seed = [0, 1, 2, 3, 4]
-```
-
-- **A run can stop and continue without changing its result (Settled).** It continues from the last finished round, so at most one round is done again. How is in 8.3.
-- **A run stops for a reason, and the reason is recorded.** Several rules can be active, and the first one that applies stops the run:
-
-```python
-class StopRule(Protocol):
-    def check(self, progress: Progress) -> StopReason | None: ...
-
-class NothingLeftToLearn: ...   # no training example gives any loss
-class MaxExamples: ...
-class MaxCompute: ...           # characters read, the same on every machine
-class MaxHours: ...
-```
-
-- **"No loss" has to be checked with care.** Loss is measured without dropout, over the whole training set. To keep that cheap, remember per example whether it gave loss the last time, and only do the full check when none did. This is one yes or no per example, not the per-example logs that are Parked.
+- **A run can stop and continue without changing its result (Settled).** It continues from the last finished round, so at most one round is done again.
+- **A run stops for a reason, and the reason is recorded.** Several rules can be active, and the first one that applies stops the run.
 - **At zero loss, the run has to be stopped actively.** The gradient is zero, but weight decay and the momentum of the optimizer would still move the weights.
 - **Always set a second rule.** Zero loss may never come, for example if two equal texts have different labels. In the training part of SICK this does not occur (4,439 pairs, English and Dutch, checked). Whether a small model gets there is unknown.
 - **A rule about one task** is one more class, written when an experiment needs it. If it looks at held-out examples, those count as data of that task.
-- **Hours differ per machine and per day.** A run that stopped on time records its last step, and a repeat stops at that step.
-- **Unknown or missing settings stop the run.** No silent defaults for anything an experiment varies.
-- **Every run records:** the full settings, the commit, a hash of `uv.lock`, the fingerprint of the data, the machine, the number of steps, the hours, why it stopped, every score per seed, and the plan of the sampler.
-- **A run with uncommitted changes is marked as a trial** and never gets into a table of the thesis.
-- **Finished runs are skipped,** found by a hash of settings, code and data. So a long series can be stopped at night and continued.
-- **Tables and figures of Section 5 are made from the recorded runs** by a script, never typed over.
+- **No silent defaults** for anything an experiment varies.
+- **A run with uncommitted changes is a trial** and never gets into a table of the thesis.
+- **Tables and figures of Section 5 are made from the recorded runs** by a script, never typed over. Runs of different versions of the code or the data are never in one table.
 - **What "reproducible" means here:** the same result on the same machine with the same versions. On another machine, a result within the spread between seeds. The thesis should say it that way.
-- MLflow keeps its records in one local SQLite file, without a server. Its older way, a folder of files, no longer gets updates.
-- Tracking sits behind a small Protocol (`settings`, `score`, `file`), with a version in memory for the tests.
+
+**Not built yet**
+- Varying the amount of data, and the tasks of an experiment beyond the word pairs.
+- Recording the plan of the sampler, and with it files that belong to a run.
+- **Repeating a run up to a given step.** Hours differ per machine and per day, so a run that stopped on time has to be repeated up to its last step.
 
 ### 8.5 Data
 
+Specs: `specs/data/`.
+
 - **`data/manifest.toml`** lists every source: address, version, SHA-256, licence, and the source to cite. A file with another checksum stops the run.
-- **Raw files are never changed.** Each step (adapter, filter, annotator, feature source) is a pure function with a name and settings. Its result is cached under a hash of its input, its settings and its code version.
-- **Nothing disappears silently.** A filter returns the example or a reason. Every run gets a report: how many examples came in, how many were dropped per reason, how many are left per task, language, label and split.
-- **Every example can be traced** to its source and line, by one stable key. The split follows from a key that all translations of one sentence share.
-- **Tests on the real files,** run separately because they need downloads: no sentence in two splits, no answer among the input features, counts equal to those in the thesis.
+- **Raw files are never changed,** and each later step is a pure function.
+- **Nothing disappears silently.** What is left out has a reason, and every run records how many examples came in, were dropped and are left.
+- **Every example can be traced** to its source and line. All translations of one sentence are in the same split.
 
-```python
-class Filter(Protocol):
-    def __call__(self, record: Record) -> Record | Dropped: ...
-
-@dataclass(frozen=True, kw_only=True)
-class Dropped:
-    key: ExampleKey
-    reason: DropReason     # a Literal, so every reason is known beforehand
-```
+**Not built yet**
+- **The Protocols `Source`, `Adapter`, `Filter` and `Annotator`** of section 3. SICK is read by one function, `read_sick`.
+- **Filters,** as functions that return the example or a reason. No experiment leaves out usable pairs so far.
+- **A general cache,** under a hash of input, settings and code version. Only what is read from ConceptNet is kept so far.
 
 ### 8.6 From code to thesis and back
 
-Every part has a spec in `specs/`: what it promises, which section of the thesis it implements, and which experiments need it. Every promise has a number, and its tests name that number. The rules are in `specs/README.md`. The module only says where its spec is:
-
-```python
-"""Merges a token and its features into one vector.
-
-Spec: specs/model/merge.md
-"""
-```
-
-`specs/check_specs.py` reads the headings in `paper/` and fails if number and title don't match, so a renumbered section shows up right away. It also fails if a built part has a promise without a test. Experiment files name their research question with `answers`.
+Parts that the thesis describes, or that hold a real choice, have a spec. It names its section of the thesis and the experiments that need it. Every promise has a number, and its tests name that number. The rules, and what `specs/check_specs.py` checks, are in `specs/README.md`. Experiment files name their research question with `answers`.
 
 ### 8.7 Tests
 
-- **100% of lines and branches, of everything (Settled):** `src/caspr`, `design_checks/`, and the scripts in `paper/` and `slides/`. Checked in CI. An exception needs a reason next to it. Coverage shows what ran, not what was checked, so it is the lower limit and not the goal.
-- **Every test says in one sentence which promise it checks,** and names the section if it comes from the thesis.
+- **100% of lines and branches, of everything (Settled):** `src/caspr`, `design_checks/`, and the scripts in `paper/` and `slides/`. An exception needs a reason next to it. Coverage shows what ran, not what was checked, so it is the lower limit and not the goal. **So far only `src/caspr` is measured.**
+- **Every test says in one sentence which promise it checks.**
+- Next to worked examples and plain cases: properties with Hypothesis, one set of tests per Protocol for all its implementations, learning ten examples by heart, and the same weights after stopping and continuing.
+- All of these run on a processor, with tiny models and without downloads. Tests on the real files run separately, because they need downloads.
 
-| Kind | Example |
-|---|---|
-| Worked examples | The table of 3.2.5 as a test: gates given, final vector 0.50, 0.23, 0.81, 0.20 |
-| Properties, with Hypothesis | The order of features doesn't matter. A weight alone in its group has no effect. Every vector has length 1 |
-| Every Protocol | One set of tests per Protocol, run on all its implementations |
-| Learning | A tiny model learns ten examples by heart |
-| Repeating | Same seed, same weights. Stop and continue, same weights |
-
-- All of these run on a processor, with tiny models and without downloads.
-- To test the worked example, the merge must accept given gates. That is what injecting components is for.
-
-**Design checks as tests (Settled as an idea, 25 December 2026).** A check passes if the design idea holds:
+**Design checks as tests (Settled as an idea, 25 December 2026, not built yet).** A check passes if the design idea holds:
 
 ```python
 @pytest.mark.design_check
@@ -348,6 +257,6 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 
 - **It tests the real model code,** no longer a copy. If a later change breaks an assumption of the design, a test fails.
 - **The margin is written down before running,** and is larger than the spread between seeds. A failing check is a finding. Don't adjust the margin until it passes.
-- **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
+- **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in design check 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
 - **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
 - **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.

@@ -1,6 +1,5 @@
 ---
 id: MODEL
-status: proposed
 built: yes
 code: src/caspr/model/caspr.py
 thesis: 3.5.1 The Nearest Candidate

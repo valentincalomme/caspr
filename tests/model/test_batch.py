@@ -29,7 +29,6 @@ def vocabulary_of(*requests: Request) -> Vocabulary:
     return Vocabulary.of(token for request in requests for token in request.tokens())
 
 
-@pytest.mark.spec("BATCH-1")
 def test_short_inputs_are_filled_up_and_marked() -> None:
     """The real places stay as they were, and the rest is absent."""
     requests = [request_for("abc", A, B), request_for("a", A, B)]
@@ -40,7 +39,6 @@ def test_short_inputs_are_filled_up_and_marked() -> None:
     assert batch.task_places.ends.tolist() == [[3], [1]]
 
 
-@pytest.mark.spec("BATCH-2")
 def test_requests_with_other_candidates_share_a_batch() -> None:
     """Every candidate is there once, and only allowed for who asked for it."""
     requests = [request_for("a", A, B), request_for("b", C, B)]
@@ -54,7 +52,6 @@ def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1
     return Feature(role=Token.of(f"role:{role}"), token=token, polarity=polarity, weight=weight)
 
 
-@pytest.mark.spec("BATCH-4")
 def test_features_are_passed_on_in_groups() -> None:
     """One group of two, one of one, and the feature of a feature. Same key but another role is another group."""
     family = Token.of("family:germanic", feature("part_of", Token.of("family:indo_european")))
@@ -96,7 +93,6 @@ def test_features_are_passed_on_in_groups() -> None:
     assert len(ids.features.group_owners) == 4
 
 
-@pytest.mark.spec("BATCH-5")
 def test_a_repeated_token_is_listed_once() -> None:
     """A text repeats its letters all the time, and merging each of them again would be a waste."""
     requests = [request_for("abba", A, B), request_for("b", A, B)]
@@ -107,7 +103,6 @@ def test_a_repeated_token_is_listed_once() -> None:
     assert ids.where[1, 0] == second
 
 
-@pytest.mark.spec("BATCH-6")
 def test_a_group_without_any_weight_is_refused() -> None:
     """Its average would be zero divided by zero. One weight above zero is enough."""
     nothing, something = feature("similar_to", B, weight=0.0), feature("similar_to", C)
@@ -129,7 +124,6 @@ def tensors_in(thing: object) -> Iterator[Tensor]:
             yield from tensors_in(getattr(thing, field.name))
 
 
-@pytest.mark.spec("BATCH-7")
 def test_every_tensor_moves_along() -> None:
     """The "meta" device stands in for a graphics card. One tensor left behind would stop training there."""
     requests = [request_for("ab", A, B)]

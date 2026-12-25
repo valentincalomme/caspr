@@ -1,7 +1,4 @@
-"""Turns requests into tensors.
-
-Spec: specs/model/batch.md
-"""
+"""Turns requests into tensors."""
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass

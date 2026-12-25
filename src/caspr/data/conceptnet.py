@@ -1,7 +1,4 @@
-"""Reads from ConceptNet which nouns are translations of each other.
-
-Spec: specs/data/conceptnet.md
-"""
+"""Reads from ConceptNet which nouns are translations of each other."""
 
 import gzip
 import hashlib

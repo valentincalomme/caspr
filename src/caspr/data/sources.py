@@ -1,7 +1,4 @@
-"""Downloads the files in the manifest, and checks that they are the right ones.
-
-Spec: specs/data/sources.md
-"""
+"""Downloads the files in the manifest, and checks that they are the right ones."""
 
 import hashlib
 import tomllib

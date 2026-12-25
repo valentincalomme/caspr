@@ -134,19 +134,15 @@ class SizeSampler(_FixedSampler):
 class AdaptiveSampler:
     """Tasks whose answers still change are drawn more often."""
 
-    def __init__(self, *, tasks: Sequence[TaskExamples], rounds: Rounds, minimum_share: float, watch_from: int) -> None:
-        """Only follow tasks with at least `watch_from` examples. The minimum is a part of an equal share."""
+    def __init__(self, *, tasks: Sequence[TaskExamples], rounds: Rounds, minimum_share: float) -> None:
+        """Only follow tasks with watched examples. The minimum is a part of an equal share."""
         if not 0 < minimum_share <= 1:
             msg = f"the minimum is a part of an equal share, above 0 and at most 1, got {minimum_share}"
             raise ValueError(msg)
         self._draws = _Draws(tasks=tasks, rounds=rounds)
         self._minimum = minimum_share / len(tasks)
-        self._changing = {task.name: 1.0 for task in tasks if task.count >= watch_from}
+        self._changing = {task.name: 1.0 for task in tasks if task.watched}
         self._answers: dict[str, tuple[str, ...]] = {}
-        for task in tasks:
-            if task.name in self._changing and not task.watched:
-                msg = f"'{task.name}' has {task.count} examples, and none to watch"
-                raise ValueError(msg)
 
     def plan(self, round_number: int, /) -> Plan:
         """Plan with the shares that follow from the last look."""

@@ -1,6 +1,5 @@
 ---
 id: HINGE
-status: proposed
 built: yes
 code: src/caspr/objective/hinge.py
 thesis: 3.5.2 Learning Objective

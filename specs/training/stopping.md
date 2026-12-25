@@ -1,6 +1,5 @@
 ---
 id: STOPPING
-status: proposed
 built: yes
 code: src/caspr/training/stopping.py
 thesis: none

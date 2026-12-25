@@ -26,7 +26,6 @@ def tracker(request: pytest.FixtureRequest, tmp_path: Path) -> Tracker:
     return make(tmp_path)
 
 
-@pytest.mark.spec("TRACKER-1", "TRACKER-2", "TRACKER-4", "TRACKER-6")
 def test_a_finished_run_can_be_read_back(tracker: Tracker) -> None:
     """With the facts from the start and the end, and the last score of every kind."""
     log = tracker.start("first", "a", {"model.size": "8"})
@@ -40,7 +39,6 @@ def test_a_finished_run_can_be_read_back(tracker: Tracker) -> None:
     assert tracker.finished("second") == []
 
 
-@pytest.mark.spec("TRACKER-3", "TRACKER-6")
 def test_a_run_that_was_broken_off_keeps_its_record(tracker: Tracker) -> None:
     """The second start adds what the first did not write, and changes nothing. Another run gets a record of its own."""
     tracker.start("first", "a", {"seed": "0"}).score("development", 50)
@@ -55,7 +53,6 @@ def test_a_run_that_was_broken_off_keeps_its_record(tracker: Tracker) -> None:
     assert len(tracker.finished("first")) == 2
 
 
-@pytest.mark.spec("TRACKER-5")
 def test_records_survive_the_program(tmp_path: Path) -> None:
     """A new tracker on the same file sees everything."""
     file = tmp_path / "runs.db"
@@ -63,7 +60,6 @@ def test_records_survive_the_program(tmp_path: Path) -> None:
     assert [record.run for record in MlflowTracker(file).finished("first")] == ["a"]
 
 
-@pytest.mark.spec("TRACKER-1")
 def test_long_series_are_read_in_parts(tmp_path: Path) -> None:
     """MLflow gives its records in pages. All of them are read, and the oldest is still first."""
     tracker = MlflowTracker(tmp_path / "runs.db", page_size=2)

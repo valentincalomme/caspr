@@ -103,7 +103,7 @@ def test_a_run_that_was_broken_off_goes_on(
     assert not list(tmp_path.glob("*.ckpt"))
 
 
-@pytest.mark.spec("RUN-4", "TABLE-2")
+@pytest.mark.spec("RUN-4")
 def test_trials_are_recorded_but_do_not_count(experiment: Experiment, runner: Runner) -> None:
     """The same trial twice is two records, and there is no table."""
     one = replace(experiment, runs=experiment.runs[:1])
@@ -122,7 +122,6 @@ def record(tracker: Tracker, settings: RunSettings, *, code: str, test: float) -
     log.finish({})
 
 
-@pytest.mark.spec("TABLE-1", "TABLE-2", "TABLE-3", "TABLE-4", "TABLE-5")
 def test_a_table_is_exactly_this(experiment: Experiment) -> None:
     """Two versions of the code, of which the second has one run. Settings that are not in the file are left out."""
     tracker = MemoryTracker()
@@ -146,7 +145,6 @@ def test_a_table_is_exactly_this(experiment: Experiment) -> None:
     ]
 
 
-@pytest.mark.spec("TABLE-1")
 def test_settings_with_several_parts_fit_in_one_cell(tiny: RunSettings) -> None:
     """A list of tasks, also an empty one, and a merge with its levels."""
     gated = replace(tiny.model, merge=GatedSettings(kind="gated", levels=2))

@@ -25,7 +25,7 @@ from caspr.experiments.build import (
 from caspr.experiments.settings import GatedSettings, RunSettings
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
-from caspr.training.fit import FitSettings, Outcome, fit
+from caspr.training.fit import FitSettings, Outcome, Training
 
 DATA = Path("data")
 
@@ -105,10 +105,10 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
         if number % training.look_every == 0:
             look(number, _score(predictor, pairs[:1000]), _score(predictor, dev))
 
-    outcome = fit(
-        model,
-        examples,
-        vocabulary,
+    outcome = Training(
+        model=model,
+        examples=examples,
+        vocabulary=vocabulary,
         objective=RankingHinge(margin=training.margin),
         course=build_course(settings.sampler, tasks, batch_size=training.batch_size, seed=settings.seed),
         rules=build_rules(settings.stop),
@@ -118,9 +118,7 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
             learning_rate=training.learning_rate,
             weight_decay=training.weight_decay,
         ),
-        on_round=on_round,
-        checkpoint=checkpoint,
-    )
+    ).run(on_round=on_round, checkpoint=checkpoint)
     parameters = sum(parameter.numel() for parameter in model.parameters())
     return Trained(
         predictor=predictor,

@@ -1,6 +1,5 @@
 ---
 id: SPLITS
-status: proposed
 built: yes
 code: src/caspr/data/splits.py
 thesis: none

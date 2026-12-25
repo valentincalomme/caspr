@@ -26,7 +26,7 @@ def read(folder: Path, language: Language) -> Dataset:
     return read_sick(path, language=language, test=1, dev=1)
 
 
-@pytest.mark.spec("SICK-3", "PAIRS-2")
+@pytest.mark.spec("SICK-3")
 def test_pairs_keep_their_origin(tmp_path: Path) -> None:
     """Each pair knows its line, the header being line 1. Quotes are part of the text."""
     pairs = read(tmp_path, "en").pairs
@@ -38,7 +38,7 @@ def test_pairs_keep_their_origin(tmp_path: Path) -> None:
     ]
 
 
-@pytest.mark.spec("SICK-4", "PAIRS-1", "PAIRS-2", "PAIRS-3")
+@pytest.mark.spec("SICK-4")
 def test_unusable_lines_are_dropped_and_reported(tmp_path: Path) -> None:
     """All five lines are in the report, as a pair or with a reason."""
     dataset = read(tmp_path, "en")
@@ -66,7 +66,6 @@ def test_translations_share_item_split_and_answer(tmp_path: Path) -> None:
     assert english.items() <= dutch.items()
 
 
-@pytest.mark.spec("PAIRS-4")
 def test_examples_come_in_the_order_of_their_pairs(tmp_path: Path) -> None:
     """The text of every example is that of the pair at the same place."""
     pairs = read(tmp_path, "nl").pairs
@@ -85,7 +84,7 @@ def test_a_sentence_in_one_language_connects_pairs_in_all(tmp_path: Path) -> Non
     assert {pair.split for pair in read(tmp_path, "en").pairs} == {"train"}
 
 
-@pytest.mark.spec("SICK-2", "SICK-5", "PAIRS-1")
+@pytest.mark.spec("SICK-2", "SICK-5")
 @pytest.mark.skipif("CASPR_SICK" not in os.environ, reason="needs the real file, with its path in CASPR_SICK")
 def test_the_real_file_is_split_by_sentence() -> None:
     """No pair is lost, no sentence is in two splits, and the languages have the same items, splits and answers."""

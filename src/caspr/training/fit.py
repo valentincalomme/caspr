@@ -90,34 +90,6 @@ def make_lesson(examples: Sequence[Example], vocabulary: Vocabulary) -> Lesson:
     return Lesson(batch=batch, answers=answers, characters=sum(example.request.input.length for example in examples))
 
 
-def fit(  # noqa: PLR0913, these are the parts that experiments exchange
-    model: CasprModel,
-    examples: Sequence[Example],
-    vocabulary: Vocabulary,
-    *,
-    objective: Objective,
-    course: Course,
-    rules: Sequence[StopRule],
-    settings: FitSettings,
-    on_round: OnRound = lambda _: None,
-    checkpoint: Path | None = None,
-) -> Outcome:
-    """Train the model in place.
-
-    `on_round` is called after every round, with its number, counting from 1. With a checkpoint, everything is saved
-    there after every round, and if the file is there already, training goes on from it.
-    """
-    training = _Training(model, examples, vocabulary, objective, course, rules, settings)
-    if checkpoint is not None and checkpoint.exists():
-        training.load(checkpoint)
-    while training.reason is None and training.rounds < settings.rounds:
-        training.do_round()
-        on_round(training.rounds)
-        if checkpoint is not None:
-            training.save(checkpoint)
-    return Outcome(reason=training.reason or "rounds", progress=training.progress)
-
-
 def rate_at(step: int, *, steps: int) -> float:
     """Return the share of the learning rate at this step: up in the first tenth, then down along a cosine."""
     up = max(1, round(steps / 10))
@@ -126,33 +98,28 @@ def rate_at(step: int, *, steps: int) -> float:
     return (1 + math.cos(math.pi * (step - up) / max(1, steps - up))) / 2
 
 
-class _Training:
-    """Everything that changes during training, so that it can be saved and loaded."""
+@dataclass(kw_only=True, eq=False)
+class Training:
+    """Trains a model in place. Holds everything that changes along the way, so that it can be saved and loaded."""
 
-    def __init__(  # noqa: PLR0913, PLR0917, only called by the function above
-        self,
-        model: CasprModel,
-        examples: Sequence[Example],
-        vocabulary: Vocabulary,
-        objective: Objective,
-        course: Course,
-        rules: Sequence[StopRule],
-        settings: FitSettings,
-    ) -> None:
+    model: CasprModel
+    examples: Sequence[Example]
+    vocabulary: Vocabulary
+    objective: Objective
+    course: Course
+    rules: Sequence[StopRule]
+    settings: FitSettings
+
+    def __post_init__(self) -> None:
+        """Move the model to the graphics card if there is one, and start from nothing."""
         card = torch.cuda.is_available()
         self.reason: StopReason | None = None
         self.progress = Progress()
         self.rounds = 0  # that are finished
         self._device = torch.device("cuda" if card else "cpu")
-        self._model = model.to(self._device)
-        self._examples = examples
-        self._vocabulary = vocabulary
-        self._objective = objective
-        self._course = course
-        self._rules = rules
-        self._settings = settings
+        self.model.to(self._device)
         self._optimizer = torch.optim.AdamW(
-            model.parameters(), lr=settings.learning_rate, weight_decay=settings.weight_decay
+            self.model.parameters(), lr=self.settings.learning_rate, weight_decay=self.settings.weight_decay
         )
         # Half precision saves memory on a graphics card. Its small gradients would become zero without scaling
         self._half = torch.autocast(self._device.type, dtype=torch.float16, enabled=card)
@@ -161,23 +128,38 @@ class _Training:
         self._hours_before = 0.0  # in earlier parts of the same run
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first
 
+    def run(self, *, on_round: OnRound = lambda _: None, checkpoint: Path | None = None) -> Outcome:
+        """Train until a rule applies, or until the last round.
+
+        `on_round` is called after every round, with its number, counting from 1. With a checkpoint, everything is
+        saved there after every round, and if the file is there already, training goes on from it.
+        """
+        if checkpoint is not None and checkpoint.exists():
+            self.load(checkpoint)
+        while self.reason is None and self.rounds < self.settings.rounds:
+            self.do_round()
+            on_round(self.rounds)
+            if checkpoint is not None:
+                self.save(checkpoint)
+        return Outcome(reason=self.reason or "rounds", progress=self.progress)
+
     def do_round(self) -> None:
         """Train on what the course plans, until a rule applies. Then show the course the answers it asks for."""
-        plan = self._course.plan(self.rounds)
+        plan = self.course.plan(self.rounds)
         # Every round has its own seed, so that going on after a break gives the same numbers as not stopping
-        torch.manual_seed(self._settings.seed * 1_000_003 + self.rounds)
-        self._model.train()
+        torch.manual_seed(self.settings.seed * 1_000_003 + self.rounds)
+        self.model.train()
         for positions in plan:
             self._step(self._lesson(positions))
-            self.reason = first_reason(self._rules, self.progress)
+            self.reason = first_reason(self.rules, self.progress)
             if self.reason is not None:
                 break
         else:
             self.progress = replace(self.progress, loss_left=self._loss_left())
-            self.reason = first_reason(self._rules, self.progress)
-        watched = [self._examples[position].request for position in self._course.watched]
-        given = Predictor(model=self._model, vocabulary=self._vocabulary).predict_all(watched)
-        self._course.observe([str(prediction.answer) for prediction in given])
+            self.reason = first_reason(self.rules, self.progress)
+        watched = [self.examples[position].request for position in self.course.watched]
+        given = Predictor(model=self.model, vocabulary=self.vocabulary).predict_all(watched)
+        self.course.observe([str(prediction.answer) for prediction in given])
         self.rounds += 1
 
     def save(self, checkpoint: Path) -> None:
@@ -185,10 +167,10 @@ class _Training:
         checkpoint.parent.mkdir(parents=True, exist_ok=True)
         unfinished = checkpoint.with_suffix(".unfinished")
         state = {
-            "model": self._model.state_dict(),
+            "model": self.model.state_dict(),
             "optimizer": self._optimizer.state_dict(),
             "scaler": self._scaler.state_dict(),
-            "course": self._course.state(),
+            "course": self.course.state(),
             "progress": asdict(self.progress),
             "reason": self.reason,
             "rounds": self.rounds,
@@ -200,10 +182,10 @@ class _Training:
     def load(self, checkpoint: Path) -> None:
         """Go on from there."""
         state: dict[str, Any] = torch.load(checkpoint, map_location=self._device, weights_only=True)
-        self._model.load_state_dict(state["model"])
+        self.model.load_state_dict(state["model"])
         self._optimizer.load_state_dict(state["optimizer"])
         self._scaler.load_state_dict(state["scaler"])
-        self._course.restore(state["course"])
+        self.course.restore(state["course"])
         self.progress = Progress(**state["progress"])
         self.reason = state["reason"]
         self.rounds = state["rounds"]
@@ -211,19 +193,19 @@ class _Training:
         self._hours_before = self.progress.hours
 
     def _lesson(self, positions: Sequence[int]) -> Lesson:
-        return make_lesson([self._examples[position] for position in positions], self._vocabulary).to(self._device)
+        return make_lesson([self.examples[position] for position in positions], self.vocabulary).to(self._device)
 
     def _step(self, lesson: Lesson) -> None:
-        settings, progress = self._settings, self.progress
-        share = rate_at(progress.steps, steps=settings.rounds * self._course.steps)
+        settings, progress = self.settings, self.progress
+        share = rate_at(progress.steps, steps=settings.rounds * self.course.steps)
         for group in self._optimizer.param_groups:
             group["lr"] = settings.learning_rate * share
         self._optimizer.zero_grad()
         with self._half:
-            loss = self._objective(self._model(lesson.batch), lesson.answers).mean()
+            loss = self.objective(self.model(lesson.batch), lesson.answers).mean()
         self._scaler.scale(loss).backward()
         self._scaler.unscale_(self._optimizer)  # before clipping, which looks at the real size
-        torch.nn.utils.clip_grad_norm_(self._model.parameters(), settings.clip)
+        torch.nn.utils.clip_grad_norm_(self.model.parameters(), settings.clip)
         self._scaler.step(self._optimizer)
         self._scaler.update()
         self.progress = replace(
@@ -236,15 +218,15 @@ class _Training:
 
     def _loss_left(self) -> bool:
         """Look until one batch gives loss, beginning with the one that did last time."""
-        self._model.eval()
+        self.model.eval()
         with torch.no_grad():
-            for positions in (self._suspects, *self._course.everything()):
+            for positions in (self._suspects, *self.course.everything()):
                 if positions:
                     lesson = self._lesson(positions)
-                    if self._objective(self._model(lesson.batch), lesson.answers).any():
+                    if self.objective(self.model(lesson.batch), lesson.answers).any():
                         self._suspects = positions
                         break
             else:
                 self._suspects = ()
-        self._model.train()
+        self.model.train()
         return bool(self._suspects)
