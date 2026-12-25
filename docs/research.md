@@ -199,37 +199,22 @@ W, b and the vectors E are learned. Without features there are no groups, so `t 
 
 The role says how two tokens relate, the feature's key says what kind of thing it is. So few verbs and many keys: `has_property case:upper`, not `has_case upper`.
 
-First, longer list with the matching ConceptNet names, kept for reference:
-
-| Role | From ConceptNet | Polarity | Example |
-|---|---|---|---|
-| `has_property` (we wrote `has`) | HasProperty | -1 to 1 | `language:dutch` has_property `family:germanic` |
-| `is_a` | IsA | -1 to 1 | `concept:apple` is_a `concept:fruit` |
-| `manner_of` | MannerOf, IsA for verbs | -1 to 1 | `concept:run` manner_of `concept:move` |
-| `part_of` | PartOf | -1 to 1 | `concept:wheel` part_of `concept:car` |
-| `form_of` | FormOf | 0 or 1 | `word:ran` form_of `word:run` |
-| `synonym` | Synonym, also covers translations | 0 to 1 | `word:hond` synonym `word:dog` |
-| `similar_to` | SimilarTo | 0 to 1 | `language:dutch` similar_to `language:german` |
-| `antonym` | Antonym | 0 to 1 | `concept:hot` antonym `concept:cold` |
-| `distinct_from` | DistinctFrom | 0 or 1 | `month:august` distinct_from `month:september` |
-| `means` | ours | -1 to 1 | `word:hond` means `concept:dog` |
-| `expects` | ours | -1 to 1 | `task:sentiment` expects `sentiment:positive` |
-
-- **Useful for NLI:** `is_a` and `manner_of` are the relations behind many entailments: a dog is an animal, running is moving.
-- ConceptNet has more that we may need later: UsedFor, CapableOf, AtLocation, MadeOf, HasContext (a field or dialect).
-- `synonym`, `similar_to`, `antonym` and `distinct_from` go both ways. The others have a direction.
 **The list to work with (reviewed 25 December 2026).** Ordered by what is linked, so that every role has its own place:
 
-| Links | Role | Covers | Status |
-|---|---|---|---|
-| Anything to its properties | `has_property` | family, script, case, number, language | Settled |
-| Concept to concept | `is_a` | also verbs: running is_a movement, as an apple is_a fruit | Settled |
-| Concept to concept | `part_of` | wheel and car, Germanic and Indo-European | Settled |
-| Same kind to same kind | `similar_to` | 0 to 1 only, never negative | Settled |
-| Word to concept | `means` | "hond" and "dog" both mean `concept:dog`. No `synonym` between words needed | Settled |
-| Concept to concept | `antonym` | pairs from a resource, when the scale is not known | Only if an experiment uses it |
-| Word to word | `form_of` | "ran" and "run" | Only if an experiment uses it |
-| Task to its answer | `expects` | hints, and what the answer should be like | Settled |
+| Links | Role | From ConceptNet | Polarity | Covers | Status |
+|---|---|---|---|---|---|
+| Anything to its properties | `has_property` | HasProperty | -1 to 1 | family, script, case, number, language | Settled |
+| Concept to concept | `is_a` | IsA | -1 to 1 | also verbs: running is_a movement, as an apple is_a fruit | Settled |
+| Concept to concept | `part_of` | PartOf | -1 to 1 | wheel and car, Germanic and Indo-European | Settled |
+| Same kind to same kind | `similar_to` | SimilarTo | 0 to 1 only, never negative | `language:dutch` and `language:german` | Settled |
+| Word to concept | `means` | ours | -1 to 1 | "hond" and "dog" both mean `concept:dog`. No `synonym` between words needed | Settled |
+| Concept to concept | `antonym` | Antonym | 0 to 1 | pairs from a resource, when the scale is not known | Only if an experiment uses it |
+| Word to word | `form_of` | FormOf | 0 or 1 | "ran" and "run" | Only if an experiment uses it |
+| Task to its answer | `expects` | ours | -1 to 1 | hints, and what the answer should be like | Settled |
+
+- **Useful for NLI:** `is_a` is the relation behind many entailments: a dog is an animal, running is moving.
+- `similar_to` and `antonym` go both ways. The others have a direction.
+- ConceptNet has more that we may need later: UsedFor, CapableOf, AtLocation, MadeOf, HasContext (a field or dialect).
 
 **Opposites (Settled: be careful).** "Not hot" is not the same as "cold". So an opposite is never a negative `similar_to`.
 - **What -1 means depends on the key, and the schema has to say so.** On a scale it is the other end: `temperature:hot` at -1 is cold, `sentiment:positive` at -1 is negative. For a property that is there or not, it is absence: `grammar:cases` at -1 is no cases.
@@ -423,7 +408,7 @@ Details in `docs/experiments.md`. The section needs: tasks and data, model sizes
 
 **Direction (Settled):** NLI as the main task, generation (translation, inflection) as a core task as well, cheap word-level tasks as signals. The deadline is loose. Trained on Valentin's own laptop (Dell XPS 15, 32 GB), but compute doesn't decide what the thesis claims: every claim gets the evidence it needs, and shorter ablations are reported as such (experiments doc, section 4).
 
-**Missing:** the pilot result on a graphics card, the second task for RQ1, two licences, and a protocol per experiment. See the experiments doc, section 7.
+**Missing:** the pilot result on a graphics card, the second task for RQ1, two licences, and a protocol per experiment. See `docs/status.md`.
 
 ## 5. Results
 
