@@ -12,13 +12,13 @@ from caspr.core.tokens import Feature, Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.model.batch import make_batch
 
-A, B, C = (Token.of(f"letter:{name}") for name in "abc")
-TASK = Token.of("task:first_letter")
+A, B, C = (Token(letter=name) for name in "abc")
+TASK = Token(task="first_letter")
 
 
 def request_for(text: str, *candidates: Token) -> Request:
     """Build an input of characters only, with the task on all of it."""
-    characters = [Token(key="character", value=character) for character in text]
+    characters = [Token(character=character) for character in text]
     placed = tuple(PlacedToken(token=token, start=i, end=i + 1) for i, token in enumerate(characters))
     task = PlacedToken(token=TASK, start=0, end=len(text))
     return Request(input=Input(tokens=placed), task=task, candidates=candidates)
@@ -49,19 +49,21 @@ def test_requests_with_other_candidates_share_a_batch() -> None:
 
 def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1.0) -> Feature:
     """Write a feature on one line."""
-    return Feature(role=Token.of(f"role:{role}"), token=token, polarity=polarity, weight=weight)
+    return Feature(role=Token(role=role), token=token, polarity=polarity, weight=weight)
 
 
 def test_features_are_passed_on_in_groups() -> None:
     """One group of two, one of one, and the feature of a feature. Same key but another role is another group."""
-    family = Token.of("family:germanic", feature("part_of", Token.of("family:indo_european")))
-    german, english = Token.of("language:german"), Token.of("language:english")
-    dutch = Token.of(
-        "language:dutch",
-        feature("similar_to", german, weight=0.8),
-        feature("has_property", family),
-        feature("similar_to", english, weight=0.5, polarity=-0.3),
-        feature("borrows_from", english),
+    family = Token(family="germanic", features=feature("part_of", Token(family="indo_european")))
+    german, english = Token(language="german"), Token(language="english")
+    dutch = Token(
+        language="dutch",
+        features=[
+            feature("similar_to", german, weight=0.8),
+            feature("has_property", family),
+            feature("similar_to", english, weight=0.5, polarity=-0.3),
+            feature("borrows_from", english),
+        ],
     )
     request = request_for("a", dutch, B)
     vocabulary = vocabulary_of(request)
@@ -106,9 +108,9 @@ def test_a_repeated_token_is_listed_once() -> None:
 def test_a_group_without_any_weight_is_refused() -> None:
     """Its average would be zero divided by zero. One weight above zero is enough."""
     nothing, something = feature("similar_to", B, weight=0.0), feature("similar_to", C)
-    fine = request_for("a", Token.of("letter:a", nothing, something), B)
+    fine = request_for("a", Token(letter="a", features=[nothing, something]), B)
     make_batch([fine], vocabulary_of(fine))
-    request = request_for("a", Token.of("letter:a", nothing), B)
+    request = request_for("a", Token(letter="a", features=nothing), B)
     with pytest.raises(
         ValueError, match="'letter:a' has role:similar_to letter features, and all of them have weight 0"
     ):

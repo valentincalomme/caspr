@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from caspr.core.tokens import Token
 from caspr.data.segments import LastSegmentInput, Segment, SegmentInput
 
-PREMISE, HYPOTHESIS = Token.of("segment:premise"), Token.of("segment:hypothesis")
+PREMISE, HYPOTHESIS = Token(segment="premise"), Token(segment="hypothesis")
 
 
 @pytest.mark.spec("SEGMENTS-1", "SEGMENTS-2", "SEGMENTS-3")
@@ -27,7 +27,7 @@ def test_a_small_input_is_exactly_this() -> None:
 @given(texts=st.lists(st.text(min_size=1), min_size=1, max_size=4))
 def test_every_segment_covers_its_own_text(texts: list[str]) -> None:
     """Reading the characters under a segment gives its text back, whatever is in it."""
-    segments = [Segment(token=Token.of(f"segment:{number}"), text=text) for number, text in enumerate(texts)]
+    segments = [Segment(token=Token(segment=str(number)), text=text) for number, text in enumerate(texts)]
     built = SegmentInput()(segments)
     characters = [placed for placed in built.tokens if placed.token.key == "character"]
     spans = [placed for placed in built.tokens if placed.token.key == "segment"]

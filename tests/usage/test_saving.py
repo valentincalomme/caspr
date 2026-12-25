@@ -42,7 +42,7 @@ def test_save_and_load_a_model(tmp_path: Path) -> None:
     assert loaded.embedder(entailment).equal(predictor.embedder(entailment))
     # --8<-- [end:save]
     # --8<-- [start:something-new]
-    spanish = Token.of("language:spanish")
+    spanish = Token(language="spanish")
     whole_text = PlacedToken(token=spanish, start=0, end=request.input.length)
     in_spanish = replace(request, input=Input(tokens=(*request.input.tokens, whole_text)))
     vocabulary = loaded.vocabulary

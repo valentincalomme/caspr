@@ -4,35 +4,55 @@ A **feature** links a token to another token. The **role** says how the two are 
 
 <!-- code: tests/usage/test_tokens.py:feature -->
 ```python
-germanic = Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))
-dutch = Token.of("language:dutch", germanic)
+dutch = Token(language="dutch", features={"has_property": Token(family="germanic")})
 
-assert dutch.features == (germanic,)
+[germanic] = dutch.features
+assert germanic.role == Token(role="has_property")
+assert germanic.token == Token(family="germanic")
 ```
 
-Read it as: Dutch has the property of being Germanic. The role is a token as well, always with the key `role`.
+Read it as: Dutch has the property of being Germanic. The dictionary goes from the role to what it points to. The role becomes a token as well, always with the key `role`.
+
+A role can point to several tokens, and a token can have several roles:
+
+<!-- code: tests/usage/test_tokens.py:several -->
+```python
+family, script, language = Key("family"), Key("script"), Key("language")
+dutch = language(
+    "dutch",
+    features={"has_property": [family("germanic"), script("latin")], "similar_to": language("german")},
+)
+```
+
+If everything is a property, leave the dictionary out:
+
+<!-- code: tests/usage/test_tokens.py:short -->
+```python
+properties = [family("germanic"), script("latin")]
+
+assert language("dutch", features=properties) == language("dutch", features={"has_property": properties})
+```
 
 Features are part of the token. Dutch with a feature is not equal to Dutch without one, although both are written in the same way.
 
 <!-- code: tests/usage/test_tokens.py:equality -->
 ```python
-germanic = Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))
+plain, described = Token(language="dutch"), Token(language="dutch", features=Token(family="germanic"))
 
-assert Token.of("language:dutch", germanic) != Token.of("language:dutch")
-assert str(Token.of("language:dutch", germanic)) == str(Token.of("language:dutch"))
+assert described != plain
+assert str(described) == str(plain)
 ```
 
 ## Weight
 
-A weight says how much a feature counts, compared with the others of its group. A group is all features with the same role and the same key. Here Dutch is more similar to German than to English:
+A weight says how much a feature counts, compared with the others of its group. A group is all features with the same role and the same key. To give a weight, wrap the token in `Feature`. Here Dutch is more similar to German than to English:
 
 <!-- code: tests/usage/test_tokens.py:weight -->
 ```python
-similar_to = Token.of("role:similar_to")
-dutch = Token.of(
-    "language:dutch",
-    Feature(role=similar_to, token=Token.of("language:german"), weight=0.8),
-    Feature(role=similar_to, token=Token.of("language:english"), weight=0.5),
+language = Key("language")
+dutch = language(
+    "dutch",
+    features={"similar_to": [Feature(language("german"), weight=0.8), Feature(language("english"), weight=0.5)]},
 )
 ```
 
@@ -44,10 +64,8 @@ A polarity between -1 and 1 says whether something holds or its opposite does. N
 
 <!-- code: tests/usage/test_tokens.py:polarity -->
 ```python
-negative = Token.of(
-    "sentiment:negative",
-    Feature(role=Token.of("role:has_property"), token=Token.of("sentiment:positive"), polarity=-1.0),
-)
+sentiment = Key("sentiment")
+negative = sentiment("negative", features=Feature(sentiment("positive"), polarity=-1))
 ```
 
 Weight and polarity are 1 unless you say otherwise.
@@ -58,11 +76,10 @@ A feature points to a token, and that token can have features too.
 
 <!-- code: tests/usage/test_tokens.py:nested -->
 ```python
-indo_european = Feature(role=Token.of("role:part_of"), token=Token.of("family:indo_european"))
-germanic = Token.of("family:germanic", indo_european)
-dutch = Token.of("language:dutch", Feature(role=Token.of("role:has_property"), token=germanic))
+germanic = Token(family="germanic", features={"part_of": Token(family="indo_european")})
+dutch = Token(language="dutch", features=germanic)
 
-assert dutch.features[0].token.features[0].token == Token.of("family:indo_european")
+assert dutch.features[0].token.features[0].token == Token(family="indo_european")
 ```
 
 Following a feature once is called a **level**. Indo-European is two levels away from Dutch.
@@ -80,7 +97,7 @@ from caspr.data.features import DeclaredFeatures, default_features, read_feature
 ```python
 known = default_features()
 
-assert [str(feature.token) for feature in known.features(Token.of("character:é"))] == [
+assert [str(feature.token) for feature in known.features(Token(character="é"))] == [
     "symbol:letter",
     "script:latin",
     "letter:e",
@@ -94,7 +111,7 @@ A token that isn't described has no features. That is not an error.
 
 <!-- code: tests/usage/test_tokens.py:nothing-known -->
 ```python
-assert default_features().features(Token.of("language:klingon")) == ()
+assert default_features().features(Token(language="klingon")) == ()
 ```
 
 ## Your own features in a file
@@ -113,7 +130,7 @@ A TOML file has a list of features per token. A feature that is only a text has 
 ```python
 own = read_features(folder / "frisian.toml")
 
-similar, family = own.features(Token.of("language:frisian"))
+similar, family = own.features(Token(language="frisian"))
 assert str(similar.token) == "language:dutch"
 assert similar.weight == 0.9
 assert str(family.token) == "family:germanic"
@@ -125,8 +142,8 @@ Combine it with what CASPr knows with `|`. If both describe the same token, the 
 ```python
 known = default_features() | own
 
-assert known.features(Token.of("language:frisian")) == own.features(Token.of("language:frisian"))
-assert known.features(Token.of("language:dutch")) == default_features().features(Token.of("language:dutch"))
+assert known.features(Token(language="frisian")) == own.features(Token(language="frisian"))
+assert known.features(Token(language="dutch")) == default_features().features(Token(language="dutch"))
 ```
 
 ## Your own features in Python
@@ -135,10 +152,10 @@ Use this if the facts come from a program or a database.
 
 <!-- code: tests/usage/test_tokens.py:table -->
 ```python
-vowel = Feature(role=Token.of("role:has_property"), token=Token.of("sound:vowel"))
-vowels = DeclaredFeatures({Token.of(f"character:{letter}"): (vowel,) for letter in "aeiou"})
+vowel = Feature(Token(sound="vowel"))
+vowels = DeclaredFeatures({Token(character=letter): (vowel,) for letter in "aeiou"})
 
-assert vowels.features(Token.of("character:a")) == (vowel,)
+assert vowels.features(Token(character="a")) == (vowel,)
 ```
 
 ## Shuffled features, as a control
@@ -150,7 +167,7 @@ Does a model get better because the facts are right, or only because there are m
 known = default_features()
 shuffled = shuffle_features(known, seed=0)
 
-a = Token.of("character:a")
+a = Token(character="a")
 assert shuffled.features(a) != known.features(a)
 ```
 

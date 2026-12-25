@@ -276,8 +276,8 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 | A trained model couldn't be saved for later use | Asked by Valentin and built: `specs/experiments/saved.md`. Every finished run keeps its model |
 | To see the vector of a token, it had to become a candidate of a made-up request | Asked by Valentin and built: `TokenEmbedder`, `specs/model/embedder.md` |
 | A model trained with features gives other distances if a new request has none, and nothing says so | Open. Whatever is chosen, features stay optional and a prediction always comes out (Valentin) |
-| `Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))` is long, while a TOML file has a short form | Open. Valentin wants something with dictionaries or tuples, and picks one of three ways |
-| `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it. What the limit should be is open, see 8.10 |
+| Tokens and features took long lines of code, which Valentin found ugly | Built as Valentin chose: `Token(language="dutch", features={"similar_to": ...})`, and `Key("language")` to fill in the key once. `specs/core/tokens.md` |
+| `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it, with a maximum depth, see 8.10 |
 
 **Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
 
@@ -314,24 +314,16 @@ Every experiment starts with an empty table, so all values get their row in this
 | **Own part 1, and "unknown" is the average, as built** | 8 of 8 | 132 to 285 |
 | Every value its own random row before training, as it was | 8 of 8 | 90 to 144 |
 
-### 8.10 Recursive embedding, and what ends a loop (Open)
+### 8.10 Recursive embedding, and what ends a loop (Settled, 25 December 2026)
 
 Valentin, 25 December 2026: tokens are recursive, so embedding them with their features should be recursive too, with a fallback against infinite loops.
 
-**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. With one level the vectors are those of the paper. **With two there is a small difference:** in the paper, a feature without features of its own is scaled to length 1 once there is a second level, and with one level it is not. In the recursion it never is, so its length no longer depends on what else was declared or is in the batch. Section 3.2.4 of the paper needs a sentence about that, once Valentin agrees. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up. For now it is still the maximum depth (`levels`) that was there before.
+**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. With one level the vectors are those of the paper. **With two there is a small difference:** in the paper, a feature without features of its own is scaled to length 1 once there is a second level, and with one level it is not. In the recursion it never is, so its length no longer depends on what else was declared or is in the batch. Section 3.2.4 of the paper needs a sentence about that, once Valentin agrees. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up: a **maximum depth** (`levels`).
 
-**Open: which fallback?** The count is the number of features that one language pulls in, if 10 languages are all similar to each other.
+**Valentin chose the maximum depth** from three options, 25 December 2026. The count is the number of features that one language pulls in, if 10 languages are all similar to each other.
 
 | Option | Features | Consequence |
 |---|---|---|
-| Maximum depth of two, as now | 90 | A loop is followed once and then cut off: Dutch, German, Dutch |
+| **Maximum depth of two, chosen** | 90 | A loop is followed once and then cut off: Dutch, German, Dutch |
 | Stop at a token that was already passed on the way | 986,409 | Every fact counts, but the number explodes, and "leave out levels" is no longer an ablation of experiment A |
 | Both | 81 | No token comes back to itself, and the size stays limited. The vectors differ slightly from those in the design check (8.9 of `docs/design-checks.md`) |
-
-**Places that describe levels.** With a maximum depth all of them stay true. With only the second option they have to change:
-- `docs/research.md`, 3.1, **Settled:** "worked out in levels, so loops do no harm. One or two levels in practice, two is the maximum we use". Also the row "Two levels" in the table below it.
-- `paper/3-caspr.md`, 3.2.4, with Figure 3.5, and the worked example in 3.2.5, which uses one level.
-- `docs/experiments.md`: levels are one of the parts that are left out for RQ1.
-- `docs/design-checks.md`, 8.9, and `design_checks/depth.py`.
-- `specs/data/features.md`, FEATURES-8, and `specs/core/tokens.md` under "Not included".
-- The slide "Features can have features of their own", with its notes.

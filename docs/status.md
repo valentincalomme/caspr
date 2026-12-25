@@ -51,8 +51,6 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
 | Leave texts of different lengths in one batch? | Built that way. It costs time and no accuracy. `specs/data/mix.md` | Speed of several tasks |
 | Which changes make a run a trial? | Built with code, experiments, `uv.lock` and the data manifest. Documents don't count. `specs/experiments/run.md` | Every table |
-| What ends a loop when tokens are embedded recursively? | A maximum depth, stopping at a token that was already passed, or both. `docs/implementation.md`, section 8.10 | Merge, experiment A |
-| How do we write tokens with features in code? | Valentin wants dictionaries or tuples, and picks one of three ways | Library |
 | Which awkward steps of the library do we smooth out? | Saving and the token embedder are built. The rest is in `docs/implementation.md`, section 8.8 | Implementation |
 | Keep all texts in lower case? | It hides features such as `case:upper` | `specs/data/sick.md` |
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |

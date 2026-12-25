@@ -6,10 +6,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.core.tokens import Feature, Token
+from caspr.core.tokens import Feature, Key, Token, read_token
 
-HAS_PROPERTY = Token.of("role:has_property")
-GERMANIC = Token.of("family:germanic")
+HAS_PROPERTY = Token(role="has_property")
+GERMANIC = Token(family="germanic")
 
 
 @pytest.mark.spec("TOKEN-1")
@@ -17,21 +17,72 @@ GERMANIC = Token.of("family:germanic")
 def test_a_token_needs_a_key_and_a_value(text: str) -> None:
     """Half a token would silently share its vector with other half tokens."""
     with pytest.raises(ValueError, match="needs a key and a value"):
-        Token.of(text)
+        read_token(text)
+
+
+@pytest.mark.spec("TOKEN-6")
+@pytest.mark.parametrize("pairs", [{}, {"language": "dutch", "family": "germanic"}, {"key": "a", "value": "b"}])
+def test_a_token_is_one_pair(pairs: dict[str, str]) -> None:
+    """The name of the argument is the key. Two of them could be a feature that was put in the wrong place."""
+    with pytest.raises(ValueError, match="one key with one value"):
+        Token(features=(), **pairs)
+
+
+@pytest.mark.spec("TOKEN-7")
+@given(key=st.text(min_size=1).filter(lambda key: key != "features"), value=st.text(min_size=1))
+def test_a_key_can_be_filled_in_first(key: str, value: str) -> None:
+    """Any text can be a key, also one that is no Python name."""
+    token = Key(key)(value, features=GERMANIC)
+    assert token == Token(**{key: value}, features=GERMANIC)
+    assert (token.key, token.value) == (key, value)
+
+
+@pytest.mark.spec("TOKEN-7")
+def test_one_name_is_taken() -> None:
+    """Otherwise the value would be read as features."""
+    with pytest.raises(ValueError, match="'features' can't be a key"):
+        Key("features")
 
 
 @pytest.mark.spec("TOKEN-2")
-@given(key=st.text(min_size=1).filter(lambda key: ":" not in key), value=st.text(min_size=1))
+@given(key=st.text(min_size=1).filter(lambda key: ":" not in key and key != "features"), value=st.text(min_size=1))
 def test_a_token_reads_back_what_it_writes(key: str, value: str) -> None:
     """Any value survives, also one with colons."""
-    token = Token(key=key, value=value)
-    assert Token.of(str(token)) == token
+    token = Key(key)(value)
+    assert read_token(str(token)) == token
 
 
-@pytest.mark.spec("TOKEN-2")
-def test_a_colon_can_be_a_value() -> None:
-    """A text can contain a colon, and that is a character like any other."""
-    assert Token.of("character::").value == ":"
+@pytest.mark.spec("TOKEN-8")
+def test_all_ways_to_write_features_mean_the_same() -> None:
+    """The dictionary gives the role, one thing needs no list, and only a weight or a polarity needs `Feature`."""
+    german, english = Token(language="german"), Token(language="english")
+    similar_to = Token(role="similar_to")
+    written = Token(
+        language="dutch",
+        features={"has_property": GERMANIC, "similar_to": [Feature(german, weight=0.8), english]},
+    )
+    assert written.features == (
+        Feature(role=HAS_PROPERTY, token=GERMANIC),
+        Feature(role=similar_to, token=german, weight=0.8),
+        Feature(role=similar_to, token=english),
+    )
+    assert Token(language="dutch", features=written.features) == written
+
+
+@pytest.mark.spec("TOKEN-8")
+def test_without_a_dictionary_the_role_is_has_property() -> None:
+    """As in the files with features. A feature that has a role keeps it."""
+    part_of = Feature(GERMANIC, role=Token(role="part_of"))
+    token = Token(language="dutch", features=[GERMANIC, part_of])
+    assert token.features == (Feature(role=HAS_PROPERTY, token=GERMANIC), part_of)
+    assert Token(language="dutch", features=GERMANIC).features == token.features[:1]
+
+
+def test_features_can_be_replaced() -> None:
+    """The token itself never changes."""
+    plain = Token(language="dutch")
+    assert plain.with_features(GERMANIC) == Token(language="dutch", features=GERMANIC)
+    assert plain.with_features(GERMANIC).with_features(()) == plain == Token(language="dutch")
 
 
 @pytest.mark.spec("TOKEN-3")
@@ -39,9 +90,9 @@ def test_tokens_are_compared_by_what_they_say() -> None:
     """Two tokens that say the same are one, and another feature makes another token."""
 
     def dutch(polarity: float) -> Token:
-        return Token.of("language:dutch", Feature(role=HAS_PROPERTY, token=GERMANIC, polarity=polarity))
+        return Token(language="dutch", features=Feature(role=HAS_PROPERTY, token=GERMANIC, polarity=polarity))
 
-    assert len({dutch(1.0), dutch(1.0), dutch(0.5), Token.of("language:dutch")}) == 3
+    assert len({dutch(1.0), dutch(1.0), dutch(0.5), Token(language="dutch")}) == 3
 
 
 @pytest.mark.spec("TOKEN-4")

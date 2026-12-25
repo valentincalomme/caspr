@@ -48,7 +48,7 @@ To train further, pass `loaded.model` and `loaded.vocabulary` to `Training`. The
 
 <!-- code: tests/usage/test_saving.py:something-new -->
 ```python
-spanish = Token.of("language:spanish")
+spanish = Token(language="spanish")
 whole_text = PlacedToken(token=spanish, start=0, end=request.input.length)
 in_spanish = replace(request, input=Input(tokens=(*request.input.tokens, whole_text)))
 vocabulary = loaded.vocabulary

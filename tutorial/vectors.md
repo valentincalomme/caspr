@@ -20,7 +20,7 @@ A `Vocabulary` gives every key and every value a number. It is made from the tok
 
 <!-- code: tests/usage/test_vectors.py:vocabulary -->
 ```python
-dutch, german = Token.of("language:dutch"), Token.of("language:german")
+dutch, german = Token(language="dutch"), Token(language="german")
 vocabulary = Vocabulary.of([dutch, german])
 
 assert len(vocabulary) == 5  # "language", "dutch", "german", an unknown language and an unknown key
@@ -32,12 +32,12 @@ You can use any token, also one that is not in the vocabulary. A new value keeps
 
 <!-- code: tests/usage/test_vectors.py:unknown -->
 ```python
-vocabulary = Vocabulary.of([Token.of("character:a")])
-new = Token.of("character:ß")  # not in the vocabulary
+vocabulary = Vocabulary.of([Token(character="a")])
+new = Token(character="ß")  # not in the vocabulary
 
-assert vocabulary.key(new) == vocabulary.key(Token.of("character:a"))
+assert vocabulary.key(new) == vocabulary.key(Token(character="a"))
 assert not vocabulary.knows(new)
-assert vocabulary.value(new) != vocabulary.value(Token.of("character:ñ"))
+assert vocabulary.value(new) != vocabulary.value(Token(character="ñ"))
 ```
 
 ## From a token to its vector
@@ -46,7 +46,7 @@ A `TokenEmbedder` takes a token and returns its vector. It looks up the embeddin
 
 <!-- code: tests/usage/test_vectors.py:identity -->
 ```python
-dutch, german = Token.of("language:dutch"), Token.of("language:german")
+dutch, german = Token(language="dutch"), Token(language="german")
 vocabulary = Vocabulary.of([dutch, german])
 
 torch.manual_seed(0)
@@ -105,8 +105,8 @@ Features are optional. The same embedder takes a token with or without them, and
 
 <!-- code: tests/usage/test_vectors.py:optional -->
 ```python
-plain = Token.of("language:dutch")
-dutch = Token.of("language:dutch", *default_features().features(plain))
+plain = Token(language="dutch")
+dutch = plain.with_features(default_features().features(plain))
 embed = random_embedder(dutch)
 
 assert embed(plain).shape == embed(dutch).shape
@@ -117,11 +117,10 @@ A token that is new to the model works too. Its vector is partly what all unknow
 
 <!-- code: tests/usage/test_vectors.py:new -->
 ```python
-klingon, frisian = Token.of("language:klingon"), Token.of("language:frisian")
+klingon, frisian = Token(language="klingon"), Token(language="frisian")
 assert not torch.allclose(embed(klingon), embed(frisian))
 
-close_to_dutch = Feature(role=Token.of("role:similar_to"), token=dutch, weight=0.9)
-described = Token.of("language:frisian", close_to_dutch)
+described = Token(language="frisian", features={"similar_to": Feature(dutch, weight=0.9)})
 assert torch.dist(embed(described), embed(dutch)) < torch.dist(embed(klingon), embed(dutch))
 ```
 
@@ -129,9 +128,9 @@ Dutch and German share a family, and all three languages share a script. This sh
 
 <!-- code: tests/usage/test_vectors.py:together -->
 ```python
-plain = [Token.of(f"language:{name}") for name in ("dutch", "german", "finnish")]
+plain = [Token(language=name) for name in ("dutch", "german", "finnish")]
 known = default_features()
-dutch, german, finnish = (Token.of(str(token), *known.features(token)) for token in plain)
+dutch, german, finnish = (token.with_features(known.features(token)) for token in plain)
 embed = random_embedder(dutch, german, finnish)
 
 assert torch.dist(embed(dutch), embed(german)) < torch.dist(embed(dutch), embed(finnish))
@@ -147,9 +146,8 @@ A feature with polarity 1 pulls a token towards positive. With 0 only the key ha
 <!-- code: tests/usage/test_vectors.py:polarity -->
 ```python
 def distance(polarity: float) -> float:
-    positive = Token.of("sentiment:positive")
-    feature = Feature(role=Token.of("role:has_property"), token=positive, polarity=polarity)
-    other = Token.of("sentiment:other", feature)
+    positive = Token(sentiment="positive")
+    other = Token(sentiment="other", features=Feature(positive, polarity=polarity))
     embed = random_embedder(positive, other)
     return torch.dist(embed(positive), embed(other)).item()
 
@@ -163,9 +161,9 @@ Features also help with a letter that never occurs in training. The model doesn'
 <!-- code: tests/usage/test_vectors.py:known -->
 ```python
 known = default_features()
-vocabulary = Vocabulary.of(Token.of(f"character:{x}", *known.features(Token.of(f"character:{x}"))) for x in "hello")
+vocabulary = Vocabulary.of(Token(character=x, features=known.features(Token(character=x))) for x in "hello")
 
-accented = Token.of("character:é")
+accented = Token(character="é")
 assert not vocabulary.knows(accented)
 assert any(vocabulary.knows(feature.token) for feature in known.features(accented))
 ```

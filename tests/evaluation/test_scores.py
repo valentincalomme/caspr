@@ -10,7 +10,7 @@ from caspr.data.pairs import Language
 from caspr.data.sick import NEGATIONS, read_sick
 from caspr.evaluation.scores import MostCommonAnswer, WordOverlap, accuracy
 
-YES, NO, MAYBE = Token.of("relation:entailment"), Token.of("relation:contradiction"), Token.of("relation:neutral")
+YES, NO, MAYBE = Token(relation="entailment"), Token(relation="contradiction"), Token(relation="neutral")
 PAIRS = (
     [(f"a {x} runs", f"a {x} runs") for x in "abc"]
     + [(f"a {x} runs", f"no {x} runs") for x in "abc"]

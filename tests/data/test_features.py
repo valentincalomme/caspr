@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from caspr.core.requests import Example, Request
-from caspr.core.tokens import Feature, Token
+from caspr.core.tokens import Feature, Key, Token, read_token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.entailment import NEUTRAL, entailment_request
 from caspr.data.features import (
@@ -32,18 +32,18 @@ LANGUAGES = """
 "family:germanic" = [{ role = "part_of", token = "family:indo_european" }]
 "sentiment:negative" = [{ role = "has_property", token = "sentiment:positive", polarity = -1 }]
 """
-DUTCH, GERMAN = Token.of("language:dutch"), Token.of("language:german")
-A, RUNS = Token.of("character:a"), entailment_request("a", "an", build=SegmentInput())
+DUTCH, GERMAN = Token(language="dutch"), Token(language="german")
+A, RUNS = Token(character="a"), entailment_request("a", "an", build=SegmentInput())
 
 
 def feature(role: str, text: str) -> Feature:
     """Write a feature on one line."""
-    return Feature(role=Token.of(f"role:{role}"), token=Token.of(text))
+    return Feature(role=Token(role=role), token=read_token(text))
 
 
 def declared(*pairs: tuple[str, str, str]) -> DeclaredFeatures:
     """A source from (token, role, token), with one feature per token."""
-    return DeclaredFeatures({Token.of(token): (feature(role, other),) for token, role, other in pairs})
+    return DeclaredFeatures({read_token(token): (feature(role, other),) for token, role, other in pairs})
 
 
 def everything(token: Token) -> Iterator[Token]:
@@ -68,8 +68,8 @@ def test_features_are_read_from_a_file(languages: DeclaredFeatures) -> None:
         ("role:has_property", "family:germanic", 1.0, 1.0),
         ("role:similar_to", "language:german", 1.0, 0.8),
     ]
-    assert languages.features(Token.of("sentiment:negative"))[0].polarity == -1
-    assert languages.features(Token.of("language:finnish")) == ()
+    assert languages.features(Token(sentiment="negative"))[0].polarity == -1
+    assert languages.features(Token(language="finnish")) == ()
 
 
 @pytest.mark.spec("FEATURES-19")
@@ -116,9 +116,9 @@ def test_a_shuffle_swaps_within_a_key(count: int, seed: int) -> None:
     )
     shuffled = shuffle_features(source, seed=seed)
     for key, property_key in (("language", "family"), ("character", "sound")):
-        given_to = [shuffled.features(Token(key=key, value=str(i)))[0].token for i in range(count)]
+        given_to = [shuffled.features(Key(key)(str(i)))[0].token for i in range(count)]
         assert all(token.value != str(i) for i, token in enumerate(given_to))
-        assert set(given_to) == {Token(key=property_key, value=str(i)) for i in range(count)}
+        assert set(given_to) == {Key(property_key)(str(i)) for i in range(count)}
 
 
 @pytest.mark.spec("FEATURES-5")
@@ -173,7 +173,7 @@ def loop_through_the_answer() -> FeatureSource:
     return DeclaredFeatures(
         {
             A: (feature("has_property", "language:dutch"), feature("part_of", "alphabet:dutch")),
-            Token.of("alphabet:dutch"): (feature("has_property", "language:dutch"), feature("is_a", "script:latin")),
+            Token(alphabet="dutch"): (feature("has_property", "language:dutch"), feature("is_a", "script:latin")),
             DUTCH: (feature("similar_to", "language:german"),),
         }
     )
@@ -195,9 +195,9 @@ def test_the_answer_is_not_in_the_input() -> None:
 def test_a_role_can_be_hidden_everywhere() -> None:
     """Asked for what a letter is part of, or what something is a kind of, that is not declared."""
     source = declared(("character:a", "is_a", "sound:vowel"), ("task:entailment", "is_a", "task:relation"))
-    source.table[Token.of("relation:neutral")] = (feature("has_property", "answer:open"),)
-    source.table[Token.of("answer:open")] = (feature("is_a", "answer:any"),)
-    request = Declare(source=source, levels=2, hidden_roles=frozenset({Token.of("role:is_a")})).request(RUNS)
+    source.table[Token(relation="neutral")] = (feature("has_property", "answer:open"),)
+    source.table[Token(answer="open")] = (feature("is_a", "answer:any"),)
+    request = Declare(source=source, levels=2, hidden_roles=frozenset({Token(role="is_a")})).request(RUNS)
     assert [str(token) for given in request.tokens() for token in everything(given)] == ["answer:open"]
 
 
@@ -212,7 +212,7 @@ def test_the_answer_stays_right() -> None:
 
 def properties(source: FeatureSource, text: str) -> dict[str, str]:
     """What a token has as properties, by key."""
-    return {f.token.key: f.token.value for f in source.features(Token.of(text)) if f.role.value == "has_property"}
+    return {f.token.key: f.token.value for f in source.features(read_token(text)) if f.role.value == "has_property"}
 
 
 @pytest.mark.spec("FEATURES-12")

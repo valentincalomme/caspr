@@ -9,25 +9,25 @@ from hypothesis import strategies as st
 from torch import Tensor
 
 from caspr.core.requests import Input, PlacedToken, Request
-from caspr.core.tokens import Feature, Token
+from caspr.core.tokens import Feature, Key, Token, read_token
 from caspr.core.vocabulary import Symbol, Vocabulary
 from caspr.model.batch import TokenIds, make_batch
 from caspr.model.identity import IdentityMerge
 from caspr.model.merge import GatedMerge, LearnedGates
 
 SIZE = 16
-GERMAN, ENGLISH, LATIN = (Token.of(text) for text in ("language:german", "language:english", "script:latin"))
-GERMANIC, INDO_EUROPEAN = Token.of("family:germanic"), Token.of("family:indo_european")
+GERMAN, ENGLISH, LATIN = (read_token(text) for text in ("language:german", "language:english", "script:latin"))
+GERMANIC, INDO_EUROPEAN = Token(family="germanic"), Token(family="indo_european")
 
 
 def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1.0) -> Feature:
     """Write a feature on one line."""
-    return Feature(role=Token.of(f"role:{role}"), token=token, polarity=polarity, weight=weight)
+    return Feature(role=Token(role=role), token=token, polarity=polarity, weight=weight)
 
 
 def dutch(*features: Feature) -> Token:
     """The token of the worked example, with these features."""
-    return Token.of("language:dutch", *features)
+    return Token(language="dutch", features=features)
 
 
 VOCABULARY = Vocabulary.of(
@@ -88,8 +88,8 @@ def test_the_worked_example_of_the_thesis() -> None:
 
     merge = GatedMerge(symbols=len(vocabulary), size=4, gates=given_gates)
     for symbol, vector in numbers.items():
-        token_of_symbol = Token(key=symbol.key, value=symbol.name)
-        number = vocabulary.key(Token(key=symbol.name, value="x")) if symbol.key == "concept" else None
+        token_of_symbol = Key(symbol.key)(symbol.name)
+        number = vocabulary.key(Key(symbol.name)("x")) if symbol.key == "concept" else None
         row = vocabulary.value(token_of_symbol) if number is None else number
         merge.embedding.weight.data[row] = torch.tensor(vector)
     vector = merge(ids(token, vocabulary=vocabulary))[0, 0]
@@ -191,10 +191,10 @@ def test_gates_see_kinds_only() -> None:
     merge = GatedMerge(symbols=len(VOCABULARY), size=SIZE, gates=watched)
     for token in (
         dutch(feature("similar_to", GERMAN)),
-        Token.of("language:english", feature("similar_to", dutch(), polarity=-1)),
+        Token(language="english", features=feature("similar_to", dutch(), polarity=-1)),
         dutch(feature("part_of", GERMAN)),
         dutch(feature("similar_to", LATIN)),
-        Token.of("script:latin", feature("similar_to", GERMAN)),
+        Token(script="latin", features=feature("similar_to", GERMAN)),
     ):
         merge(ids(token))
     assert torch.equal(seen[0], seen[1])
@@ -237,7 +237,7 @@ def by_recursion(merge: GatedMerge, token: Token) -> Tensor:
 @given(first=FEATURES, second=FEATURES)
 def test_features_are_embedded_like_the_token_itself(first: Sequence[Feature], second: Sequence[Feature]) -> None:
     """The merge gives what plain recursion gives, whatever else is in the batch."""
-    family = Token.of("family:germanic", *first)
+    family = Token(family="germanic", features=first)
     deep, flat = dutch(feature("has_property", family), *second), dutch(*second)
     vectors = merged(deep, flat, GERMAN)
     for vector, token in zip(vectors, (deep, flat, GERMAN), strict=True):
@@ -250,8 +250,8 @@ def test_a_deep_fact_reaches_the_token() -> None:
     """What is known about Indo-European changes the vector of Dutch, three features away."""
 
     def token(*known: Feature) -> Token:
-        root = Token.of("family:indo_european", *known)
-        return dutch(feature("has_property", Token.of("family:germanic", feature("part_of", root))))
+        root = Token(family="indo_european", features=known)
+        return dutch(feature("has_property", Token(family="germanic", features=feature("part_of", root))))
 
     assert not same(merged(token()), merged(token(feature("has_property", LATIN))))
 
@@ -259,7 +259,7 @@ def test_a_deep_fact_reaches_the_token() -> None:
 @pytest.mark.spec("MERGE-11")
 def test_a_loop_that_was_cut_off_is_no_problem() -> None:
     """Dutch is similar to German, which is similar to Dutch."""
-    german = Token.of("language:german", feature("similar_to", dutch(feature("similar_to", GERMAN))))
+    german = Token(language="german", features=feature("similar_to", dutch(feature("similar_to", GERMAN))))
     vectors = merged(dutch(feature("similar_to", german)), german)
     assert vectors.isfinite().all()
     assert not same(vectors[0], vectors[1])
@@ -275,5 +275,5 @@ def test_gradients_reach_everything() -> None:
     assert gates.linear.weight.grad.abs().sum() > 0
     assert merge.embedding.weight.grad is not None
     touched = merge.embedding.weight.grad.abs().sum(dim=-1) > 0
-    symbols = [VOCABULARY.value(token) for token in (dutch(), GERMAN, LATIN, Token.of("role:similar_to"))]
+    symbols = [VOCABULARY.value(token) for token in (dutch(), GERMAN, LATIN, Token(role="similar_to"))]
     assert touched[symbols].all()

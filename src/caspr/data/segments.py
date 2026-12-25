@@ -42,7 +42,7 @@ class SegmentInput:
         for segment in segments:
             start = len(characters)
             for position, character in enumerate(segment.text, start):
-                token = Token(key="character", value=character)
+                token = Token(character=character)
                 characters.append(PlacedToken(token=token, start=position, end=position + 1))
             spans.append(PlacedToken(token=segment.token, start=start, end=len(characters)))
         return Input(tokens=(*characters, *spans))

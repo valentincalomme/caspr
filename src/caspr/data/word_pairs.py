@@ -13,8 +13,8 @@ from caspr.core.requests import Example, PlacedToken, Request
 from caspr.core.tokens import Token
 from caspr.data.segments import InputBuilder, Segment
 
-FIRST, SECOND = Token.of("segment:first"), Token.of("segment:second")
-YES, NO = Token.of("answer:yes"), Token.of("answer:no")
+FIRST, SECOND = Token(segment="first"), Token(segment="second")
+YES, NO = Token(answer="yes"), Token(answer="no")
 
 # What the second word is to the first. "distant" shares a broader concept, but not directly
 type Link = Literal["same", "broader", "narrower", "sibling", "distant", "none"]
@@ -124,23 +124,23 @@ class Relation:
         return not self.between_languages or first.language != second.language
 
 
-IS_A, MEANS = Token.of("role:is_a"), Token.of("role:means")
+IS_A, MEANS = Token(role="is_a"), Token(role="means")
 TRANSLATION = Relation(
-    task=Token.of("task:translation"),
+    task=Token(task="translation"),
     yes=frozenset({"same"}),
     hard=frozenset({"sibling"}),
     between_languages=True,
     given_away_by=frozenset({MEANS}),
 )
 SAME_KIND = Relation(
-    task=Token.of("task:same_kind"),
+    task=Token(task="same_kind"),
     yes=frozenset({"same", "sibling"}),
     hard=frozenset({"broader", "narrower"}),
     unclear=frozenset({"distant"}),
     given_away_by=frozenset({IS_A}),
 )
 KIND_OF = Relation(
-    task=Token.of("task:is_a"),
+    task=Token(task="is_a"),
     yes=frozenset({"broader"}),
     hard=frozenset({"narrower"}),
     given_away_by=frozenset({IS_A}),

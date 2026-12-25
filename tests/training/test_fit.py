@@ -94,7 +94,7 @@ def training_on(
 def named(language: str) -> Example:
     """The first of the ten pairs, with a language as one more token on the text."""
     request = EXAMPLES[0].request
-    language_token = PlacedToken(token=Token.of(f"language:{language}"), start=0, end=request.input.length)
+    language_token = PlacedToken(token=Token(language=language), start=0, end=request.input.length)
     placed = Input(tokens=(*request.input.tokens, language_token))
     return replace(EXAMPLES[0], request=replace(request, input=placed))
 
@@ -108,7 +108,7 @@ def vocabulary_with(*languages: str) -> Vocabulary:
 def test_something_new_gets_its_own_row_after_one_example() -> None:
     """Spanish starts from an unknown language that already learned from this example. After that it learns itself."""
     vocabulary = vocabulary_with("dutch", "french")
-    dutch, spanish = Token.of("language:dutch"), Token.of("language:spanish")
+    dutch, spanish = Token(language="dutch"), Token(language="spanish")
     training = training_on([named("spanish")], vocabulary, rounds=3)
     start = table_of(training.model)
     as_unknown = TokenEmbedder(merge=training.model.merge, vocabulary=vocabulary)(spanish).detach()
@@ -137,7 +137,7 @@ def test_what_is_unknown_is_the_average_of_what_is_known() -> None:
     start = table_of(training.model)
     training.run()
     table = table_of(training.model)
-    known = [vocabulary.value(Token.of(f"language:{name}")) for name in ("dutch", "french", "spanish")]
+    known = [vocabulary.value(Token(language=name)) for name in ("dutch", "french", "spanish")]
     torch.testing.assert_close(table[rows[unknown_symbol("language")]], table[known].mean(dim=0))
     assert table[rows[unknown_symbol("weather")]].equal(start[rows[unknown_symbol("weather")]])
 

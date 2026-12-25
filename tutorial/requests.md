@@ -18,7 +18,7 @@ Every character becomes a token, and a **segment** is a token that covers a whol
 <!-- code: tests/usage/test_requests.py:segments -->
 ```python
 build = SegmentInput()
-text = build([Segment(token=Token.of("segment:greeting"), text="hi")])
+text = build([Segment(token=Token(segment="greeting"), text="hi")])
 
 assert [(str(placed.token), placed.start, placed.end) for placed in text.tokens] == [
     ("character:h", 0, 1),
@@ -33,14 +33,14 @@ You can also place the tokens yourself. This gives the same input:
 ```python
 text = Input(
     tokens=(
-        PlacedToken(token=Token.of("character:h"), start=0, end=1),
-        PlacedToken(token=Token.of("character:i"), start=1, end=2),
-        PlacedToken(token=Token.of("segment:greeting"), start=0, end=2),
+        PlacedToken(token=Token(character="h"), start=0, end=1),
+        PlacedToken(token=Token(character="i"), start=1, end=2),
+        PlacedToken(token=Token(segment="greeting"), start=0, end=2),
     )
 )
 
 assert text.length == 2
-assert text == SegmentInput()([Segment(token=Token.of("segment:greeting"), text="hi")])
+assert text == SegmentInput()([Segment(token=Token(segment="greeting"), text="hi")])
 ```
 
 With two texts, the second one goes on where the first one ends. The segments say which is which.
@@ -49,8 +49,8 @@ With two texts, the second one goes on where the first one ends. The segments sa
 ```python
 text = SegmentInput()(
     [
-        Segment(token=Token.of("segment:premise"), text="a dog runs"),
-        Segment(token=Token.of("segment:hypothesis"), text="an animal runs"),
+        Segment(token=Token(segment="premise"), text="a dog runs"),
+        Segment(token=Token(segment="hypothesis"), text="an animal runs"),
     ]
 )
 
@@ -65,11 +65,11 @@ A **task** is a token on the text. Its start and end say what it is about, here 
 
 <!-- code: tests/usage/test_requests.py:request -->
 ```python
-text = SegmentInput()([Segment(token=Token.of("segment:review"), text="what a lovely film")])
+text = SegmentInput()([Segment(token=Token(segment="review"), text="what a lovely film")])
 request = Request(
     input=text,
-    task=PlacedToken(token=Token.of("task:sentiment"), start=0, end=text.length),
-    candidates=(Token.of("sentiment:positive"), Token.of("sentiment:negative")),
+    task=PlacedToken(token=Token(task="sentiment"), start=0, end=text.length),
+    candidates=(Token(sentiment="positive"), Token(sentiment="negative")),
 )
 ```
 
@@ -77,12 +77,12 @@ The task doesn't have to cover everything. This one is only about "bad sound", f
 
 <!-- code: tests/usage/test_requests.py:part -->
 ```python
-text = SegmentInput()([Segment(token=Token.of("segment:review"), text="nice film, bad sound")])
-about_the_sound = PlacedToken(token=Token.of("task:sentiment"), start=11, end=20)
+text = SegmentInput()([Segment(token=Token(segment="review"), text="nice film, bad sound")])
+about_the_sound = PlacedToken(token=Token(task="sentiment"), start=11, end=20)
 request = Request(
     input=text,
     task=about_the_sound,
-    candidates=(Token.of("sentiment:positive"), Token.of("sentiment:negative")),
+    candidates=(Token(sentiment="positive"), Token(sentiment="negative")),
 )
 ```
 
@@ -94,7 +94,7 @@ An **example** is a request with its answer. That is what a model learns from.
 
 <!-- code: tests/usage/test_requests.py:example -->
 ```python
-example = Example(request=request, answer=Token.of("sentiment:positive"))
+example = Example(request=request, answer=Token(sentiment="positive"))
 ```
 
 The answer has to be one of the candidates.
@@ -102,7 +102,7 @@ The answer has to be one of the candidates.
 <!-- code: tests/usage/test_requests.py:mistake -->
 ```python
 with pytest.raises(ValueError, match="the answer 'relation:maybe' is not one of the candidates"):
-    Example(request=request, answer=Token.of("relation:maybe"))
+    Example(request=request, answer=Token(relation="maybe"))
 ```
 
 ## Entailment
@@ -150,11 +150,11 @@ If a task asks whether a letter is a vowel, the input must not say so. `Declare`
 
 <!-- code: tests/usage/test_requests.py:hidden -->
 ```python
-text = SegmentInput()([Segment(token=Token.of("segment:word"), text="é")])
+text = SegmentInput()([Segment(token=Token(segment="word"), text="é")])
 request = Request(
     input=text,
-    task=PlacedToken(token=Token.of("task:sound"), start=0, end=1),
-    candidates=(Token.of("sound:vowel"), Token.of("sound:consonant")),
+    task=PlacedToken(token=Token(task="sound"), start=0, end=1),
+    candidates=(Token(sound="vowel"), Token(sound="consonant")),
 )
 declared = Declare(levels=1).request(request)
 
