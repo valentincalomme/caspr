@@ -36,7 +36,7 @@ Next to this: build stages 1 and 2 of the real code (`docs/implementation.md`, s
 
 | Question | Options or proposal | Decides |
 |---|---|---|
-| Second task for RQ1, next to NLI | Proposal: intents in MASSIVE | Experiment A |
+| Second task for RQ1, next to NLI | Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features | Experiment A |
 | Are the three depths of evidence and the order of experiments right? | `docs/experiments.md`, section 4 | The whole plan |
 | Is "a dog runs" the running example? | It is used everywhere, but not confirmed | Paper, figures and slides |
 | Which graphics card, and how fast? | Run `pilot/pilot.py --speed` | Size of the models |

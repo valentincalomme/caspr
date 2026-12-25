@@ -31,24 +31,7 @@ Stage 1 needs a choice for the margin.
 
 **Pilot.** `pilot/pilot.py` is one file that trains a small model on SICK, without features, and measures the speed of the machine. It shows what stage 1 and 2 have to do, not how the code should look. The real code should replace it as soon as possible, and then it is deleted (Settled, 25 December 2026). That is when stage 2 can train on SICK and measure the speed.
 
-**Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in the experiments doc, section 8.
-- `positions.py`: start and end against the alternatives.
-- `query.py`: ways to combine the task and the anchor.
-- `fusion.py`: ways to merge key, value and features.
-- `spans.py`: whether words have to be declared to ask about them. Uses the attention code in `query.py`.
-- `dropout.py`: leaving out groups of features during training. Uses the model in `groups.py`.
-- `sampling.py`: whether adaptive mixing of tasks helps, and with which signal.
-- `generate.py`: all at once, in rounds, or one character at a time.
-- `combine.py`: whether two expectations combine without being trained together.
-- `spectrum.py`: sentiment as one feature from -1 to 1.
-- `negation.py`: whether "not" is needed in a question, and in which form.
-- `amount.py`: whether features matter less with more data. Uses the model in `fusion.py`.
-- `identity.py`: how key and value form the identity.
-- `depth.py`: how many levels of features.
-- `groups.py`: grouping by role and key, with a gate per group.
-- `roles.py`: ways for a role to reach the merged vector.
-- `feature_count.py`: whether many features drown a token's own value.
-- `placeholders.py`: how long a placeholder should be. Uses the attention code in `query.py`.
+**Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in the experiments doc, section 8, with what each one tests.
 - Now they hold a small copy of the attention code. Once the real model exists, they should import it, so that they test what we use.
 
 ## 2. Principles
