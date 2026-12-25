@@ -1,7 +1,8 @@
 """Tests of training, on ten made-up pairs and a tiny model."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 import pytest
 import torch
@@ -35,13 +36,14 @@ def tiny_model(*, dropout: float = 0.0) -> CasprModel:
     )
 
 
-def train(
+def train(  # noqa: PLR0913, everything that a test changes
     model: CasprModel,
     *rules: StopRule,
     rounds: int = 2,
     seed: int = 0,
     objective: Objective = HINGE,
     on_round: OnRound = lambda _: None,
+    checkpoint: Path | None = None,
 ) -> Outcome:
     """Train on the ten pairs, in batches of four."""
     return fit(
@@ -53,6 +55,7 @@ def train(
         rules=rules,
         settings=FitSettings(rounds=rounds, seed=seed, learning_rate=1e-3, weight_decay=0.05),
         on_round=on_round,
+        checkpoint=checkpoint,
     )
 
 
@@ -175,3 +178,39 @@ def test_the_learning_rate_rises_and_falls() -> None:
 def test_very_short_training_has_a_learning_rate_too(steps: int) -> None:
     """No division by zero, and never a step without learning."""
     assert all(0 < rate_at(step, steps=steps) <= 1 for step in range(steps))
+
+
+class BrokenOffError(Exception):
+    """Stands in for a laptop that is switched off."""
+
+
+@pytest.mark.spec("FIT-10")
+@pytest.mark.parametrize("broken_off_after", [1, 3])
+def test_going_on_gives_the_same_weights_as_not_stopping(tmp_path: Path, broken_off_after: int) -> None:
+    """With dropout, because that needs the right random numbers in every round."""
+
+    def break_off(number: int) -> None:
+        if number == broken_off_after:
+            raise BrokenOffError
+
+    unbroken, first, second = (tiny_model(dropout=0.2) for _ in range(3))
+    expected = train(unbroken, rounds=5)
+    checkpoint = tmp_path / "run.ckpt"
+    with pytest.raises(BrokenOffError):
+        train(first, rounds=5, checkpoint=checkpoint, on_round=break_off)
+    seen: list[int] = []
+    outcome = train(second, rounds=5, checkpoint=checkpoint, on_round=seen.append)
+    assert seen == list(range(broken_off_after, 6))
+    assert weights(second).equal(weights(unbroken))
+    assert replace(outcome.progress, hours=0) == replace(expected.progress, hours=0)
+    assert outcome.progress.hours > 0
+
+
+@pytest.mark.spec("FIT-11")
+@pytest.mark.parametrize("rules", [[], [MaxExamples(limit=1)]])
+def test_a_finished_run_does_not_go_on(tmp_path: Path, rules: list[StopRule]) -> None:
+    """Whether it ended with the last round or for another reason."""
+    first, second = tiny_model(), tiny_model()
+    expected = train(first, *rules, checkpoint=tmp_path / "run.ckpt")
+    assert train(second, *rules, checkpoint=tmp_path / "run.ckpt") == expected
+    assert weights(second).equal(weights(first))

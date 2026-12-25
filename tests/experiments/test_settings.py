@@ -1,0 +1,77 @@
+"""Tests of reading experiments from files."""
+
+from pathlib import Path
+
+import pytest
+
+from caspr.experiments.settings import Experiment, GatedSettings, LimitSettings, read_experiment
+
+ROOT = Path(__file__).resolve().parents[2]
+SICK = (ROOT / "experiments" / "sick.toml").read_text(encoding="utf-8")
+
+
+def read(folder: Path, text: str) -> Experiment:
+    """Read an experiment from this text."""
+    (folder / "test.toml").write_text(text, encoding="utf-8")
+    return read_experiment(folder / "test.toml")
+
+
+@pytest.mark.spec("SETTINGS-5", "SETTINGS-6")
+@pytest.mark.parametrize("path", sorted((ROOT / "experiments").glob("*.toml")), ids=lambda path: path.stem)
+def test_every_experiment_can_be_read(path: Path) -> None:
+    """The name is that of the file, so that its records can be found."""
+    assert read_experiment(path).name == path.stem
+
+
+@pytest.mark.spec("SETTINGS-3")
+def test_every_combination_is_a_run(tmp_path: Path) -> None:
+    """The last list changes fastest. Settings in a table are varied in a table as well."""
+    text = SICK.replace("seed = [0]", "seed = [0, 1]\nmodel.dropout = [0, 0.5]").replace("dropout = 0.2\n", "")
+    experiment = read(tmp_path, text)
+    assert experiment.varied == ("seed", "model.dropout")
+    assert [(run.seed, run.model.dropout) for run in experiment.runs] == [(0, 0.0), (0, 0.5), (1, 0.0), (1, 0.5)]
+
+
+@pytest.mark.spec("SETTINGS-3")
+def test_a_whole_part_can_be_varied(tmp_path: Path) -> None:
+    """A merge with a setting of its own next to one without."""
+    text = SICK.replace('[model.merge]\nkind = "identity"', "").replace(
+        "seed = [0]", 'seed = [0]\nmodel.merge = [{ kind = "identity" }, { kind = "gated", levels = 2 }]'
+    )
+    assert read(tmp_path, text).runs[1].model.merge == GatedSettings(kind="gated", levels=2)
+
+
+def test_several_rules_can_end_a_run(tmp_path: Path) -> None:
+    """They keep the order of the file, because the first one that applies is the reason."""
+    text = SICK.replace("[vary]", '[[stop]]\nkind = "hours"\nlimit = 2\n\n[vary]')
+    assert read(tmp_path, text).runs[0].stop[1] == LimitSettings(kind="hours", limit=2.0)
+
+
+@pytest.mark.spec("SETTINGS-1", "SETTINGS-2", "SETTINGS-4", "SETTINGS-5")
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        ("dropout = 0.2\n", "", r"missing: runs\[0\]\.model\.dropout"),
+        ("dropout =", "drop_out = 0.1\ndropout =", r"unknown: runs\[0\]\.model\.drop_out"),
+        ('answers = "nothing"\n', "", "missing: answers"),
+        ('depth = "short"', 'depth = "tiny"', "depth has to be one of 'full', 'medium', 'short', got 'tiny'"),
+        ("size = 128", "size = 128.0", r"model\.size has to be of type int, got 128\.0"),
+        ("size = 128", "size = true", r"model\.size has to be of type int, got True"),
+        ("dropout = 0.2", 'dropout = "high"', r"model\.dropout has to be of type float, got 'high'"),
+        ('kind = "identity"', 'kind = "r-gcn"', r"model\.merge has to be of a kind: 'identity', 'gated'"),
+        ("[[stop]]", "[stop]", r"stop has to be a list"),
+        ("[data]", "[[data]]", r"data has to be a table"),
+        ("seed = [0]", "seed = 0", r"vary\.seed needs a list of different values, got 0"),
+        ("seed = [0]", "seed = []", r"vary\.seed needs a list"),
+        ("seed = [0]", "seed = [1, 1]", r"vary\.seed needs a list"),
+        ("seed = [0]", "seed = [0]\nmodel.size = [8]", "'size' is varied, so it can't have a fixed value as well"),
+        ("seed = [0]", "", r"missing: runs\[0\]\.seed"),
+        ("[data]", "[data", "test.toml: "),
+    ],
+)
+def test_a_mistake_in_the_file_is_an_error(tmp_path: Path, old: str, new: str, problem: str) -> None:
+    """The message names the file, the place and what is wrong."""
+    assert old in SICK
+    with pytest.raises(ValueError, match=problem) as error:
+        read(tmp_path, SICK.replace(old, new))
+    assert "test.toml" in str(error.value)

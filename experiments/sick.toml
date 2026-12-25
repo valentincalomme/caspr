@@ -1,0 +1,32 @@
+# One small model on SICK, without features. The first look, and the numbers are not tuned.
+name = "sick"
+answers = "nothing"
+depth = "short"
+
+[data]
+language = "en"
+segments = "all"        # "last" hides the first sentence, as a control
+
+[model]
+size = 128
+layers = 4
+reader_layers = 2
+heads = 4
+dropout = 0.2
+
+[model.merge]
+kind = "identity"       # or "gated", with levels
+
+[training]
+rounds = 100
+batch_size = 32
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.2
+look_every = 5          # rounds between two looks at the development pairs
+
+[[stop]]
+kind = "nothing left to learn"
+
+[vary]
+seed = [0]

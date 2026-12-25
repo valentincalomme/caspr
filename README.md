@@ -12,6 +12,7 @@
 | `specs/` | What each part of the code promises, linked to its tests and to the thesis |
 | `literature/` | All sources, and what they say that matters here |
 | `paper/` | The text of the thesis, one file per section, with its figures |
+| `experiments/` | One settings file per experiment |
 | `design_checks/` | Small experiments on made-up data, one per design decision |
 | `slides/` | The scripts behind the storyline deck and the figures |
 
@@ -24,7 +25,9 @@ uv run python -m caspr.experiments.first_prediction              # learns ten ma
 uv run pytest                                                     # all tests, with coverage
 uv run ruff check && uv run mypy                                  # lint and types
 uv run python -m caspr.experiments.speed                          # which graphics card, and how fast
-uv run python -m caspr.experiments.sick --rounds 100              # one run on SICK, next to the score to beat
+uv run python -m caspr.experiments.run experiments/sick.toml      # all runs of an experiment, then the table. Can be broken off and started again
+uv run python -m caspr.experiments.table experiments/sick.toml    # only the table, from the recorded runs
+uv run mlflow ui --backend-store-uri sqlite:///runs/runs.db       # look at the recorded runs in a browser
 CASPR_SICK=<path of the file> uv run pytest                       # also checks SICK itself. The file is in data/raw after a run
 uv run --with torch design_checks/groups.py                       # one design check
 python specs/check_specs.py                                       # specs, and whether tests, code and thesis match them

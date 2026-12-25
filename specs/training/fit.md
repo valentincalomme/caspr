@@ -21,9 +21,12 @@ Trains a model on examples until a rule ends it. Lightning does the work, and no
 - **FIT-7** There is always a last round, so training ends even if some loss never goes away.
 - **FIT-8** Every example counts equally within a batch.
 - **FIT-9** The learning rate rises evenly in the first tenth of all steps, and then falls to zero along a cosine.
+- **FIT-10** With a checkpoint, a run that was broken off goes on from its last finished round, and ends with exactly the same weights and progress as one that was not, on the same machine. Only the hours differ.
+- **FIT-11** A run that had already ended doesn't train any further when it is started again.
 
 ## Not included
-- Going on after a stop (issue 17), several tasks (issue 19), and recording runs (issue 16).
+- Several tasks (issue 19).
+- Recording runs: `specs/tracking/tracker.md`.
 
 ## Open questions
 - The learning rate (FIT-9) depends on the last round. A run that stops earlier for another reason stops at a higher learning rate. Is that fine for experiment B, where runs stop for different reasons?
