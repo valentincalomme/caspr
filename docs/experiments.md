@@ -293,7 +293,7 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 
 | Step | What | Why here |
 |---|---|---|
-| 1 | First runs on SICK (`caspr.experiments.sick`), first alone, then with word pairs, then with features. Goal: clearly above 74.5% | Shows whether the task is learnable at this size |
+| 1 | First runs on SICK (`experiments/sick.toml`), first alone, then with word pairs, then with features. Goal: clearly above 74.5% | Shows whether the task is learnable at this size |
 | 2 | Our merge against R-GCN | Everything after it uses the winner |
 | 3 | RQ1, full | The heart of the thesis |
 | 4 | RQ3 and RQ4 | They reuse the models of step 3 |
@@ -311,7 +311,7 @@ On a processor without a graphics card, so short: a model of 1.2M parameters, ch
 | Always the most common label | 56.9 | 56.5 |
 | Pilot model, second sentence only, 14 rounds | 57.8 | |
 | Pilot model, both sentences, 12 rounds, best round on development | 58.8 | |
-| Library model (`caspr.experiments.sick`), both sentences, 12 rounds, weights at the end | 58.0 | 60.3 |
+| Library model (`caspr.experiments`), both sentences, 12 rounds, weights at the end | 58.0 | 60.3 |
 | **Counting shared words and negations, no neural network** | 74.5 (Dutch 73.8) | 74.5 (Dutch 73.3) |
 
 - **We use the split by sentence (Settled, 25 December).** A sentence is only in one split. In the official one, 4,787 of the 4,906 test pairs have a sentence that is also in training. Ours has 4,442 pairs for training, 493 for development and 4,905 for testing, and no pair is left out. How: `specs/data/sick.md`.

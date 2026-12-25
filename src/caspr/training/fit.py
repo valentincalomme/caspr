@@ -8,11 +8,13 @@ import math
 import time
 import warnings
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
-from typing import override
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from typing import Any, override
 
 import torch
 from lightning import LightningModule, Trainer
+from lightning.pytorch.callbacks import ModelCheckpoint
 from lightning.pytorch.utilities.types import OptimizerLRSchedulerConfig
 from torch import Tensor
 from torch.utils.data import DataLoader
@@ -77,8 +79,13 @@ def fit(  # noqa: PLR0913, these are the parts that experiments exchange
     rules: Sequence[StopRule],
     settings: FitSettings,
     on_round: OnRound = lambda _: None,
+    checkpoint: Path | None = None,
 ) -> Outcome:
-    """Train the model in place. `on_round` is called after every round, with its number, counting from 1."""
+    """Train the model in place.
+
+    `on_round` is called after every round, with its number, counting from 1. With a checkpoint, everything is saved
+    there after every round, and if the file is there already, training goes on from it.
+    """
     training = _Training(model, examples, vocabulary, objective, rounds, rules, settings, on_round)
     logging.getLogger("lightning.pytorch").setLevel(logging.WARNING)  # no tips and announcements
     trainer = Trainer(
@@ -88,7 +95,8 @@ def fit(  # noqa: PLR0913, these are the parts that experiments exchange
         precision="16-mixed" if torch.cuda.is_available() else "32-true",
         devices=1,
         logger=False,
-        enable_checkpointing=False,
+        enable_checkpointing=checkpoint is not None,
+        callbacks=[] if checkpoint is None else [_after_every_round(checkpoint)],
         enable_progress_bar=False,
         enable_model_summary=False,
     )
@@ -97,7 +105,8 @@ def fit(  # noqa: PLR0913, these are the parts that experiments exchange
         warnings.filterwarnings("ignore", message=".*does not have many workers.*")
         # Lightning 2.6.6 still uses something that PyTorch 2.16 wants to remove
         warnings.filterwarnings("ignore", message=".*LeafSpec.*", category=FutureWarning)
-        trainer.fit(training)
+        warnings.filterwarnings("ignore", message=".*Checkpoint directory .* exists and is not empty.*")
+        trainer.fit(training, ckpt_path=checkpoint if checkpoint is not None and checkpoint.exists() else None)
     return Outcome(reason=training.reason or "rounds", progress=training.progress)
 
 
@@ -107,6 +116,16 @@ def rate_at(step: int, *, steps: int) -> float:
     if step < up:
         return (step + 1) / up
     return (1 + math.cos(math.pi * (step - up) / max(1, steps - up))) / 2
+
+
+def _after_every_round(checkpoint: Path) -> ModelCheckpoint:
+    return ModelCheckpoint(
+        dirpath=checkpoint.parent,
+        filename=checkpoint.stem,
+        every_n_epochs=1,
+        save_on_train_epoch_end=True,
+        enable_version_counter=False,  # overwrite the one of the round before
+    )
 
 
 class _Training(LightningModule):
@@ -133,6 +152,7 @@ class _Training(LightningModule):
         self._settings = settings
         self._on_round = on_round
         self._started = time.monotonic()
+        self._hours_before = 0.0  # in earlier parts of the same run
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first
 
     @override
@@ -173,7 +193,7 @@ class _Training(LightningModule):
             steps=self.progress.steps + 1,
             examples=self.progress.examples + len(batch.answers),
             characters=self.progress.characters + batch.characters,
-            hours=(time.monotonic() - self._started) / 3600,
+            hours=self._hours_before + (time.monotonic() - self._started) / 3600,
         )
         self._stop_if_needed()
 
@@ -183,6 +203,26 @@ class _Training(LightningModule):
             self.progress = replace(self.progress, loss_left=self._loss_left())
             self._stop_if_needed()
         self._on_round(self.current_epoch + 1)
+
+    @override
+    def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+        checkpoint["caspr"] = {
+            "progress": asdict(self.progress),
+            "reason": self.reason,
+            "suspects": list(self._suspects),
+        }
+
+    @override
+    def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
+        saved = checkpoint["caspr"]
+        self.progress = Progress(**saved["progress"])
+        self.reason = saved["reason"]
+        self._suspects = saved["suspects"]
+        self._hours_before = self.progress.hours
+
+    @override
+    def on_fit_start(self) -> None:
+        self.trainer.should_stop = self.reason is not None  # a run that had already ended doesn't go on
 
     def _stop_if_needed(self) -> None:
         self.reason = first_reason(self._rules, self.progress)

@@ -237,6 +237,8 @@ watch_from = 640       # tasks with fewer training examples are not watched
 
 ### 8.4 Runs that can be tracked and repeated
 
+**Built,** except for the plan of the sampler, varying the tasks, features and the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
+
 An experiment is one file. It names what it varies, and every combination becomes one run:
 
 ```toml

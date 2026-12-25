@@ -16,6 +16,7 @@ ALLOWED = {
     "objective": {"torch"},
     "evaluation": {"caspr.core", "torch"},
     "training": {"caspr.core", "caspr.model", "caspr.objective", "torch", "lightning"},
+    "tracking": {"mlflow"},
     "experiments": {
         "caspr.core",
         "caspr.data",
@@ -23,6 +24,7 @@ ALLOWED = {
         "caspr.objective",
         "caspr.evaluation",
         "caspr.training",
+        "caspr.tracking",
         "torch",
     },
 }

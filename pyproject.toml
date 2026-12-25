@@ -8,6 +8,7 @@ readme = "README.md"
 requires-python = ">=3.15"
 dependencies = [
     "lightning>=2.6.6",
+    "mlflow>=3.19.0",
     "torch>=2.16.0",
 ]
 
@@ -42,6 +43,8 @@ fail_under = 100
 files = ["src", "tests"]
 exclude = ["tests/specs"]
 strict = true
+mypy_path = "src"
+explicit_package_bases = true  # two folders of tests may use the same file name
 warn_unreachable = true
 untyped_calls_exclude = ["torch"]
 enable_error_code = ["deprecated", "exhaustive-match", "explicit-override", "possibly-undefined", "redundant-expr", "truthy-bool"]
