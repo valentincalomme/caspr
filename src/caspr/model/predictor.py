@@ -3,7 +3,8 @@
 Spec: specs/model/predictor.md
 """
 
-from collections.abc import Mapping
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import torch
@@ -37,10 +38,22 @@ class Predictor:
 
     def predict(self, request: Request) -> Prediction:
         """Compare the projection with every candidate, without dropout."""
-        batch = make_batch([request], self._vocabulary)
+        return self.predict_all([request])[0]
+
+    def predict_all(self, requests: Sequence[Request], *, batch_size: int = 256) -> list[Prediction]:
+        """Predict many requests, in their order. Those of similar length go together, which is faster."""
+        order = sorted(range(len(requests)), key=lambda position: requests[position].input.length)
+        predictions: dict[int, Prediction] = {}
+        device = next(self._model.parameters()).device
         training = self._model.training
         self._model.eval()
         with torch.no_grad():
-            distances = self._model(batch)[0].tolist()
+            for start in range(0, len(order), batch_size):
+                positions = order[start : start + batch_size]
+                batch = make_batch([requests[position] for position in positions], self._vocabulary).to(device)
+                for position, distances in zip(positions, self._model(batch).tolist(), strict=True):
+                    named = zip(batch.candidate_tokens, distances, strict=True)
+                    asked = {token: distance for token, distance in named if distance < math.inf}
+                    predictions[position] = Prediction(distances=asked)
         self._model.train(training)
-        return Prediction(distances=dict(zip(batch.candidate_tokens, distances, strict=True)))
+        return [predictions[position] for position in range(len(requests))]

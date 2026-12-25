@@ -21,6 +21,10 @@ class TokenIds:
     keys: Tensor
     values: Tensor
 
+    def to(self, device: torch.device) -> TokenIds:
+        """Copy the tensors to a device."""
+        return TokenIds(keys=self.keys.to(device), values=self.values.to(device))
+
 
 @dataclass(frozen=True, kw_only=True)
 class Places:
@@ -29,6 +33,10 @@ class Places:
     starts: Tensor
     ends: Tensor
     present: Tensor
+
+    def to(self, device: torch.device) -> Places:
+        """Copy the tensors to a device."""
+        return Places(starts=self.starts.to(device), ends=self.ends.to(device), present=self.present.to(device))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -42,6 +50,18 @@ class Batch:
     candidates: TokenIds
     allowed: Tensor
     candidate_tokens: tuple[Token, ...]
+
+    def to(self, device: torch.device) -> Batch:
+        """Copy the tensors to a device."""
+        return Batch(
+            inputs=self.inputs.to(device),
+            input_places=self.input_places.to(device),
+            tasks=self.tasks.to(device),
+            task_places=self.task_places.to(device),
+            candidates=self.candidates.to(device),
+            allowed=self.allowed.to(device),
+            candidate_tokens=self.candidate_tokens,
+        )
 
 
 def make_batch(requests: Sequence[Request], vocabulary: Vocabulary) -> Batch:
