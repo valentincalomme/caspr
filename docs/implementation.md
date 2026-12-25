@@ -1,6 +1,6 @@
 # CASPr implementation
 
-The code serves the experiments. State as of 25 December 2026. Built: the model without features, the loss, and ten made-up examples in memory. That is stage 1 without the merge of features. What each part promises is in `specs/`.
+The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs, each tested on made-up data only. What each part promises is in `specs/`.
 
 Labels as in the research doc. **Test for anything added here:** which experiment needs it? If none, leave it out.
 
@@ -17,7 +17,12 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 | 3d | Spans without text, template expansion, a redaction step in pre-processing | Experiment E |
 | 4 | Attention between queries, separate heads, target-to-target loss, each in its own class | Showcases |
 
-**Built of stage 1:** tokens and features as data, inputs from segments, one vocabulary, the identity half of the merge, encoder, reader, nearest candidate and hinge. `caspr.experiments.first_prediction` learns ten made-up pairs by heart and predicts them. A token with features is refused until the merge can use them.
+**Built of stage 1:** tokens and features as data, inputs from segments, one vocabulary, the merge with groups and gates, encoder, reader, nearest candidate and hinge. `caspr.experiments.first_prediction` learns ten made-up pairs by heart and predicts them.
+
+**Built of later stages,** but not yet used in any experiment:
+- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). Which features letters and languages get is still to be chosen.
+- **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are not connected to a training loop yet. Repeating a recorded plan is not built.
+- **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`), with a made-up list of nine concepts.
 
 Stage 1 still needs a choice for the margin. It uses 0.2 for now, the untuned value of the pilot.
 
@@ -156,7 +161,7 @@ tests/           same folders as src/caspr
 | Protocol | Implementations | Needed for |
 |---|---|---|
 | `Source`, `Adapter`, `Filter`, `Annotator` | one per dataset or task | All |
-| `FeatureSource` | `DeclaredFeatures`, `NoFeatures`, `ShuffledFeatures` | A |
+| `FeatureSource` | `DeclaredFeatures`, `NoFeatures`. Shuffled is a declared table with its features swapped | A |
 | `InputBuilder` | `SegmentInput`, `SeparatorInput`, both together | A |
 | `Sampler` | `AdaptiveSampler`, `UniformSampler`, `SizeSampler`, `ReplaySampler` | B |
 | `Merge` | `GatedMerge`, `RGCNMerge` | A |
@@ -180,19 +185,16 @@ trainer = CasprTrainer(model=model, sampler=UniformSampler(tasks=tasks, seed=0),
 ```python
 class Merge(Protocol):
     """Turns tokens and their features into one unit vector each."""
-    def __call__(self, tokens: TokenBatch) -> Tensor: ...
+    def __call__(self, tokens: TokenIds) -> Tensor: ...
 
 class FeatureSource(Protocol):
     """Says what is declared about a token."""
     def features(self, token: Token) -> tuple[Feature, ...]: ...
 
-@dataclass(frozen=True, kw_only=True)
 class NoFeatures: ...                       # the model without explicit knowledge
+class DeclaredFeatures: ...                 # a table, read from a TOML file
 
-@dataclass(frozen=True, kw_only=True)
-class ShuffledFeatures:                     # the control of experiment A
-    inner: FeatureSource
-    seed: int
+def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatures: ...   # the control of experiment A
 ```
 
 ### 8.3 The sampler
@@ -221,7 +223,7 @@ watch_from = 640       # tasks with fewer training examples are not watched
 
 - **Every task keeps a minimum share (Settled),** so that it isn't forgotten.
 - **A task with little data gets a fixed share, equal to that minimum (Settled).** It is not watched. Both numbers are a starting point and can be adjusted. What matters is that there is a floor. The 640 comes from watching 64 examples, which is a tenth of it.
-- **Watched examples come out of the task's own amount.** A task with 1,000 examples trains on 936 and watches 64, so "1,000 examples" is the whole truth.
+- **Watched examples come out of the task's own amount.** A task with 1,000 examples trains on 936 and watches 64, so "1,000 examples" is the whole truth. The other samplers leave out the same 64 (proposal), so that all of them train on the same examples.
 
 - **The sampler picks tasks, not examples.** Every task has its own fixed order of examples, made from the seed. The tenth NLI example is the same one in every run with that seed, whatever the sampler does.
 - **Every plan is recorded,** so a run can be repeated with some tasks skipped (experiments doc, B).
