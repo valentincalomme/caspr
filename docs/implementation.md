@@ -304,7 +304,7 @@ class MaxHours: ...
 - **Raw files are never changed.** Each step (adapter, filter, annotator, feature source) is a pure function with a name and settings. Its result is cached under a hash of its input, its settings and its code version.
 - **Nothing disappears silently.** A filter returns the example or a reason. Every run gets a report: how many examples came in, how many were dropped per reason, how many are left per task, language, label and split.
 - **Every example can be traced** to its source and line, by one stable key. The split follows from a key that all translations of one sentence share.
-- **Tests on the real files,** run separately because they need downloads: no sentence in two splits, no answer among the input features, counts equal to those in the thesis.
+- **Tests on the real files,** run separately because they need downloads: no sentence in two splits (SICK breaks this, see the open questions in `specs/data/sick.md`), no answer among the input features, counts equal to those in the thesis.
 
 ```python
 class Filter(Protocol):

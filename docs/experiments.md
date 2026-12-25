@@ -320,7 +320,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 - The part that word comparison can't solve is where features should help: a dog and an animal share no word. Report that part of the test set separately.
 
 ### The machine (25 December 2026)
-- Dell XPS 15, 32 GB of memory, with a graphics card. Which one is still to be read off: `python pilot.py --speed` prints it.
+- Dell XPS 15, 32 GB of memory, with a graphics card. Which one is still to be read off: `python -m caspr.experiments.speed` prints it.
 - The versions of 2020 to 2022 have cards with 4 GB (GTX 1650 Ti, RTX 3050, RTX 3050 Ti), the one of 2023 has 6 or 8 GB (RTX 4050 to 4070). They run at about 40 to 50 watts, so slower than the same card in a larger laptop. **Plan for 4 GB.**
 - That the whole thesis is trained on a laptop is worth stating, with the total number of hours. It is a consequence of the design, not a reason to leave out an experiment that a claim needs.
 - If one experiment really needs more, such as nine languages at once, renting a graphics card for a few days is an option. Then say so.
@@ -351,7 +351,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 
 ## 7. Decide next
 
-1. Which graphics card, and how fast: run `pilot/pilot.py --speed` on the laptop.
+1. Which graphics card, and how fast: run `caspr.experiments.speed` on the laptop.
 2. Licences of SIB-200 and Breaking NLI.
 3. The second task for RQ1, next to NLI. Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features.
 4. A one-page protocol for A. The others reuse its setup.

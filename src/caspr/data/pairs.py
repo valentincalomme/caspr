@@ -4,6 +4,7 @@ Spec: specs/data/pairs.md
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -67,7 +68,7 @@ class Dataset:
         return "\n".join(lines)
 
 
-def pair_examples(pairs: tuple[Pair, ...], *, build: InputBuilder) -> tuple[Example, ...]:
+def pair_examples(pairs: Sequence[Pair], *, build: InputBuilder) -> tuple[Example, ...]:
     """Turn pairs into examples, in the same order."""
     return tuple(
         Example(request=entailment_request(pair.premise, pair.hypothesis, build=build), answer=pair.answer)

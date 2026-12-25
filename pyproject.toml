@@ -64,4 +64,4 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["INP001", "PLR2004", "S101"]       # no packages, plain numbers and asserts
 "src/caspr/model/*" = ["D102"]                   # forward is described by the protocol or the class
-"src/caspr/experiments/first_prediction.py" = ["T201"] # its purpose is to print
+"src/caspr/experiments/*" = ["T201"] # these are commands, and their purpose is to print
