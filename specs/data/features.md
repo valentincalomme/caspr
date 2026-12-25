@@ -40,12 +40,11 @@ Looks up what is known about a token, and declares it on every token of a reques
 
 ## Not included
 - Characters of other scripts than Latin, and similarities between languages. They are only more lines in a file, and Valentin's choice.
-- A setting that says which features a run gets. An experiment file has no silent defaults (SETTINGS-1), so there the defaults have to be asked for by name.
+- Which features a run of an experiment gets: `specs/experiments/settings.md`, SETTINGS-7. An experiment file has no silent defaults, so there the defaults are asked for by name.
 - Features of words. A word is a span that has to be found in the text first (issue 25).
 - Features computed from the training data.
 
 ## Open questions
-- **Are the contents of the default files right?** They are a first proposal: `characters.toml` and `languages.toml`.
 - **The defaults may be used in training and test, because they are simply known** (Valentin, 25 December 2026). That holds as long as nothing in them was counted in a dataset. How often a character occurs in Dutch, for example, belongs to the training data and not in these files.
 - "y" is neither declared as a vowel nor as a consonant, since it can be both. Leave it like that?
 - FEATURES-9 hides the whole key and not only the right answer, because what is missing would give the answer away. Is that too strict anywhere? In a task that produces characters, no character could say that it is the capital of another one.

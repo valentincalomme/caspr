@@ -7,6 +7,9 @@ depth = "short"
 language = "en"
 segments = "all"        # "last" hides the first sentence, as a control
 
+[data.features]
+kind = "none"           # or "default", or "shuffled" as a control. Both need the gated merge
+
 [data.word_pairs]
 kind = "none"           # or "few words", or "real words"
 

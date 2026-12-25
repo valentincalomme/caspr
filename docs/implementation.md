@@ -20,7 +20,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 **Built of stage 1:** tokens and features as data, inputs from segments, one vocabulary, the merge with groups and gates, encoder, reader, nearest candidate and hinge. `caspr.experiments.first_prediction` learns ten made-up pairs by heart and predicts them.
 
 **Built of later stages,** but not yet used in any experiment:
-- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. The contents are a first proposal.
+- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. An experiment asks for them with `[data.features]`.
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are not connected to a training loop yet. Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
@@ -239,7 +239,7 @@ watch_from = 640       # tasks with fewer training examples are not watched
 
 ### 8.4 Runs that can be tracked and repeated
 
-**Built,** except for recording the plan of the sampler, varying features and the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
+**Built,** except for recording the plan of the sampler, varying the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
 
 An experiment is one file. It names what it varies, and every combination becomes one run:
 
@@ -253,7 +253,7 @@ languages = ["en"]
 
 [vary]
 tasks = [["nli"]]             # the second task is still open
-features = ["none", "declared", "shuffled"]
+data.features.kind = ["none", "default", "shuffled"]
 amount = [100, 500, 2000, "all"]   # made-up amounts
 seed = [0, 1, 2, 3, 4]
 ```

@@ -1,5 +1,5 @@
 # What is known about characters. Read by default, see specs/data/features.md.
-# Only facts that hold for any text, and nothing that was counted in a dataset. A first proposal.
+# Only facts that hold for any text, and nothing that was counted in a dataset.
 
 # Letters. "a", "A" and "á" share letter:a. The y can be a vowel and a consonant, so neither is declared.
 "character:a" = ["symbol:letter", "script:latin", "letter:a", "case:lower", "sound:vowel"]

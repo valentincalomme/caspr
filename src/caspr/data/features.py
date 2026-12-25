@@ -86,6 +86,9 @@ class Declare:
     source: FeatureSource | None = field(default_factory=default_features)
     levels: int
     hidden_roles: frozenset[Token] = frozenset()
+    _done: dict[tuple[Token, frozenset[str], int], Token] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     def request(self, request: Request) -> Request:
         """Declare features on every token, but never the answer on the input."""
@@ -108,6 +111,13 @@ class Declare:
         return replace(placed, token=self._token(placed.token, hidden_keys, self.levels))
 
     def _token(self, token: Token, hidden_keys: frozenset[str], levels: int) -> Token:
+        """Remember every result, because a text repeats its letters all the time."""
+        asked = token, hidden_keys, levels
+        if asked not in self._done:
+            self._done[asked] = self._look_up(token, hidden_keys, levels)
+        return self._done[asked]
+
+    def _look_up(self, token: Token, hidden_keys: frozenset[str], levels: int) -> Token:
         known = self.source.features(token) if self.source and levels else ()
         return replace(
             token,

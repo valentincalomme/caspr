@@ -16,7 +16,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Appendix A. Design checks | Results are in `docs/experiments.md`, section 8. Not yet written as an appendix |
 | Literature | 117 sources, 116 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below |
-| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. No run was long enough yet to say whether they help. The merge with features is built as well, but only tested on made-up data and not used in an experiment. The library can also load SICK, train on it with Lightning, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
+| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. No run was long enough yet to say whether they help. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether they help. The library can also load SICK, train on it with Lightning, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
 
 ## The first real result
@@ -54,12 +54,11 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Which meaning does a noun with several get? | Built with the most common one, and leaving such nouns out as the other setting. `specs/data/lexicon.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
-| Are the default features right? | A first proposal for Latin letters, digits, punctuation and ten languages, in `src/caspr/data/known/` | Experiments A and C |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have
-- The merge is tested on made-up data only. The samplers and the word pairs ran on real data for three rounds.
+- The merge with features ran on SICK for twenty steps only. The samplers and the word pairs ran on real data for three rounds.
 - The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.
 - `design_checks/generate.py` ran with one seed. In `combine.py` one variant was never finished.
 - The code ran without a graphics card only. It is not tested on one.

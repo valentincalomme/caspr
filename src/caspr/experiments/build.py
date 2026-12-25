@@ -8,6 +8,7 @@ import torch
 from caspr.core.requests import Example
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.conceptnet import read_translations
+from caspr.data.features import DeclaredFeatures, default_features, shuffle_features
 from caspr.data.few_words import few_words, split_of
 from caspr.data.lexicon import Chosen, Translate, by_concept, by_word, choose_words, most_common, only
 from caspr.data.mix import MixedTasks
@@ -21,6 +22,7 @@ from caspr.experiments.settings import (
     AdaptiveSettings,
     DataSettings,
     EverythingSettings,
+    FeatureSettings,
     FewWordPairs,
     FixedMixSettings,
     GatedSettings,
@@ -44,6 +46,17 @@ RELATIONS = {"translation": TRANSLATION, "same kind": SAME_KIND, "is a": KIND_OF
 def build_input(settings: DataSettings) -> InputBuilder:
     """Choose how the texts of an example become one input."""
     return SegmentInput() if settings.segments == "all" else LastSegmentInput()
+
+
+def build_features(settings: FeatureSettings, *, seed: int) -> DeclaredFeatures | None:
+    """Choose what is known about tokens. Every seed shuffles in another way."""
+    match settings.kind:
+        case "none":
+            return None
+        case "default":
+            return default_features()
+        case "shuffled":  # pragma: no branch, there is no other kind
+            return shuffle_features(default_features(), seed=seed)
 
 
 def build_model(settings: ModelSettings, vocabulary: Vocabulary, *, seed: int) -> CasprModel:
