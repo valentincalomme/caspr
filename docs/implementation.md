@@ -1,6 +1,6 @@
 # CASPr implementation
 
-The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs, each tested on made-up data only. What each part promises is in `specs/`.
+The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs. No run was long enough yet to compare anything. What each part promises is in `specs/`.
 
 Labels as in the research doc. **Test for anything added here:** which experiment needs it? If none, leave it out.
 
@@ -22,7 +22,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 **Built of later stages,** but not yet used in any experiment:
 - **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. The contents are a first proposal.
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are not connected to a training loop yet. Repeating a recorded plan is not built.
-- **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`), with a made-up list of nine concepts.
+- **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
 Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was never tuned.
 
@@ -196,6 +196,8 @@ def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatur
 
 ### 8.3 The sampler
 
+**Built,** except for repeating a plan. In the settings, `steps` is the number of steps between two looks, which is one round, and `watched` is the number of examples kept apart. What the code promises is in `specs/data/samplers.md` and `specs/data/mix.md`.
+
 ```python
 class Sampler(Protocol):
     """Decides which tasks fill the batches of the next round."""
@@ -212,9 +214,10 @@ class ReplaySampler: ...     # repeats a recorded plan, and can skip tasks
 
 ```toml
 [sampler]
-kind = "adaptive"      # or "uniform", "by_size", "replay"
-look_every = 50        # steps. The values of the design check (8.19), not tuned on real data
+kind = "adaptive"      # or "uniform", "by size", "everything", and later "replay"
+steps = 50             # between two looks, which is one round. The values of the design check (8.19), not tuned on real data
 minimum_share = 0.33   # of an equal share. Also the fixed share of a small task
+watched = 64           # examples per task that are kept apart
 watch_from = 640       # tasks with fewer training examples are not watched
 ```
 
@@ -236,7 +239,7 @@ watch_from = 640       # tasks with fewer training examples are not watched
 
 ### 8.4 Runs that can be tracked and repeated
 
-**Built,** except for the plan of the sampler, varying the tasks, features and the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
+**Built,** except for recording the plan of the sampler, varying features and the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
 
 An experiment is one file. It names what it varies, and every combination becomes one run:
 

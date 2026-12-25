@@ -10,7 +10,7 @@ from caspr.data.pairs import Dataset
 from caspr.experiments import run as module
 from caspr.experiments import table
 from caspr.experiments.run import run_all
-from caspr.experiments.settings import Experiment, RunSettings
+from caspr.experiments.settings import Experiment, FewWordPairs, GatedSettings, RunSettings
 from caspr.experiments.table import tables
 from caspr.experiments.version import Version, current_version, flat, run_name
 from caspr.tracking.tracker import MemoryTracker, RunLog, Tracker
@@ -72,13 +72,16 @@ def test_finished_runs_are_skipped(experiment: Experiment, runner: Runner) -> No
 @pytest.mark.spec("RUN-3", "RUN-5", "RUN-6")
 def test_everything_about_a_run_is_recorded(experiment: Experiment, runner: Runner) -> None:
     """Enough to repeat it, and to say what came out."""
-    runner(replace(experiment, runs=experiment.runs[:1]))
+    pairs = FewWordPairs(kind="few words", tasks=("is a",))
+    first = replace(experiment.runs[0], data=replace(experiment.runs[0].data, word_pairs=pairs))
+    runner(replace(experiment, runs=(first,)))
     (record,) = runner.tracker.finished("test")
-    assert flat(experiment.runs[0]).items() <= record.facts.items()
+    assert flat(first).items() <= record.facts.items()
     assert record.facts["stop.0.kind"] == "nothing left to learn"
     expected = {"commit", "code", "trial", "machine", "data", "answers", "depth", "stopped for", "steps", "hours"}
     assert expected <= set(record.facts)
-    assert set(record.scores) == {"training", "development", "test", "most common answer", "word overlap"}
+    assert set(record.scores) == {"training", "development", "test", "test is a", "most common answer", "word overlap"}
+    assert "test 36" in record.facts["is a pairs"]
 
 
 @pytest.mark.spec("RUN-2")
@@ -140,6 +143,30 @@ def test_a_table_is_exactly_this(experiment: Experiment) -> None:
         "| model.size | test | every seed | most common answer | word overlap |",
         "| --- | --- | --- | --- | --- |",
         "| 16 | 80.0 | 0: 80.0 | 50.0 | 70.0 |",
+    ]
+
+
+@pytest.mark.spec("TABLE-1")
+def test_settings_with_several_parts_fit_in_one_cell(tiny: RunSettings) -> None:
+    """A list of tasks, also an empty one, and a merge with its levels."""
+    gated = replace(tiny.model, merge=GatedSettings(kind="gated", levels=2))
+    runs = (
+        tiny,
+        replace(
+            tiny,
+            model=gated,
+            data=replace(tiny.data, word_pairs=FewWordPairs(kind="few words", tasks=("translation", "is a"))),
+        ),
+    )
+    varied = ("data.word_pairs", "model.merge")
+    experiment = Experiment(name="test", answers="nothing", depth="short", varied=varied, runs=runs)
+    tracker = MemoryTracker()
+    for settings in runs:
+        record(tracker, settings, code="v1", test=60)
+    lines = tables(experiment, tracker.finished("test")).splitlines()
+    assert [line.split(" | ")[:2] for line in lines[4:]] == [
+        ["| none", "identity"],
+        ["| few words, translation, is a", "gated, 2"],
     ]
 
 

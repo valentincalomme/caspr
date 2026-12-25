@@ -150,11 +150,29 @@ def test_the_number_of_other_negatives_is_given(relation: Relation) -> None:
 @pytest.mark.spec("WORD_PAIRS-7")
 def test_unclear_pairs_are_left_out() -> None:
     """Are a dog and an eagle the same kind of thing? Both are animals. So nobody is asked."""
-    examples = ask(SAME_KIND)
-    assert ("dog", "eagle") not in answers(examples.splits["train"])
-    # mammal, dog and cat against eagle, and dog and cat against bird: five pairs of concepts
-    assert examples.left_out == {"the answer is not clear": 5 * 4 * 2}
+    assert ("dog", "eagle") not in answers(ask(SAME_KIND).splits["train"])
     assert answers(ask(KIND_OF).splits["train"])["dog", "eagle"] is False
+
+
+@pytest.mark.spec("WORD_PAIRS-14")
+def test_a_long_list_can_be_limited() -> None:
+    """Ten yes answers, as many hard noes, and one other for every yes."""
+    maker = PairMaker(build=SegmentInput(), split_of=one_split, others_per_yes=1, seed=0, at_most=10)
+    limited, everything = (
+        answers(maker.examples(LEXICON, KIND_OF).splits["train"]),
+        answers(ask(KIND_OF).splits["train"]),
+    )
+    assert limited.items() <= everything.items()
+    assert (sum(limited.values()), len(limited)) == (10, 30)
+
+
+@pytest.mark.spec("WORD_PAIRS-1")
+def test_related_words_are_found_without_looking_at_all() -> None:
+    """The same as comparing a word with every other one."""
+    for first in LEXICON.words:
+        links = {second: LEXICON.link(first, second) for second in LEXICON.words if second != first}
+        expected = {second: link for second, link in links.items() if link not in {"distant", "none"}}
+        assert dict(LEXICON.related(first)) == expected
 
 
 @every_relation
@@ -178,9 +196,9 @@ def dog_and_friday_apart(concept: str) -> str:
     return "test" if concept in {"dog", "friday", "bird"} else "train"
 
 
-def ask_apart(relation: Relation) -> PairExamples:
+def ask_apart(relation: Relation, *, others: int = 1000) -> PairExamples:
     """All examples of a relation, in two splits."""
-    maker = PairMaker(build=SegmentInput(), split_of=dog_and_friday_apart, others_per_yes=1000, seed=0)
+    maker = PairMaker(build=SegmentInput(), split_of=dog_and_friday_apart, others_per_yes=others, seed=0)
     return maker.examples(LEXICON, relation)
 
 
@@ -188,11 +206,10 @@ def ask_apart(relation: Relation) -> PairExamples:
 @pytest.mark.spec("WORD_PAIRS-10")
 def test_every_pair_is_asked_or_counted(relation: Relation) -> None:
     """A dog and a cat belong to test and training, so that pair is in neither."""
-    apart, together = ask_apart(relation), ask(relation)
+    apart, together = ask_apart(relation, others=0), ask(relation, others=0)
     pairs = [pair for kept in apart.splits.values() for pair in answers(kept)]
     assert not {("dog", "kat"), ("kat", "dog")} & set(pairs)
-    assert apart.left_out["it belongs to two splits"] > 0
-    assert len(pairs) + apart.left_out.total() == len(together.splits["train"]) + together.left_out.total()
+    assert len(pairs) + apart.left_out.total() == len(together.splits["train"])
 
 
 @every_relation

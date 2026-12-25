@@ -38,7 +38,7 @@ Decides which tasks fill the batches of the next round. Adaptive, uniform and by
 
 ## Not included
 - Computing the answers on the watched examples. The training code does that and passes them in.
-- Turning a plan into batches, and connecting a sampler to the training loop (issue 19).
+- Turning a plan into batches, and connecting a sampler to training: `specs/data/mix.md`.
 - The loss of a batch with gaps. That belongs to the training step.
 - Repeating a recorded plan: `specs/data/replay.md`.
 

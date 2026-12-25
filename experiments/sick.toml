@@ -7,6 +7,9 @@ depth = "short"
 language = "en"
 segments = "all"        # "last" hides the first sentence, as a control
 
+[data.word_pairs]
+kind = "none"           # or "few words", or "real words"
+
 [model]
 size = 128
 layers = 4
@@ -16,6 +19,9 @@ dropout = 0.2
 
 [model.merge]
 kind = "identity"       # or "gated", with levels
+
+[sampler]
+kind = "everything"     # every example once per round, or "uniform", "by size", "adaptive"
 
 [training]
 rounds = 100

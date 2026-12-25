@@ -13,6 +13,34 @@ from typing import Literal, Never, TypeAliasType, cast, get_args, get_origin, ge
 from caspr.data.pairs import Language
 
 type Table = Mapping[str, object]
+type WordTask = Literal["translation", "same kind", "is a"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NoWordPairs:
+    """Entailment only."""
+
+    kind: Literal["none"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FewWordPairs:
+    """Tasks about nine made-up concepts, to try things out."""
+
+    kind: Literal["few words"]
+    tasks: tuple[WordTask, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class RealWordPairs:
+    """Tasks about common nouns. The first source in `dutch_from` that has Dutch words for a noun decides."""
+
+    kind: Literal["real words"]
+    tasks: tuple[WordTask, ...]
+    nouns: int
+    meaning: Literal["most common", "only"]
+    dutch_from: tuple[Literal["conceptnet", "wordnet"], ...]
+    at_most: int
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -21,6 +49,7 @@ class DataSettings:
 
     language: Language
     segments: Literal["all", "last"]
+    word_pairs: NoWordPairs | FewWordPairs | RealWordPairs
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -63,6 +92,34 @@ class TrainingSettings:
 
 
 @dataclass(frozen=True, kw_only=True)
+class EverythingSettings:
+    """Every example of every task once per round."""
+
+    kind: Literal["everything"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FixedMixSettings:
+    """Shares that never change. A task with at least `watch_from` examples keeps `watched` of them apart."""
+
+    kind: Literal["uniform", "by size"]
+    steps: int
+    watched: int
+    watch_from: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AdaptiveSettings:
+    """More of the tasks whose answers still change. The minimum is a part of an equal share."""
+
+    kind: Literal["adaptive"]
+    steps: int
+    watched: int
+    watch_from: int
+    minimum_share: float
+
+
+@dataclass(frozen=True, kw_only=True)
 class NothingLeftSettings:
     """Stop when no training example gives any loss."""
 
@@ -84,6 +141,7 @@ class RunSettings:
     seed: int
     data: DataSettings
     model: ModelSettings
+    sampler: EverythingSettings | FixedMixSettings | AdaptiveSettings
     training: TrainingSettings
     stop: tuple[NothingLeftSettings | LimitSettings, ...]
 

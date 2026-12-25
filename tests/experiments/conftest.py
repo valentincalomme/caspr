@@ -7,9 +7,11 @@ from caspr.data.splits import Split
 from caspr.data.ten_pairs import PAIRS
 from caspr.experiments.settings import (
     DataSettings,
+    EverythingSettings,
     IdentitySettings,
     ModelSettings,
     NothingLeftSettings,
+    NoWordPairs,
     RunSettings,
     TrainingSettings,
 )
@@ -41,10 +43,11 @@ def tiny() -> RunSettings:
     """Two rounds of a very small model."""
     return RunSettings(
         seed=0,
-        data=DataSettings(language="en", segments="all"),
+        data=DataSettings(language="en", segments="all", word_pairs=NoWordPairs(kind="none")),
         model=ModelSettings(
             size=32, layers=1, reader_layers=1, heads=4, dropout=0.0, merge=IdentitySettings(kind="identity")
         ),
+        sampler=EverythingSettings(kind="everything"),
         training=TrainingSettings(
             rounds=2, batch_size=4, learning_rate=1e-3, weight_decay=0.05, margin=0.2, look_every=1
         ),

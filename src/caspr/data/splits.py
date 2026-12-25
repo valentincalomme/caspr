@@ -27,6 +27,12 @@ def split_by_text(texts: Sequence[Collection[str]], *, test: int, dev: int, seed
     return splits
 
 
+def split_by_name(name: str) -> Split:
+    """Put about a tenth of all names in test and a tenth in development. A name is always in the same split."""
+    place = random.Random(f"split of {name}").random()  # noqa: S311, this is not about secrets
+    return "test" if place < 1 / 10 else "dev" if place < 2 / 10 else "train"
+
+
 def _connected(texts: Sequence[Collection[str]]) -> list[list[int]]:
     """Put examples together that share a text, directly or through other examples."""
     with_text: dict[str, list[int]] = {}

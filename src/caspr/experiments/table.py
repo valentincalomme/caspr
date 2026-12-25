@@ -6,7 +6,7 @@ Spec: specs/experiments/table.md
 """
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from statistics import mean
 
@@ -35,7 +35,7 @@ def _table(experiment: Experiment, code: str, records: Sequence[Record]) -> str:
     varied = [name for name in experiment.varied if name != "seed"]
     lines: dict[tuple[str, ...], list[Record]] = {}
     for record in records:
-        lines.setdefault(tuple(record.facts.get(name, "-") for name in varied), []).append(record)
+        lines.setdefault(tuple(_value(record.facts, name) for name in varied), []).append(record)
     header = [*varied, "test", "every seed", *REFERENCES]
     rows = [header, ["---"] * len(header)]
     for values, found in lines.items():
@@ -45,6 +45,11 @@ def _table(experiment: Experiment, code: str, records: Sequence[Record]) -> str:
         rows.append([*values, f"{mean(scores):.1f}", seeds, *known])
     title = f"{experiment.name}, {experiment.depth} depth, {len(records)} of {len(experiment.runs)} runs, code {code}"
     return "\n".join([title, "", *(f"| {' | '.join(row)} |" for row in rows)])
+
+
+def _value(facts: Mapping[str, str], name: str) -> str:
+    """Return a setting. One with several parts, such as a merge and its levels, is recorded as several facts."""
+    return ", ".join(value for fact, value in facts.items() if fact == name or fact.startswith(f"{name}."))
 
 
 def main(arguments: Sequence[str] | None = None) -> None:

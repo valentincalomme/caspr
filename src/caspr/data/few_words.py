@@ -1,5 +1,6 @@
 """A few English and Dutch words, to test word pairs with. Made up by hand, and not a dataset."""
 
+from caspr.data.splits import Split
 from caspr.data.word_pairs import Lexicon, Word
 
 WORDS = {
@@ -22,6 +23,13 @@ BROADER = {
     "monday": ("day",),
     "friday": ("day",),
 }
+
+SPLITS: dict[str, Split] = {"cat": "dev", "monday": "dev", "eagle": "test", "friday": "test"}
+
+
+def split_of(concept: str) -> Split:
+    """Keep two concepts for development and two for testing."""
+    return SPLITS.get(concept, "train")
 
 
 def few_words() -> Lexicon:

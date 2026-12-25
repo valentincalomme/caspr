@@ -17,6 +17,7 @@ Divides examples over training, development and test, so that a text is never in
 - **SPLITS-3** Test and development never get more examples than asked for, and training gets the rest.
 - **SPLITS-4** The same examples and seed always give the same split.
 - **SPLITS-5** The largest group of examples that hang together through their texts is always in training.
+- **SPLITS-6** A name, such as that of a concept, gets the same split every time, and about a tenth goes to test and a tenth to development.
 
 ## Not included
 - Words that return in another split. They always do, and with the same meaning.
