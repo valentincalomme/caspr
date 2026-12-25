@@ -3,21 +3,15 @@
 Spec: specs/training/fit.md
 """
 
-import logging
 import math
 import time
-import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any, Protocol, override
+from typing import Any, Protocol
 
 import torch
-from lightning import LightningModule, Trainer
-from lightning.pytorch.callbacks import ModelCheckpoint
-from lightning.pytorch.utilities.types import OptimizerLRSchedulerConfig
 from torch import Tensor
-from torch.utils.data import DataLoader
 
 from caspr.core.requests import Example
 from caspr.core.vocabulary import Vocabulary
@@ -113,27 +107,14 @@ def fit(  # noqa: PLR0913, these are the parts that experiments exchange
     `on_round` is called after every round, with its number, counting from 1. With a checkpoint, everything is saved
     there after every round, and if the file is there already, training goes on from it.
     """
-    training = _Training(model, examples, vocabulary, objective, course, rules, settings, on_round)
-    logging.getLogger("lightning.pytorch").setLevel(logging.WARNING)  # no tips and announcements
-    trainer = Trainer(
-        max_epochs=settings.rounds,
-        reload_dataloaders_every_n_epochs=1,
-        gradient_clip_val=settings.clip,
-        precision="16-mixed" if torch.cuda.is_available() else "32-true",
-        devices=1,
-        logger=False,
-        enable_checkpointing=checkpoint is not None,
-        callbacks=[] if checkpoint is None else [_after_every_round(checkpoint)],
-        enable_progress_bar=False,
-        enable_model_summary=False,
-    )
-    with warnings.catch_warnings():
-        # Making tensors is a small part of the work, and more processes would make runs harder to repeat
-        warnings.filterwarnings("ignore", message=".*does not have many workers.*")
-        # Lightning 2.6.6 still uses something that PyTorch 2.16 wants to remove
-        warnings.filterwarnings("ignore", message=".*LeafSpec.*", category=FutureWarning)
-        warnings.filterwarnings("ignore", message=".*Checkpoint directory .* exists and is not empty.*")
-        trainer.fit(training, ckpt_path=checkpoint if checkpoint is not None and checkpoint.exists() else None)
+    training = _Training(model, examples, vocabulary, objective, course, rules, settings)
+    if checkpoint is not None and checkpoint.exists():
+        training.load(checkpoint)
+    while training.reason is None and training.rounds < settings.rounds:
+        training.do_round()
+        on_round(training.rounds)
+        if checkpoint is not None:
+            training.save(checkpoint)
     return Outcome(reason=training.reason or "rounds", progress=training.progress)
 
 
@@ -145,17 +126,9 @@ def rate_at(step: int, *, steps: int) -> float:
     return (1 + math.cos(math.pi * (step - up) / max(1, steps - up))) / 2
 
 
-def _after_every_round(checkpoint: Path) -> ModelCheckpoint:
-    return ModelCheckpoint(
-        dirpath=checkpoint.parent,
-        filename=checkpoint.stem,
-        every_n_epochs=1,
-        save_on_train_epoch_end=True,
-        enable_version_counter=False,  # overwrite the one of the round before
-    )
+class _Training:
+    """Everything that changes during training, so that it can be saved and loaded."""
 
-
-class _Training(LightningModule):
     def __init__(  # noqa: PLR0913, PLR0917, only called by the function above
         self,
         model: CasprModel,
@@ -165,117 +138,113 @@ class _Training(LightningModule):
         course: Course,
         rules: Sequence[StopRule],
         settings: FitSettings,
-        on_round: OnRound,
     ) -> None:
-        super().__init__()
-        self.model = model
+        card = torch.cuda.is_available()
         self.reason: StopReason | None = None
         self.progress = Progress()
+        self.rounds = 0  # that are finished
+        self._device = torch.device("cuda" if card else "cpu")
+        self._model = model.to(self._device)
         self._examples = examples
         self._vocabulary = vocabulary
         self._objective = objective
         self._course = course
         self._rules = rules
         self._settings = settings
-        self._on_round = on_round
+        self._optimizer = torch.optim.AdamW(
+            model.parameters(), lr=settings.learning_rate, weight_decay=settings.weight_decay
+        )
+        # Half precision saves memory on a graphics card. Its small gradients would become zero without scaling
+        self._half = torch.autocast(self._device.type, dtype=torch.float16, enabled=card)
+        self._scaler = torch.GradScaler(self._device.type, enabled=card)
         self._started = time.monotonic()
         self._hours_before = 0.0  # in earlier parts of the same run
-        self._memory = course.state()  # of the course, after the last round
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first
 
-    @override
-    def train_dataloader(self) -> DataLoader[Example]:
-        # When a run goes on, Lightning first asks for the round that was already done. That may not leave a trace
-        self._course.restore(self._memory)
-        return DataLoader(
-            self._examples,  # type: ignore[arg-type]  # a list is fine, but PyTorch asks for its own class
-            batch_sampler=[list(batch) for batch in self._course.plan(self.current_epoch)],
-            collate_fn=lambda examples: make_lesson(examples, self._vocabulary),
-            generator=torch.Generator().manual_seed(0),  # so that loading takes no numbers from the model
-        )
-
-    @override
-    def configure_optimizers(self) -> OptimizerLRSchedulerConfig:
-        settings = self._settings
-        optimizer = torch.optim.AdamW(
-            self.model.parameters(), lr=settings.learning_rate, weight_decay=settings.weight_decay
-        )
-        steps = settings.rounds * self._course.steps
-        schedule = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: rate_at(step, steps=steps))
-        return {"optimizer": optimizer, "lr_scheduler": {"scheduler": schedule, "interval": "step"}}
-
-    @override
-    def transfer_batch_to_device(self, batch: Lesson, device: torch.device, dataloader_idx: int) -> Lesson:
-        return batch.to(device)
-
-    @override
-    def on_train_epoch_start(self) -> None:
-        torch.manual_seed(self._settings.seed * 1_000_003 + self.current_epoch)
-
-    @override
-    def training_step(self, lesson: Lesson) -> Tensor:
-        return self._objective(self.model(lesson.batch), lesson.answers).mean()
-
-    @override
-    def on_train_batch_end(self, outputs: object, batch: Lesson, batch_idx: int) -> None:
-        self.progress = replace(
-            self.progress,
-            steps=self.progress.steps + 1,
-            examples=self.progress.examples + len(batch.answers),
-            characters=self.progress.characters + batch.characters,
-            hours=self._hours_before + (time.monotonic() - self._started) / 3600,
-        )
-        self._stop_if_needed()
-
-    @override
-    def on_train_epoch_end(self) -> None:
-        if self.reason is None:
+    def do_round(self) -> None:
+        """Train on what the course plans, until a rule applies. Then show the course the answers it asks for."""
+        plan = self._course.plan(self.rounds)
+        # Every round has its own seed, so that going on after a break gives the same numbers as not stopping
+        torch.manual_seed(self._settings.seed * 1_000_003 + self.rounds)
+        self._model.train()
+        for positions in plan:
+            self._step(self._lesson(positions))
+            self.reason = first_reason(self._rules, self.progress)
+            if self.reason is not None:
+                break
+        else:
             self.progress = replace(self.progress, loss_left=self._loss_left())
-            self._stop_if_needed()
+            self.reason = first_reason(self._rules, self.progress)
         watched = [self._examples[position].request for position in self._course.watched]
-        given = Predictor(model=self.model, vocabulary=self._vocabulary).predict_all(watched)
+        given = Predictor(model=self._model, vocabulary=self._vocabulary).predict_all(watched)
         self._course.observe([str(prediction.answer) for prediction in given])
-        self._memory = self._course.state()
-        self._on_round(self.current_epoch + 1)
+        self.rounds += 1
 
-    @override
-    def on_save_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        checkpoint["caspr"] = {
+    def save(self, checkpoint: Path) -> None:
+        """Write next to the old file first, so that breaking off halfway leaves the old one whole."""
+        checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        unfinished = checkpoint.with_suffix(".unfinished")
+        state = {
+            "model": self._model.state_dict(),
+            "optimizer": self._optimizer.state_dict(),
+            "scaler": self._scaler.state_dict(),
+            "course": self._course.state(),
             "progress": asdict(self.progress),
             "reason": self.reason,
+            "rounds": self.rounds,
             "suspects": list(self._suspects),
-            "course": self._memory,
         }
+        torch.save(state, unfinished)
+        unfinished.replace(checkpoint)
 
-    @override
-    def on_load_checkpoint(self, checkpoint: dict[str, Any]) -> None:
-        saved = checkpoint["caspr"]
-        self.progress = Progress(**saved["progress"])
-        self.reason = saved["reason"]
-        self._suspects = saved["suspects"]
+    def load(self, checkpoint: Path) -> None:
+        """Go on from there."""
+        state: dict[str, Any] = torch.load(checkpoint, map_location=self._device, weights_only=True)
+        self._model.load_state_dict(state["model"])
+        self._optimizer.load_state_dict(state["optimizer"])
+        self._scaler.load_state_dict(state["scaler"])
+        self._course.restore(state["course"])
+        self.progress = Progress(**state["progress"])
+        self.reason = state["reason"]
+        self.rounds = state["rounds"]
+        self._suspects = state["suspects"]
         self._hours_before = self.progress.hours
-        self._memory = saved["course"]
 
-    @override
-    def on_fit_start(self) -> None:
-        self.trainer.should_stop = self.reason is not None  # a run that had already ended doesn't go on
+    def _lesson(self, positions: Sequence[int]) -> Lesson:
+        return make_lesson([self._examples[position] for position in positions], self._vocabulary).to(self._device)
 
-    def _stop_if_needed(self) -> None:
-        self.reason = first_reason(self._rules, self.progress)
-        self.trainer.should_stop = self.reason is not None
+    def _step(self, lesson: Lesson) -> None:
+        settings, progress = self._settings, self.progress
+        share = rate_at(progress.steps, steps=settings.rounds * self._course.steps)
+        for group in self._optimizer.param_groups:
+            group["lr"] = settings.learning_rate * share
+        self._optimizer.zero_grad()
+        with self._half:
+            loss = self._objective(self._model(lesson.batch), lesson.answers).mean()
+        self._scaler.scale(loss).backward()
+        self._scaler.unscale_(self._optimizer)  # before clipping, which looks at the real size
+        torch.nn.utils.clip_grad_norm_(self._model.parameters(), settings.clip)
+        self._scaler.step(self._optimizer)
+        self._scaler.update()
+        self.progress = replace(
+            progress,
+            steps=progress.steps + 1,
+            examples=progress.examples + len(lesson.answers),
+            characters=progress.characters + lesson.characters,
+            hours=self._hours_before + (time.monotonic() - self._started) / 3600,
+        )
 
     def _loss_left(self) -> bool:
         """Look until one batch gives loss, beginning with the one that did last time."""
-        self.model.eval()
+        self._model.eval()
         with torch.no_grad():
             for positions in (self._suspects, *self._course.everything()):
                 if positions:
-                    lesson = make_lesson([self._examples[position] for position in positions], self._vocabulary)
-                    lesson = lesson.to(self.device)
-                    if self._objective(self.model(lesson.batch), lesson.answers).any():
+                    lesson = self._lesson(positions)
+                    if self._objective(self._model(lesson.batch), lesson.answers).any():
                         self._suspects = positions
                         break
             else:
                 self._suspects = ()
-        self.model.train()
+        self._model.train()
         return bool(self._suspects)

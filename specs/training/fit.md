@@ -9,7 +9,7 @@ needed for: all
 # Training
 
 ## Purpose
-Trains a model on examples until a rule ends it. Lightning does the work, and nothing outside this package knows that.
+Trains a model on examples until a rule ends it, with a loop in plain PyTorch.
 
 ## Promises
 - **FIT-1** A tiny model learns ten pairs by heart, and stops because nothing is left to learn.
@@ -25,6 +25,7 @@ Trains a model on examples until a rule ends it. Lightning does the work, and no
 - **FIT-11** A run that had already ended doesn't train any further when it is started again.
 - **FIT-12** What a round trains on is decided right before it, by a part that training knows only by its Protocol. So one task and any mix of tasks are trained by the same code.
 - **FIT-13** After every round that part gets the answers on the examples it watches, given without dropout.
+- **FIT-14** Breaking off while a checkpoint is being written leaves the one of the round before.
 
 ## Not included
 - Mixing tasks: `specs/data/mix.md`.
@@ -32,4 +33,4 @@ Trains a model on examples until a rule ends it. Lightning does the work, and no
 
 ## Open questions
 - The learning rate (FIT-9) depends on the last round. A run that stops earlier for another reason stops at a higher learning rate. Is that fine for experiment B, where runs stop for different reasons?
-- Never tested on a graphics card.
+- Never tested on a graphics card. Some operations there can give slightly different sums each time, so FIT-6 and FIT-10 may not hold yet. `torch.use_deterministic_algorithms(True)` forces the same sums or stops with an error, and can be slower. Turn it on? To be tried on the laptop.

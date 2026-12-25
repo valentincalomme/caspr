@@ -42,6 +42,7 @@ def measure(dataset: Dataset, settings: RunSettings, *, sizes: Sequence[tuple[in
         memory = f"{torch.cuda.max_memory_allocated() / 2**30:.1f} GB" if card else "no graphics card"
         parameters = f"{trained.parameters / 1e6:.1f}M parameters"
         lines.append(f"{size} x {layers} layers, {parameters}: 40 rounds of SICK in {minutes:.0f} minutes, {memory}")
+        del trained  # the model is still on the graphics card, and would count for the next size
     return lines
 
 
