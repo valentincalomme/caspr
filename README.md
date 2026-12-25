@@ -16,9 +16,12 @@
 
 ## Commands
 
-Everything runs from the top folder. `uv run --with ...` installs what a script needs on the fly.
+Everything runs from the top folder. `uv run --with ...` installs what a script needs on the fly. The code needs uv 0.14 or newer, for Python 3.15.3.
 
 ```
+uv run python -m caspr.experiments.first_prediction              # learns ten made-up pairs, and predicts them
+uv run pytest                                                     # all tests, with coverage
+uv run ruff check && uv run mypy                                  # lint and types
 uv run --with torch pilot/pilot.py --speed                        # which graphics card, and how fast
 uv run --with torch pilot/pilot.py --epochs 100                   # one run on SICK
 uv run --with torch --with scikit-learn pilot/word_overlap.py     # the score to beat, without a neural network

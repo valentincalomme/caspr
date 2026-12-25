@@ -16,7 +16,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Appendix A. Design checks | Results are in `docs/experiments.md`, section 8. Not yet written as an appendix |
 | Literature | 117 sources, 116 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below |
-| Code | Nothing built, apart from the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
+| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Next to it are the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
 
 ## The first real result

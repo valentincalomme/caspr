@@ -1,6 +1,6 @@
 # CASPr implementation
 
-The code serves the experiments. State as of 25 December 2026. Nothing of the model is built yet, apart from the throwaway pilot. The code starts from scratch.
+The code serves the experiments. State as of 25 December 2026. Built: the model without features, the loss, and ten made-up examples in memory. That is stage 1 without the merge of features. What each part promises is in `specs/`.
 
 Labels as in the research doc. **Test for anything added here:** which experiment needs it? If none, leave it out.
 
@@ -17,7 +17,9 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 | 3d | Spans without text, template expansion, a redaction step in pre-processing | Experiment E |
 | 4 | Attention between queries, separate heads, target-to-target loss, each in its own class | Showcases |
 
-Stage 1 needs a choice for the margin.
+**Built of stage 1:** tokens and features as data, inputs from segments, one vocabulary, the identity half of the merge, encoder, reader, nearest candidate and hinge. `caspr.experiments.first_prediction` learns ten made-up pairs by heart and predicts them. A token with features is refused until the merge can use them.
+
+Stage 1 still needs a choice for the margin. It uses 0.2 for now, the untuned value of the pilot.
 
 **Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight, multiply each average by its gates (one per number), add to the identity, normalize. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
@@ -138,7 +140,7 @@ Not carried over: the documentation site.
 
 ## 8. Design of the codebase (proposal, 25 December 2026, Settled where marked)
 
-Nothing here is built. Names and skeletons are a starting point for writing the code by hand. They follow the stages of section 1, so a file is only made when its stage needs it.
+Only the parts of stage 1 listed in section 1 are built. The other names and skeletons are a starting point. They follow the stages of section 1, so a file is only made when its stage needs it.
 
 ### 8.1 Layout
 
@@ -158,8 +160,8 @@ tests/           same folders as src/caspr
 ```
 
 - **Imports point one way:** `core` knows nothing of the rest. `data` and `model` know only `core`, and not each other. Only `experiments/build.py` knows every concrete class.
+- `tests/test_import_rules.py` checks this on every run. It also keeps PyTorch out of `core` and `data`.
 - So Lightning or MLflow can be replaced without touching the model or the data.
-- **`.gitignore` has to change first.** Its line `data/` hides every folder with that name, so also `src/caspr/data/`. It should be `/data/*`, with an exception for the manifest.
 
 ### 8.2 Protocols and injection
 

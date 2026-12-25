@@ -1,0 +1,24 @@
+---
+id: MODEL
+status: proposed
+built: yes
+code: src/caspr/model/caspr.py
+thesis: 3.5.1 The Nearest Candidate
+needed for: all
+---
+# Model
+
+## Purpose
+Puts the merge, the encoder and the reader together, and compares the result with the candidates.
+
+## Promises
+- **MODEL-1** The same merge makes the vectors of the input, the task and the candidates.
+- **MODEL-2** The result is one distance per candidate, and infinity for a candidate that was not asked for.
+- **MODEL-3** The parts are passed in, so any of them can be replaced by another with the same protocol.
+- **MODEL-4** The candidates that share a batch with a request don't change its distances.
+
+## Not included
+- Learning: `specs/objective/hinge.md`.
+
+## Open questions
+- None.
