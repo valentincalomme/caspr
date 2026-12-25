@@ -1,0 +1,36 @@
+# The tutorial as a site. Look at it with: uvx zensical@0.1.8 serve
+# docs/ holds the working notes of the thesis, and is not part of the site
+
+[project]
+site_name = "CASPr"
+site_description = "How to use the CASPr library, step by step."
+docs_dir = "tutorial"
+site_dir = "out/tutorial"
+nav = [
+  { "Start here" = "index.md" },
+  { "Tokens" = "tokens.md" },
+  { "Features" = "features.md" },
+  { "Requests" = "requests.md" },
+  { "Vectors" = "vectors.md" },
+  { "The model" = "model.md" },
+  { "Training" = "training.md" },
+  { "Save and load" = "saving.md" },
+  { "Your own data" = "data.md" },
+  { "Several tasks at once" = "several-tasks.md" },
+  { "Experiments" = "experiments.md" },
+]
+
+[project.theme]
+features = ["content.code.copy", "navigation.footer", "navigation.top"]
+
+[project.markdown_extensions]
+admonition = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight = {}
+pymdownx.superfences = {}
+
+[project.markdown_extensions.pymdownx.snippets]
+base_path = ["."]
+check_paths = true      # a snippet that doesn't exist breaks the build
+dedent_subsections = true

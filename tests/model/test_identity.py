@@ -24,6 +24,7 @@ def ids(*pairs: tuple[int, int]) -> TokenIds:
             group_owners=none,
             group_roles=none,
             group_keys=none,
+            depth=0,
         ),
     )
 
@@ -69,6 +70,7 @@ def test_a_token_with_features_is_refused() -> None:
         group_owners=one,
         group_roles=one,
         group_keys=one,
+        depth=1,
     )
     with pytest.raises(ValueError, match="tokens with features"):
         IdentityMerge(symbols=5, size=16)(replace(plain, features=declared))

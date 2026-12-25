@@ -21,4 +21,5 @@ Gives every symbol a number. There is one table for all of them, so that a symbo
 - The vectors that belong to the numbers: `specs/model/identity.md`.
 
 ## Open questions
+- Valentin expects an infinite vocabulary (25 December 2026), and this one is fixed once it is made. See `docs/implementation.md`, section 8.9.
 - What should an unseen character be? Now all of them share one vector that is never trained. Training it, by now and then hiding a character, is an alternative.

@@ -22,6 +22,7 @@ class FeatureIds:
     group_owners: Tensor
     group_roles: Tensor
     group_keys: Tensor
+    depth: int  # of the longest chain: 2 if a feature has a feature
 
     def to(self, device: torch.device) -> FeatureIds:
         """Copy the tensors to a device."""
@@ -33,6 +34,7 @@ class FeatureIds:
             group_owners=self.group_owners.to(device),
             group_roles=self.group_roles.to(device),
             group_keys=self.group_keys.to(device),
+            depth=self.depth,
         )
 
 
@@ -104,7 +106,7 @@ def make_batch(requests: Sequence[Request], vocabulary: Vocabulary) -> Batch:
         input_places=input_places,
         tasks=tasks,
         task_places=task_places,
-        candidates=_ids([candidates], vocabulary),
+        candidates=token_ids([candidates], vocabulary),
         allowed=torch.tensor(allowed),
         candidate_tokens=candidates,
     )
@@ -119,10 +121,11 @@ def _placed(rows: Sequence[Sequence[PlacedToken]], vocabulary: Vocabulary) -> tu
         ends=torch.tensor([[placed.end for placed in row] for row in full]),
         present=torch.tensor([[position < len(row) for position in range(longest)] for row in rows]),
     )
-    return _ids([[placed.token for placed in row] for row in full], vocabulary), places
+    return token_ids([[placed.token for placed in row] for row in full], vocabulary), places
 
 
-def _ids(rows: Sequence[Sequence[Token]], vocabulary: Vocabulary) -> TokenIds:
+def token_ids(rows: Sequence[Sequence[Token]], vocabulary: Vocabulary) -> TokenIds:
+    """Look up the numbers of tokens and of everything their features point to. All rows are equally long."""
     table = _with_features(token for row in rows for token in row)
     return TokenIds(
         where=torch.tensor([[table[token] for token in row] for row in rows]),
@@ -164,7 +167,13 @@ def _feature_ids(table: Mapping[Token, int], vocabulary: Vocabulary) -> FeatureI
         group_owners=_numbers(table[token] for token, _, _ in groups),
         group_roles=_numbers(role for _, role, _ in groups),
         group_keys=_numbers(key for _, _, key in groups),
+        depth=max(map(_depth, table)),
     )
+
+
+def _depth(token: Token) -> int:
+    """Count how many features one can follow, one after another."""
+    return max((1 + _depth(feature.token) for feature in token.features), default=0)
 
 
 def _numbers(numbers: Iterable[int]) -> Tensor:

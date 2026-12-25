@@ -4,6 +4,8 @@
 
 It can be broken off and started again: finished runs are skipped, and an unfinished one goes on where it was.
 
+The trained models are kept in runs/models, by the name of the run.
+
 Spec: specs/experiments/run.md
 """
 
@@ -14,6 +16,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from caspr.data.pairs import Dataset, Language
+from caspr.experiments.saved import save_model
 from caspr.experiments.settings import Experiment, RunSettings, read_experiment
 from caspr.experiments.table import tables
 from caspr.experiments.train import load, references, train
@@ -65,7 +68,7 @@ def _run(  # noqa: PLR0913, only called by the function above
         log.score("development", new, number=number)
         show(f"  round {number}: {learned:.1f} on training pairs, {new:.1f} on development")
 
-    checkpoint = folder / f"{name}.ckpt"
+    checkpoint, kept = folder / "unfinished" / f"{name}.ckpt", folder / "models" / f"{name}.pt"
     trained = train(dataset, settings, look=look, checkpoint=checkpoint)
     scores = {
         "test": trained.score(dataset.split("test")),
@@ -74,10 +77,11 @@ def _run(  # noqa: PLR0913, only called by the function above
     }
     for kind, score in scores.items():
         log.score(kind, score)
+    save_model(kept, trained.predictor, settings.model)  # before the run counts as finished
     made = {f"{name} pairs": pairs.report() for name, pairs in trained.word_pairs.items()}
     log.finish(made | _outcome(trained.parameters, trained.outcome.reason, asdict(trained.outcome.progress)))
     checkpoint.unlink()
-    show(f"  stopped for: {trained.outcome.reason}. {scores['test']:.1f} on test")
+    show(f"  stopped for: {trained.outcome.reason}. {scores['test']:.1f} on test. The model is in {kept}")
 
 
 def _outcome(parameters: int, reason: str, progress: Mapping[str, object]) -> dict[str, str]:
@@ -93,7 +97,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     if version.trial:
         print("There are uncommitted changes, so these runs are trials. They are recorded, but not put in a table.")
     tracker = MlflowTracker(RUNS / "runs.db")
-    run_all(experiment, version=version, tracker=tracker, folder=RUNS / "unfinished")
+    run_all(experiment, version=version, tracker=tracker, folder=RUNS)
     print(tables(experiment, tracker.finished(experiment.name)))
 
 

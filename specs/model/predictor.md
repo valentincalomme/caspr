@@ -18,6 +18,7 @@ Answers requests with a trained model.
 - **PREDICTOR-5** Many requests at once give the same answers in the same order as one by one, also if their lengths and candidates differ.
 
 ## Not included
+- Saving and loading: `specs/experiments/saved.md`.
 - Averaging over several ways of asking (3.6).
 
 ## Open questions

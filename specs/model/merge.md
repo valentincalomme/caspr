@@ -28,10 +28,12 @@ Turns a token and what is declared about it into one vector. The same merge make
 - **MERGE-9** Before training, every gate is half open.
 
 **Features of features**
-- **MERGE-10** With one level, the features of a feature have no influence. With two they do, and what lies deeper does not.
+- **MERGE-10** A feature is embedded in the same way as the token itself, so with its own features. The recursion ends at a token without features, which is its plain identity, and the result doesn't depend on what else is in the batch.
+- **MERGE-12** Everything that is declared on a token counts, however deep it is.
 - **MERGE-11** Two tokens that point to each other get a vector like any other.
 
 ## Not included
+- How far features of features are declared, and what ends a loop. Only `specs/data/features.md` decides that, with FEATURES-8. A token holds its features, so it can't contain itself.
 - Which features a token has: `specs/data/features.md`.
 - R-GCN, the alternative that experiment A compares with. It comes as another class with the same `Merge` protocol.
 - Feature dropout, which is future work.

@@ -126,7 +126,7 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 | `Sampler` | When several tasks are trained together | Minimum share per task, and a state that can be saved |
 | Ideas for signal tasks (`docs/tasks.md`, only in the history of `legacy`, commit 2f8acbe) | When choosing signal tasks | Nothing chosen yet |
 
-Not carried over: the documentation site.
+Not carried over: the documentation site, which showed working notes. Valentin asked for a tutorial of the library on 25 December 2026, and that is separate from the notes: section 8.8.
 
 ## 8. Design of the codebase (proposal, 25 December 2026, Settled where marked)
 
@@ -146,7 +146,7 @@ src/caspr/
   experiments/   settings, build.py, train.py, run.py, table.py
 experiments/     one TOML file per experiment
 data/            manifest.toml is committed, the data itself is not
-tests/           same folders as src/caspr
+tests/           same folders as src/caspr, and usage/ for the examples in tutorial/
 ```
 
 - **Imports point one way:** `core` knows nothing of the rest. `data` and `model` know only `core`, and not each other. Only `experiments/` knows them all, and only its `build.py` turns names from a settings file into classes. `tests/test_import_rules.py` checks the imports.
@@ -260,3 +260,56 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 - **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in design check 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
 - **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
 - **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.
+
+### 8.8 The tutorial
+
+**Asked by Valentin, 25 December 2026:** the library should be easy to explain, with a tutorial that shows code from the tests. It is in `tutorial/`, from creating a token to running an experiment.
+
+- **Every example is a test** in `tests/usage/`. The pages include marked parts of those files, and `tests/test_tutorial.py` fails if a page has code of its own, a marked part is not shown, or a command is not explained.
+- **It is built with Zensical** (`zensical.toml`) into `out/tutorial`, and the build is part of the automatic checks. It is not published anywhere. Working notes stay in `docs/`, outside of it.
+- **A change to the interface changes the tutorial** in the same pull request.
+
+**Steps that were awkward to explain, with proposals.** Valentin answered on 25 December 2026.
+
+| Was awkward | State |
+|---|---|
+| A trained model couldn't be saved for later use | Asked by Valentin and built: `specs/experiments/saved.md`. Every finished run keeps its model |
+| To see the vector of a token, it had to become a candidate of a made-up request | Asked by Valentin and built: `TokenEmbedder`, `specs/model/embedder.md` |
+| A model trained with features gives other distances if a new request has none, and nothing says so | Open. Whatever is chosen, features stay optional and a prediction always comes out (Valentin) |
+| `Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))` is long, while a TOML file has a short form | Open. Valentin wants something with dictionaries or tuples, and picks one of three ways |
+| `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it. What the limit should be is open, see 8.10 |
+
+**Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
+
+### 8.9 Conflict: the vocabulary is not infinite (Open)
+
+Valentin, 25 December 2026: "We work in an infinite vocabulary world." The code does not do that yet. Embeddings are rows of a table, and the table gets its size when the model is built. A key, value or role that was not in the vocabulary then is an error, also if it has features. There is one exception: an unknown value shares one vector with all other unknown values under its key, if that was declared (VOCABULARY-5). Experiment C, adding something new, needs an answer as well.
+
+| Option | Gain | Cost |
+|---|---|---|
+| Add a row to the table when a new symbol comes up | Every symbol has a vector of its own, which can be trained. If the random start is made from the name, the same symbol always starts the same | The new row means nothing until it is trained, and the table and the optimizer have to grow |
+| Compute the row from the name, for example with a hash | Truly infinite, and the model stays the same | Two names can collide or be similar by chance, and the row means nothing by itself |
+| One shared "unknown" vector for every value that is new, next to its key and features | Always a prediction, and it is almost what VOCABULARY-5 does now | Two new values with the same features get the same vector. New keys and roles need the same |
+| No row: a new value has a value half of zeros, and only its key and features count | Fits the claim: what is known carries the new token | Two new values with the same features get the same vector |
+
+### 8.10 Recursive embedding, and what ends a loop (Open)
+
+Valentin, 25 December 2026: tokens are recursive, so embedding them with their features should be recursive too, with a fallback against infinite loops.
+
+**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. With one level the vectors are those of the paper. **With two there is a small difference:** in the paper, a feature without features of its own is scaled to length 1 once there is a second level, and with one level it is not. In the recursion it never is, so its length no longer depends on what else was declared or is in the batch. Section 3.2.4 of the paper needs a sentence about that, once Valentin agrees. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up. For now it is still the maximum depth (`levels`) that was there before.
+
+**Open: which fallback?** The count is the number of features that one language pulls in, if 10 languages are all similar to each other.
+
+| Option | Features | Consequence |
+|---|---|---|
+| Maximum depth of two, as now | 90 | A loop is followed once and then cut off: Dutch, German, Dutch |
+| Stop at a token that was already passed on the way | 986,409 | Every fact counts, but the number explodes, and "leave out levels" is no longer an ablation of experiment A |
+| Both | 81 | No token comes back to itself, and the size stays limited. The vectors differ slightly from those in the design check (8.9 of `docs/design-checks.md`) |
+
+**Places that describe levels.** With a maximum depth all of them stay true. With only the second option they have to change:
+- `docs/research.md`, 3.1, **Settled:** "worked out in levels, so loops do no harm. One or two levels in practice, two is the maximum we use". Also the row "Two levels" in the table below it.
+- `paper/3-caspr.md`, 3.2.4, with Figure 3.5, and the worked example in 3.2.5, which uses one level.
+- `docs/experiments.md`: levels are one of the parts that are left out for RQ1.
+- `docs/design-checks.md`, 8.9, and `design_checks/depth.py`.
+- `specs/data/features.md`, FEATURES-8, and `specs/core/tokens.md` under "Not included".
+- The slide "Features can have features of their own", with its notes.

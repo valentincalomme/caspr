@@ -66,7 +66,7 @@ def test_every_limit_can_be_set(
 
 def test_the_merge_with_gates_can_be_chosen(dataset: Dataset, tiny: RunSettings) -> None:
     """It has the gates on top of everything else, so more parameters."""
-    gated = replace(tiny, model=replace(tiny.model, merge=GatedSettings(kind="gated", levels=2)))
+    gated = replace(tiny, model=replace(tiny.model, merge=GatedSettings(kind="gated")))
     assert train(dataset, gated, look=quiet).parameters > train(dataset, tiny, look=quiet).parameters
 
 
@@ -74,10 +74,10 @@ def with_features(tiny: RunSettings, kind: Literal["none", "default", "shuffled"
     """The same model every time, with something else declared."""
     data = replace(
         tiny.data,
-        features=FeatureSettings(kind=kind),
+        features=FeatureSettings(kind=kind, levels=levels),
         word_pairs=FewWordPairs(kind="few words", tasks=("translation", "is a")),
     )
-    return replace(tiny, data=data, model=replace(tiny.model, merge=GatedSettings(kind="gated", levels=levels)))
+    return replace(tiny, data=data, model=replace(tiny.model, merge=GatedSettings(kind="gated")))
 
 
 def letters(trained: module.Trained, dataset: Dataset) -> dict[str, set[str]]:

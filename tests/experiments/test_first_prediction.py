@@ -29,7 +29,7 @@ def test_a_model_with_features_learns_them_too() -> None:
         | {vowel: (Feature(role=Token.of("role:is_a"), token=sound),)}
     )
     examples = [Declare(source=source, levels=2).example(example) for example in EXAMPLES]
-    _, outcome = learn_by_heart(examples, merge=GatedSettings(kind="gated", levels=2), seed=0, rounds=300)
+    _, outcome = learn_by_heart(examples, merge=GatedSettings(kind="gated"), seed=0, rounds=300)
     assert outcome.reason == "nothing left to learn"
 
 

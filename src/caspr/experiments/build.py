@@ -73,7 +73,7 @@ def build_model(settings: ModelSettings, vocabulary: Vocabulary, *, seed: int) -
 def _merge(settings: ModelSettings, *, symbols: int) -> Merge:
     if isinstance(settings.merge, GatedSettings):
         gates = LearnedGates(size=settings.size)
-        return GatedMerge(symbols=symbols, size=settings.size, levels=settings.merge.levels, gates=gates)
+        return GatedMerge(symbols=symbols, size=settings.size, gates=gates)
     return IdentityMerge(symbols=symbols, size=settings.size)
 
 

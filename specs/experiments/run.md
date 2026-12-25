@@ -17,10 +17,11 @@ Does every run of an experiment file, one after another, and records them. It ca
 - **RUN-4** A run with uncommitted changes to the code, the experiments or the data is a trial. It is recorded, but never goes on, is never skipped, and never gets into a table.
 - **RUN-5** The references are recorded with every run, so that no score stands alone.
 - **RUN-6** The test pairs are scored once, with the weights at the end.
+- **RUN-7** Every finished run keeps its trained model, also a trial. It gives the score that was recorded.
 
 ## Not included
 - Files that belong to a run, such as the plan of a sampler. They come with experiment B (issue 34).
-- Keeping the trained model for later. That comes with experiment C (issue 30).
+- What is in the file of a model: `specs/experiments/saved.md`.
 
 ## Open questions
 - Only changes in `src`, `experiments`, `uv.lock` and `data/manifest.toml` make a run a trial or another run. A change in a document doesn't. Is that right?
