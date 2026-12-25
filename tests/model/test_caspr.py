@@ -45,8 +45,8 @@ class CountingMerge:
 
     def __call__(self, tokens: TokenIds, /) -> Tensor:
         """Put a 1 at the number of the value."""
-        self.asked.append(tokens.values.shape[1])
-        return torch.nn.functional.one_hot(tokens.values, len(VOCABULARY)).float()
+        self.asked.append(tokens.where.shape[1])
+        return torch.nn.functional.one_hot(tokens.values[tokens.where], len(VOCABULARY)).float()
 
 
 def no_encoder(vectors: Tensor, _: Places, /) -> Tensor:

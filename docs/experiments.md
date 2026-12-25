@@ -181,7 +181,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 - **Negatives decide the difficulty.** Random pairs are too easy, and the model only learns topic overlap.
 - Swapping the two texts is a free check: translation should stay the same, "is a" should not.
-- Split by concept, not by pair. Otherwise a word seen in training returns in the test set.
+- Split by concept, not by pair. Otherwise a word seen in training returns in the test set. **Exception (Settled, 25 December):** broad words that other words are a kind of, such as "animal", may be on both sides. What matters is that the training examples don't return: "dog" and "animal" is a test pair only if "dog" is new.
 
 ### Translation (second task)
 - Text: MASSIVE requests, parallel in 51 languages including Dutch, and Tatoeba, short sentences.
@@ -311,9 +311,11 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 | Always the most common label | 56.9 |
 | Pilot model, second sentence only, 14 rounds | 57.8 |
 | Pilot model, both sentences, 12 rounds | 58.8 |
+| Library model (`caspr.experiments.sick`), both sentences, 12 rounds, weights at the end | 58.0 |
 | **Counting shared words and negations, no neural network** | 74.5 (Dutch 73.8) |
 
 - The model and the loss work: it learns 64 pairs by heart, with 100% on those pairs after 40 rounds.
+- The library model has the same size as the pilot, 1.2M parameters by our count. The pilot's score is that of its best round on development, the library's that of the last round. After 10 rounds the library still gave the score of the most common answer.
 - On all of SICK it had only just started to learn when the run stopped. This says nothing yet about where it ends. A longer run on the laptop has to show that.
 - **The bar is 74.5%, not 56.9%.** Most of SICK can be solved by comparing words. A result below that shows nothing about inference. Always report this reference.
 - For a character model, seeing that two words are the same is the first thing to learn, and nothing teaches it directly. That is an argument for the cheap signal tasks: word pairs first or alongside. It makes RQ2 (do word pairs help NLI?) more important than we thought.

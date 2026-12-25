@@ -19,19 +19,32 @@ class Merge(Protocol):
         """Return vectors of shape (rows, tokens, size)."""
 
 
+def symbol_table(*, symbols: int, size: int) -> nn.Embedding:
+    """Give every symbol an embedding of half the size, such that an identity has a length of about 1."""
+    if size % 2:
+        msg = f"the size has to be even, got {size}"
+        raise ValueError(msg)
+    embedding = nn.Embedding(symbols, size // 2)
+    nn.init.normal_(embedding.weight, std=size**-0.5)
+    return embedding
+
+
+def identities(embedding: nn.Embedding, tokens: TokenIds) -> Tensor:
+    """Return one vector per distinct token: half of it is the key, the other half the value."""
+    return torch.cat([embedding(tokens.keys), embedding(tokens.values)], dim=-1)
+
+
 class IdentityMerge(nn.Module):
-    """Half of the vector is the key, the other half the value."""
+    """The identity, scaled to length 1. For tokens without features."""
 
     def __init__(self, *, symbols: int, size: int) -> None:
-        """Give every symbol an embedding of half the size."""
+        """Only needs the embeddings of the symbols."""
         super().__init__()
-        if size % 2:
-            msg = f"the size has to be even, got {size}"
-            raise ValueError(msg)
-        self.embedding = nn.Embedding(symbols, size // 2)
-        nn.init.normal_(self.embedding.weight, std=size**-0.5)
+        self.embedding = symbol_table(symbols=symbols, size=size)
 
     @override
     def forward(self, tokens: TokenIds) -> Tensor:
-        identity = torch.cat([self.embedding(tokens.keys), self.embedding(tokens.values)], dim=-1)
-        return functional.normalize(identity, dim=-1)
+        if len(tokens.features.tokens):
+            msg = "there are tokens with features, and this merge can't use them"
+            raise ValueError(msg)
+        return functional.normalize(identities(self.embedding, tokens), dim=-1)[tokens.where]
