@@ -1,0 +1,92 @@
+"""Tests of reading SICK, on a few made-up lines in its format. The real file is checked separately."""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from caspr.data.pairs import Dataset, Language, pair_examples
+from caspr.data.segments import SegmentInput
+from caspr.data.sick import read_sick
+
+HEADER = "pair_ID sentence_A sentence_B entailment_label sentence_A_original sentence_B_original SemEval_set"
+ROWS = (
+    ("1", "Een hond rent", "Een dier rent", "ENTAILMENT", "A dog runs ", "An animal runs", "TRAIN"),
+    ("2", "Een hond rent", "Geen hond rent", "CONTRADICTION", "A dog runs", "No dog runs", "TRIAL"),
+    ("5", "Een hond rent", "Een kat slaapt", "NEUTRAL", "A dog runs", 'A "cat" sleeps', "TEST"),
+    ("6", "Een hond rent", "Een kat slaapt", "MAYBE", "A dog runs", "A cat sleeps", "TEST"),
+    ("7", "Een hond rent", "Een kat slaapt", "NEUTRAL", " ", "A cat sleeps", "TEST"),
+)
+
+
+def read(folder: Path, language: Language) -> Dataset:
+    """Write the lines to a file, and read them."""
+    path = folder / "sick.txt"
+    path.write_text("\n".join("\t".join(row) for row in (HEADER.split(), *ROWS)), encoding="utf-8")
+    return read_sick(path, language=language)
+
+
+@pytest.mark.spec("SICK-1", "SICK-3", "PAIRS-2")
+def test_pairs_keep_their_split_and_origin(tmp_path: Path) -> None:
+    """Each pair knows its line, the header being line 1. Quotes are part of the text."""
+    pairs = read(tmp_path, "en").pairs
+    found = [(p.origin.item, p.origin.line, p.split, p.premise, p.hypothesis, p.answer.value) for p in pairs]
+    assert found == [
+        ("1", 2, "train", "a dog runs", "an animal runs", "entailment"),
+        ("2", 3, "dev", "a dog runs", "no dog runs", "contradiction"),
+        ("5", 4, "test", "a dog runs", 'a "cat" sleeps', "neutral"),
+    ]
+
+
+@pytest.mark.spec("SICK-4", "PAIRS-1", "PAIRS-2", "PAIRS-3")
+def test_unusable_lines_are_dropped_and_reported(tmp_path: Path) -> None:
+    """All five lines are in the report, as a pair or with a reason."""
+    dataset = read(tmp_path, "en")
+    assert [(d.origin.item, d.origin.line, d.reason) for d in dataset.dropped] == [
+        ("6", 5, "unknown label"),
+        ("7", 6, "empty text"),
+    ]
+    assert dataset.report().splitlines() == [
+        "5 lines, 3 pairs, 2 dropped",
+        "en dev contradiction: 1",
+        "en test neutral: 1",
+        "en train entailment: 1",
+        "en dropped, empty text: 1",
+        "en dropped, unknown label: 1",
+    ]
+
+
+@pytest.mark.spec("SICK-2")
+def test_translations_share_item_split_and_answer(tmp_path: Path) -> None:
+    """So a Dutch pair can't be in training while its English version is in the test."""
+    english, dutch = (
+        {pair.origin.item: (pair.split, pair.answer) for pair in read(tmp_path, language).pairs}
+        for language in ("en", "nl")
+    )
+    assert english.items() <= dutch.items()
+
+
+@pytest.mark.spec("PAIRS-4")
+def test_examples_come_in_the_order_of_their_pairs(tmp_path: Path) -> None:
+    """The text of every example is that of the pair at the same place."""
+    pairs = read(tmp_path, "nl").pairs
+    examples = pair_examples(pairs, build=SegmentInput())
+    texts = [
+        "".join(placed.token.value for placed in example.request.input.tokens if placed.token.key == "character")
+        for example in examples
+    ]
+    assert texts == [pair.premise + pair.hypothesis for pair in pairs]
+    assert [example.answer for example in examples] == [pair.answer for pair in pairs]
+
+
+@pytest.mark.spec("SICK-1", "SICK-2", "PAIRS-1")
+@pytest.mark.skipif("CASPR_SICK" not in os.environ, reason="needs the real file, with its path in CASPR_SICK")
+def test_the_real_file_has_the_counts_of_the_thesis() -> None:
+    """Nothing is dropped, and both languages have the same items, splits and answers."""
+    english, dutch = (read_sick(Path(os.environ["CASPR_SICK"]), language=language) for language in ("en", "nl"))
+    for dataset in (english, dutch):
+        assert [len(dataset.split(name)) for name in ("train", "dev", "test")] == [4439, 495, 4906]
+        assert not dataset.dropped
+    assert [(p.origin.item, p.split, p.answer) for p in english.pairs] == [
+        (p.origin.item, p.split, p.answer) for p in dutch.pairs
+    ]
