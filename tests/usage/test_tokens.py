@@ -159,6 +159,18 @@ def test_nothing_is_known_about_an_undescribed_token() -> None:
     # --8<-- [end:nothing-known]
 
 
+def test_a_token_holds_only_what_was_written() -> None:
+    """A feature points to another token by name, and nothing is looked up along the way."""
+    # --8<-- [start:explicit]
+    dutch = Token(language="dutch").similar_to(language="german")
+    assert dutch.features[0].token.features == ()  # only the name of German
+
+    german = Token(language="german").has_property(family="germanic")
+    dutch = Token(language="dutch").similar_to(german)
+    assert dutch.features[0].token.features == german.features
+    # --8<-- [end:explicit]
+
+
 def test_read_your_own_features() -> None:
     """A TOML file has a list of features per token."""
     folder = Path(__file__).parent

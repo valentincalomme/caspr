@@ -121,6 +121,24 @@ A token that isn't described has no features. That is not an error.
 assert default_features().features(Token(language="klingon")) == ()
 ```
 
+## Looked up, or written out
+
+These descriptions work like tables that point to each other. German is described once, and "Dutch is similar to German" only points to it. When features are [declared on a request](requests.md), the pointer is followed, and Dutch also gets what is known about German.
+
+**If something is not in a table, be explicit.** There is nothing to look up then, so a token holds only what you write. Describe the tokens that it points to as well:
+
+<!-- code: tests/usage/test_tokens.py:explicit -->
+```python
+dutch = Token(language="dutch").similar_to(language="german")
+assert dutch.features[0].token.features == ()  # only the name of German
+
+german = Token(language="german").has_property(family="germanic")
+dutch = Token(language="dutch").similar_to(german)
+assert dutch.features[0].token.features == german.features
+```
+
+The model gives a prediction either way. It just knows less.
+
 ## Your own features in a file
 
 A TOML file has a list of features per token. A feature that is only a text has the role `has_property`. This is `frisian.toml`:
