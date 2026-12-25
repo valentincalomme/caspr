@@ -22,11 +22,11 @@ def test_ten_examples_are_learned_by_heart(seed: int) -> None:
 
 def test_a_model_with_features_learns_them_too() -> None:
     """Letters say whether they are vowels, and vowels are sounds. No example gives any loss in the end."""
-    has_property = Token.of("role:has_property")
-    vowel, sound = Token.of("letter:vowel"), Token.of("kind:sound")
+    has_property = Token(role="has_property")
+    vowel, sound = Token(letter="vowel"), Token(kind="sound")
     source = DeclaredFeatures(
-        {Token(key="character", value=letter): (Feature(role=has_property, token=vowel),) for letter in "aeiou"}
-        | {vowel: (Feature(role=Token.of("role:is_a"), token=sound),)}
+        {Token(character=letter): (Feature(role=has_property, token=vowel),) for letter in "aeiou"}
+        | {vowel: (Feature(role=Token(role="is_a"), token=sound),)}
     )
     examples = [Declare(source=source, levels=2).example(example) for example in EXAMPLES]
     _, outcome = learn_by_heart(examples, merge=GatedSettings(kind="gated"), seed=0, rounds=300)

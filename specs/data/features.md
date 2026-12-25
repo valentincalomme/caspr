@@ -25,7 +25,7 @@ Looks up what is known about a token, and declares it on every token of a reques
 - **FEATURES-13** Another source takes the place of the defaults completely.
 - **FEATURES-14** Two sources can be combined with `defaults | own`. A token that is in both gets the features of the second one only.
 - **FEATURES-15** A token that is described in two files of one source is an error.
-- **FEATURES-16** A character that never occurred in training can be used if it is known by default, once the vocabulary was made with `tokens()` of the source.
+- **FEATURES-16** A character that never occurred in training can be used, and what is known about it is found if training met that, such as the letter without its accent.
 - **FEATURES-17** The defaults for characters agree with the Unicode standard on case and accents.
 - **FEATURES-19** In a file, a feature that is only a text has the role `has_property`: `"character:a" = ["sound:vowel"]`.
 - **FEATURES-18** The defaults can be shuffled as they are.
@@ -35,6 +35,7 @@ Looks up what is known about a token, and declares it on every token of a reques
 - **FEATURES-8** Features of features are declared up to the given number of levels, so tokens that point to each other are no problem.
 - **FEATURES-9** No token of the input has a feature, at any level, with the same key as a candidate.
 - **FEATURES-10** Roles that a task asks about can be hidden, in the input, the task and the candidates, at every level.
+- **FEATURES-20** One token can be looked up as well, up to the same number of levels. No answer is hidden, because there is no task.
 - **FEATURES-11** The answer of an example stays the right one.
 
 ## Not included

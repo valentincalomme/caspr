@@ -24,13 +24,7 @@ nav = [
 features = ["content.code.copy", "navigation.footer", "navigation.top"]
 
 [project.markdown_extensions]
-admonition = {}
 tables = {}
 toc.permalink = true
 pymdownx.highlight = {}
 pymdownx.superfences = {}
-
-[project.markdown_extensions.pymdownx.snippets]
-base_path = ["."]
-check_paths = true      # a snippet that doesn't exist breaks the build
-dedent_subsections = true

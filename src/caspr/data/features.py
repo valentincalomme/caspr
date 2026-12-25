@@ -6,7 +6,7 @@ Spec: specs/data/features.md
 import random
 import tomllib
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
@@ -36,10 +36,6 @@ class DeclaredFeatures:
         """Look the token up."""
         return self.table.get(_bare(token), ())
 
-    def tokens(self) -> Iterator[Token]:
-        """Every token with its features. A vocabulary needs them, also those that don't occur in training."""
-        return (replace(token, features=features) for token, features in self.table.items())
-
     def __or__(self, other: DeclaredFeatures) -> DeclaredFeatures:
         """Combine two sources. What the second one says about a token replaces what the first one says."""
         return DeclaredFeatures({**self.table, **other.table})
@@ -50,7 +46,7 @@ def read_features(*paths: Path) -> DeclaredFeatures:
     table: dict[Token, tuple[Feature, ...]] = {}
     for path in paths:
         for name, features in tomllib.loads(path.read_text(encoding="utf-8")).items():
-            token = Token.of(name)
+            token = Token(name)
             if token in table:
                 msg = f"'{name}' in {path} was already described in another file"
                 raise ValueError(msg)
@@ -90,6 +86,10 @@ class Declare:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    def token(self, token: Token) -> Token:
+        """Declare features on one token, to look at it or to write it out."""
+        return self._token(token, frozenset(), self.levels)
+
     def request(self, request: Request) -> Request:
         """Declare features on every token, but never the answer on the input."""
         answers = frozenset(candidate.key for candidate in request.candidates)
@@ -97,7 +97,7 @@ class Declare:
             request,
             input=replace(request.input, tokens=tuple(self._place(token, answers) for token in request.input.tokens)),
             task=self._place(request.task, frozenset()),
-            candidates=tuple(self._token(candidate, frozenset(), self.levels) for candidate in request.candidates),
+            candidates=tuple(self.token(candidate) for candidate in request.candidates),
         )
 
     def example(self, example: Example) -> Example:
@@ -119,13 +119,12 @@ class Declare:
 
     def _look_up(self, token: Token, hidden_keys: frozenset[str], levels: int) -> Token:
         known = self.source.features(token) if self.source and levels else ()
-        return replace(
-            token,
-            features=tuple(
+        return token.with_features(
+            [
                 replace(feature, token=self._token(feature.token, hidden_keys, max(levels - 1, 0)))
                 for feature in dict.fromkeys((*token.features, *known))
                 if feature.role not in self.hidden_roles and feature.token.key not in hidden_keys
-            ),
+            ]
         )
 
 
@@ -139,12 +138,12 @@ def _read_feature(name: str, entry: str | Mapping[str, str | float]) -> Feature:
         msg = f"'{name}' has itself as a feature"
         raise ValueError(msg)
     return Feature(
-        role=Token(key="role", value=str(entry["role"])),
-        token=Token.of(str(entry["token"])),
+        role=Token(role=str(entry["role"])),
+        token=Token(str(entry["token"])),
         polarity=float(entry.get("polarity", 1.0)),
         weight=float(entry.get("weight", 1.0)),
     )
 
 
 def _bare(token: Token) -> Token:
-    return Token(key=token.key, value=token.value)
+    return token.with_features(())

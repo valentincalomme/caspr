@@ -5,8 +5,8 @@ import pytest
 from caspr.core.requests import Example, Input, PlacedToken, Request
 from caspr.core.tokens import Token
 
-A, B, C = (Token.of(f"letter:{name}") for name in "abc")
-TASK = Token.of("task:first_letter")
+A, B, C = (Token(letter=name) for name in "abc")
+TASK = Token(task="first_letter")
 INPUT = Input(tokens=(PlacedToken(token=A, start=0, end=5), PlacedToken(token=B, start=1, end=2)))
 
 

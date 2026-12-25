@@ -1,12 +1,10 @@
 """Turning tokens into vectors. Shown in tutorial/vectors.md."""
 
-import pytest
-
 # --8<-- [start:imports]
 import torch
 
-from caspr.core.tokens import Feature, Token
-from caspr.core.vocabulary import UNKNOWN, Vocabulary
+from caspr.core.tokens import Token
+from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import default_features
 from caspr.model.embedder import TokenEmbedder
 from caspr.model.identity import IdentityMerge
@@ -18,32 +16,31 @@ from caspr.model.merge import GatedMerge, LearnedGates
 def test_give_every_symbol_a_number() -> None:
     """A vocabulary is made from tokens."""
     # --8<-- [start:vocabulary]
-    dutch, german = Token.of("language:dutch"), Token.of("language:german")
+    dutch, german = Token(language="dutch"), Token(language="german")
     vocabulary = Vocabulary.of([dutch, german])
 
-    assert len(vocabulary) == 3  # "language", "dutch" and "german"
+    assert len(vocabulary) == 5  # "language", "dutch", "german", an unknown language and an unknown key
     assert vocabulary.key(dutch) == vocabulary.key(german)
     assert vocabulary.value(dutch) != vocabulary.value(german)
     # --8<-- [end:vocabulary]
 
 
-def test_leave_room_for_unknown_characters() -> None:
-    """Without it, a character that was never seen is an error."""
+def test_a_new_value_is_never_an_error() -> None:
+    """It keeps its key, and it is told apart from other new values."""
     # --8<-- [start:unknown]
-    seen = Token.of("character:a")
-    with pytest.raises(KeyError, match="'character:ß' is not in the vocabulary"):
-        Vocabulary.of([seen]).value(Token.of("character:ß"))
+    vocabulary = Vocabulary.of([Token(character="a")])
+    new = Token(character="ß")  # not in the vocabulary
 
-    unknown = Token(key="character", value=UNKNOWN)
-    vocabulary = Vocabulary.of([seen, unknown])
-    assert vocabulary.value(Token.of("character:ß")) == vocabulary.value(unknown)
+    assert vocabulary.key(new) == vocabulary.key(Token(character="a"))
+    assert not vocabulary.knows(new)
+    assert vocabulary.value(new) != vocabulary.value(Token(character="ñ"))
     # --8<-- [end:unknown]
 
 
 def test_the_vector_of_a_token() -> None:
     """One token in, one vector of length 1 out."""
     # --8<-- [start:identity]
-    dutch, german = Token.of("language:dutch"), Token.of("language:german")
+    dutch, german = Token(language="dutch"), Token(language="german")
     vocabulary = Vocabulary.of([dutch, german])
 
     torch.manual_seed(0)
@@ -77,21 +74,28 @@ def random_embedder(*tokens: Token) -> TokenEmbedder:
 def test_a_token_with_and_without_features() -> None:
     """The same embedder takes both."""
     # --8<-- [start:optional]
-    plain = Token.of("language:dutch")
-    dutch = Token.of("language:dutch", *default_features().features(plain))
+    plain = Token(language="dutch")
+    dutch = plain.with_features(default_features().features(plain))
     embed = random_embedder(dutch)
 
     assert embed(plain).shape == embed(dutch).shape
     assert not torch.allclose(embed(plain), embed(dutch))
     # --8<-- [end:optional]
+    # --8<-- [start:new]
+    klingon, frisian = Token(language="klingon"), Token(language="frisian")
+    assert not torch.allclose(embed(klingon), embed(frisian))
+
+    described = Token(language="frisian").similar_to(dutch, weight=0.9)
+    assert torch.dist(embed(described), embed(dutch)) < torch.dist(embed(klingon), embed(dutch))
+    # --8<-- [end:new]
 
 
 def test_features_bring_tokens_together() -> None:
     """Dutch and German share a family, and Finnish does not."""
     # --8<-- [start:together]
-    plain = [Token.of(f"language:{name}") for name in ("dutch", "german", "finnish")]
+    plain = [Token(language=name) for name in ("dutch", "german", "finnish")]
     known = default_features()
-    dutch, german, finnish = (Token.of(str(token), *known.features(token)) for token in plain)
+    dutch, german, finnish = (token.with_features(known.features(token)) for token in plain)
     embed = random_embedder(dutch, german, finnish)
 
     assert torch.dist(embed(dutch), embed(german)) < torch.dist(embed(dutch), embed(finnish))
@@ -104,9 +108,8 @@ def test_a_polarity_turns_a_feature_around() -> None:
 
     # --8<-- [start:polarity]
     def distance(polarity: float) -> float:
-        positive = Token.of("sentiment:positive")
-        feature = Feature(role=Token.of("role:has_property"), token=positive, polarity=polarity)
-        other = Token.of("sentiment:other", feature)
+        positive = Token(sentiment="positive")
+        other = Token(sentiment="other").has_property(positive, polarity=polarity)
         embed = random_embedder(positive, other)
         return torch.dist(embed(positive), embed(other)).item()
 
@@ -117,8 +120,10 @@ def test_a_polarity_turns_a_feature_around() -> None:
 def test_what_is_known_can_be_used_without_examples() -> None:
     """A character with features doesn't need to occur in training."""
     # --8<-- [start:known]
-    in_training = [Token.of(f"character:{letter}") for letter in "hallo"]
-    vocabulary = Vocabulary.of([*in_training, *default_features().tokens()])
+    known = default_features()
+    vocabulary = Vocabulary.of(Token(character=x, features=known.features(Token(character=x))) for x in "hello")
 
-    assert vocabulary.value(Token.of("character:é"))
+    accented = Token(character="é")
+    assert not vocabulary.knows(accented)
+    assert any(vocabulary.knows(feature.token) for feature in known.features(accented))
     # --8<-- [end:known]

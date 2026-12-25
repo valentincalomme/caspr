@@ -94,7 +94,7 @@ def test_a_text_has_one_meaning() -> None:
 def test_a_new_relation_is_only_data() -> None:
     """Being the opposite of "is a" was never thought of in the code."""
     relation = Relation(
-        task=Token.of("task:includes"),
+        task=Token(task="includes"),
         yes=frozenset({"narrower"}),
         hard=frozenset({"broader"}),
         given_away_by=frozenset(),
@@ -179,7 +179,7 @@ def test_related_words_are_found_without_looking_at_all() -> None:
 @pytest.mark.spec("WORD_PAIRS-8")
 def test_what_gives_the_answer_away_can_be_hidden(relation: Relation) -> None:
     """A fact is given to the model or asked of it, never both. Thesis: 3.1.4."""
-    told = tuple(Feature(role=role, token=Token.of("concept:mammal")) for role in relation.given_away_by)
+    told = tuple(Feature(role=role, token=Token(concept="mammal")) for role in relation.given_away_by)
     source = DeclaredFeatures({FIRST: told})
     example = ask(relation).splits["train"][0]
     given, hidden = (

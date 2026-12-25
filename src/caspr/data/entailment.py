@@ -4,12 +4,12 @@ from caspr.core.requests import PlacedToken, Request
 from caspr.core.tokens import Token
 from caspr.data.segments import InputBuilder, Segment
 
-TASK = Token.of("task:entailment")
-PREMISE = Token.of("segment:premise")
-HYPOTHESIS = Token.of("segment:hypothesis")
-ENTAILMENT = Token.of("relation:entailment")
-NEUTRAL = Token.of("relation:neutral")
-CONTRADICTION = Token.of("relation:contradiction")
+TASK = Token(task="entailment")
+PREMISE = Token(segment="premise")
+HYPOTHESIS = Token(segment="hypothesis")
+ENTAILMENT = Token(relation="entailment")
+NEUTRAL = Token(relation="neutral")
+CONTRADICTION = Token(relation="contradiction")
 
 
 def entailment_request(premise: str, hypothesis: str, *, build: InputBuilder) -> Request:

@@ -9,8 +9,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from caspr.core.requests import Example, Request
-from caspr.core.tokens import Feature, Token
-from caspr.core.vocabulary import UNKNOWN, Vocabulary
+from caspr.core.tokens import Feature, Key, Token
+from caspr.core.vocabulary import Vocabulary
 from caspr.data.entailment import NEUTRAL, entailment_request
 from caspr.data.features import (
     KNOWN,
@@ -32,18 +32,18 @@ LANGUAGES = """
 "family:germanic" = [{ role = "part_of", token = "family:indo_european" }]
 "sentiment:negative" = [{ role = "has_property", token = "sentiment:positive", polarity = -1 }]
 """
-DUTCH, GERMAN = Token.of("language:dutch"), Token.of("language:german")
-A, RUNS = Token.of("character:a"), entailment_request("a", "an", build=SegmentInput())
+DUTCH, GERMAN = Token(language="dutch"), Token(language="german")
+A, RUNS = Token(character="a"), entailment_request("a", "an", build=SegmentInput())
 
 
 def feature(role: str, text: str) -> Feature:
     """Write a feature on one line."""
-    return Feature(role=Token.of(f"role:{role}"), token=Token.of(text))
+    return Feature(role=Token(role=role), token=Token(text))
 
 
 def declared(*pairs: tuple[str, str, str]) -> DeclaredFeatures:
     """A source from (token, role, token), with one feature per token."""
-    return DeclaredFeatures({Token.of(token): (feature(role, other),) for token, role, other in pairs})
+    return DeclaredFeatures({Token(token): (feature(role, other),) for token, role, other in pairs})
 
 
 def everything(token: Token) -> Iterator[Token]:
@@ -68,8 +68,8 @@ def test_features_are_read_from_a_file(languages: DeclaredFeatures) -> None:
         ("role:has_property", "family:germanic", 1.0, 1.0),
         ("role:similar_to", "language:german", 1.0, 0.8),
     ]
-    assert languages.features(Token.of("sentiment:negative"))[0].polarity == -1
-    assert languages.features(Token.of("language:finnish")) == ()
+    assert languages.features(Token(sentiment="negative"))[0].polarity == -1
+    assert languages.features(Token(language="finnish")) == ()
 
 
 @pytest.mark.spec("FEATURES-19")
@@ -116,9 +116,9 @@ def test_a_shuffle_swaps_within_a_key(count: int, seed: int) -> None:
     )
     shuffled = shuffle_features(source, seed=seed)
     for key, property_key in (("language", "family"), ("character", "sound")):
-        given_to = [shuffled.features(Token(key=key, value=str(i)))[0].token for i in range(count)]
+        given_to = [shuffled.features(Key(key)(str(i)))[0].token for i in range(count)]
         assert all(token.value != str(i) for i, token in enumerate(given_to))
-        assert set(given_to) == {Token(key=property_key, value=str(i)) for i in range(count)}
+        assert set(given_to) == {Key(property_key)(str(i)) for i in range(count)}
 
 
 @pytest.mark.spec("FEATURES-5")
@@ -173,7 +173,7 @@ def loop_through_the_answer() -> FeatureSource:
     return DeclaredFeatures(
         {
             A: (feature("has_property", "language:dutch"), feature("part_of", "alphabet:dutch")),
-            Token.of("alphabet:dutch"): (feature("has_property", "language:dutch"), feature("is_a", "script:latin")),
+            Token(alphabet="dutch"): (feature("has_property", "language:dutch"), feature("is_a", "script:latin")),
             DUTCH: (feature("similar_to", "language:german"),),
         }
     )
@@ -195,9 +195,9 @@ def test_the_answer_is_not_in_the_input() -> None:
 def test_a_role_can_be_hidden_everywhere() -> None:
     """Asked for what a letter is part of, or what something is a kind of, that is not declared."""
     source = declared(("character:a", "is_a", "sound:vowel"), ("task:entailment", "is_a", "task:relation"))
-    source.table[Token.of("relation:neutral")] = (feature("has_property", "answer:open"),)
-    source.table[Token.of("answer:open")] = (feature("is_a", "answer:any"),)
-    request = Declare(source=source, levels=2, hidden_roles=frozenset({Token.of("role:is_a")})).request(RUNS)
+    source.table[Token(relation="neutral")] = (feature("has_property", "answer:open"),)
+    source.table[Token(answer="open")] = (feature("is_a", "answer:any"),)
+    request = Declare(source=source, levels=2, hidden_roles=frozenset({Token(role="is_a")})).request(RUNS)
     assert [str(token) for given in request.tokens() for token in everything(given)] == ["answer:open"]
 
 
@@ -212,7 +212,7 @@ def test_the_answer_stays_right() -> None:
 
 def properties(source: FeatureSource, text: str) -> dict[str, str]:
     """What a token has as properties, by key."""
-    return {f.token.key: f.token.value for f in source.features(Token.of(text)) if f.role.value == "has_property"}
+    return {f.token.key: f.token.value for f in source.features(Token(text)) if f.role.value == "has_property"}
 
 
 @pytest.mark.spec("FEATURES-12")
@@ -254,17 +254,14 @@ def test_a_token_is_described_in_one_file(tmp_path: Path) -> None:
 
 @pytest.mark.spec("FEATURES-16")
 def test_a_character_that_is_new_in_the_test_set() -> None:
-    """The model never saw this letter, and still knows that it is an "e" with an accent."""
-    source = default_features()
-    declare = Declare(source=source, levels=1)
-    training = declare.request(RUNS)
-    test = declare.request(entailment_request("\u00e9", "a", build=SegmentInput()))
-    unknown = Token(key="character", value=UNKNOWN)
-    with pytest.raises(KeyError):
-        Vocabulary.of([unknown, *training.tokens()]).key(test.input.tokens[0].token.features[-2].token)
-    vocabulary = Vocabulary.of([unknown, *training.tokens(), *source.tokens()])
-    new = [given for token in test.tokens() for given in (token, *everything(token))]
-    assert all(vocabulary.key(token) >= 0 and vocabulary.value(token) >= 0 for token in new)
+    """The model never saw this letter, and still knows that it is an "a" with an accent."""
+    declare = Declare(source=default_features(), levels=1)
+    vocabulary = Vocabulary.of(declare.request(RUNS).tokens())
+    new = declare.request(entailment_request("\u00e1", "a", build=SegmentInput())).input.tokens[0].token
+    assert not vocabulary.knows(new)
+    met = {feature.token.key: vocabulary.knows(feature.token) for feature in new.features}
+    assert met["letter"]
+    assert not met["accent"]
 
 
 @pytest.mark.spec("FEATURES-17")
@@ -292,3 +289,13 @@ def test_the_defaults_can_be_shuffled() -> None:
     shuffled = shuffle_features(default_features(), seed=0)
     assert shuffled.table.keys() == default_features().table.keys()
     assert shuffled.table != default_features().table
+
+
+@pytest.mark.spec("FEATURES-20")
+def test_one_token_can_be_looked_up() -> None:
+    """Dutch and German point to each other, and the levels end that."""
+    source = declared(
+        ("language:dutch", "similar_to", "language:german"), ("language:german", "similar_to", "language:dutch")
+    )
+    assert Declare(source=source, levels=1).token(DUTCH) == DUTCH.similar_to(GERMAN)
+    assert Declare(source=source, levels=2).token(DUTCH) == DUTCH.similar_to(GERMAN.similar_to(DUTCH))

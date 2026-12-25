@@ -136,7 +136,7 @@ What a built part promises is in its spec, if it has one (8.6). This section has
 
 ```
 src/caspr/
-  core/          tokens, features, inputs, requests, vocabulary. Standard library only
+  core/          tokens, features, inputs, requests, vocabulary, writing tokens out. Standard library only
   data/          sources, datasets, splits, features, word pairs, samplers. No torch
   model/         merge, encoder, reader (the cross-attention), comparison with candidates
   objective/     ranking hinge
@@ -265,7 +265,7 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 
 **Asked by Valentin, 25 December 2026:** the library should be easy to explain, with a tutorial that shows code from the tests. It is in `tutorial/`, from creating a token to running an experiment.
 
-- **Every example is a test** in `tests/usage/`. The pages include marked parts of those files, and `tests/test_tutorial.py` fails if a page has code of its own, a marked part is not shown, or a command is not explained.
+- **Every example is a test** in `tests/usage/`. The pages hold copies of marked parts of those files, so that they can be read on GitHub (Valentin, 25 December 2026: no separate HTML file). `python tests/test_tutorial.py` writes the copies, and as a test it fails if a copy is out of date, a page has code of its own, a marked part is not shown, or a command is not explained.
 - **It is built with Zensical** (`zensical.toml`) into `out/tutorial`, and the build is part of the automatic checks. It is not published anywhere. Working notes stay in `docs/`, outside of it.
 - **A change to the interface changes the tutorial** in the same pull request.
 
@@ -276,40 +276,54 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 | A trained model couldn't be saved for later use | Asked by Valentin and built: `specs/experiments/saved.md`. Every finished run keeps its model |
 | To see the vector of a token, it had to become a candidate of a made-up request | Asked by Valentin and built: `TokenEmbedder`, `specs/model/embedder.md` |
 | A model trained with features gives other distances if a new request has none, and nothing says so | Open. Whatever is chosen, features stay optional and a prediction always comes out (Valentin) |
-| `Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))` is long, while a TOML file has a short form | Open. Valentin wants something with dictionaries or tuples, and picks one of three ways |
-| `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it. What the limit should be is open, see 8.10 |
+| Tokens and features took long lines of code, which Valentin found ugly | Built as Valentin chose: `Token(language="dutch")` or `Token("language:dutch")`, one method per common role such as `.similar_to(language="german", weight=0.8)`, a dictionary as the general form, and `Key("language")` to fill in the key once. `specs/core/tokens.md` |
+| `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it, with a maximum depth, see 8.10 |
 
 **Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
 
-### 8.9 Conflict: the vocabulary is not infinite (Open)
+### 8.9 New symbols: an unknown value that is learned (Settled, 25 December 2026)
 
-Valentin, 25 December 2026: "We work in an infinite vocabulary world." The code does not do that yet. Embeddings are rows of a table, and the table gets its size when the model is built. A key, value or role that was not in the vocabulary then is an error, also if it has features. There is one exception: an unknown value shares one vector with all other unknown values under its key, if that was declared (VOCABULARY-5). Experiment C, adding something new, needs an answer as well.
+Valentin: "There should always be a special "unknown" embedding. If during training, a new value, like Spanish, occurs, it should be assigned the unknown embedding, which will then learn from the signal of that training example. At the same time, a new entry in the language embedding table should be made for spanish, with the value of the unknown value as the starting value. Next time Spanish occurs, it has a value, and it works as usual. The whole point is that an unknown value may mean something specific and shouldn't be fully random."
 
-| Option | Gain | Cost |
+Also: "there is no replacing known values with unknown. This isn't a dropout situation", and "during training, we should allocate slots to values as we encounter them". And: "there should be a way to differentiate different unknown values. We might not know what Spanish and Portuguese are yet, but we know they are different."
+
+**Built.** The vector of an unknown value is `row of "unknown language" + part of its own`. The part of its own is made from the name, so it is always the same and never has to be stored or learned. With a table that knows French, Dutch and German:
+
+| Step | Spanish uses | What learns |
 |---|---|---|
-| Add a row to the table when a new symbol comes up | Every symbol has a vector of its own, which can be trained. If the random start is made from the name, the same symbol always starts the same | The new row means nothing until it is trained, and the table and the optimizer have to grow |
-| Compute the row from the name, for example with a hash | Truly infinite, and the model stays the same | Two names can collide or be similar by chance, and the row means nothing by itself |
-| One shared "unknown" vector for every value that is new, next to its key and features | Always a prediction, and it is almost what VOCABULARY-5 does now | Two new values with the same features get the same vector. New keys and roles need the same |
-| No row: a new value has a value half of zeros, and only its key and features count | Fits the claim: what is known carries the new token | Two new values with the same features get the same vector |
+| First training example with Spanish | "unknown language" + its own part | that vector |
+| Right after that step | its own row, which starts with exactly that vector | |
+| Next example with Spanish | its own row | its own row |
 
-### 8.10 Recursive embedding, and what ends a loop (Open)
+**"Unknown language" is the average of the known languages** (chosen by Valentin from three options, 25 December 2026). It is set again after every step, also when Spanish has joined. So it follows everything that is learned about languages. The reason: with only first examples to learn from, it changed by about 1% of its length in the runs below, and rows of known values by 4 to 9%. A value is new only once, and most are new in the first steps, where the learning rate is near zero. Whether the average improves predictions for something new was not measured.
+
+Every experiment starts with an empty table, so all values get their row in this way. Features count all along: Frisian declared as similar to Dutch is nearer to Dutch than a language without features. Checkpoints and saved models keep the added rows.
+
+**Filled in by Claude, and easy to change:**
+- **All symbols are in one table,** and every key has its own unknown row in it. A key keeps the same embedding as its concept (IDENTITY-3).
+- **A new key is an unknown concept.** Its values are looked up there too, until the key is added.
+- **Values that are known in a feature file but don't occur in training get no row.** Before, they had a random row that never learned anything.
+- **The part of its own is as large as a random row** (`APART` in `src/caspr/model/identity.py`). Checked on the ten made-up pairs, with and without features, 4 seeds each, at most 900 steps. A small check, not a design check:
+
+| Start | Runs that learned all ten | Steps they took |
+|---|---|---|
+| Own part 0.03 | 3 of 8 | 438 to 672 |
+| Own part 0.1 | 5 of 8 | 237 to 669 |
+| Own part 0.3 | 7 of 8 | 198 to 501 |
+| Own part 1 | 8 of 8 | 132 to 273 |
+| **Own part 1, and "unknown" is the average, as built** | 8 of 8 | 132 to 285 |
+| Every value its own random row before training, as it was | 8 of 8 | 90 to 144 |
+
+### 8.10 Recursive embedding, and what ends a loop (Settled, 25 December 2026)
 
 Valentin, 25 December 2026: tokens are recursive, so embedding them with their features should be recursive too, with a fallback against infinite loops.
 
-**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. With one level the vectors are those of the paper. **With two there is a small difference:** in the paper, a feature without features of its own is scaled to length 1 once there is a second level, and with one level it is not. In the recursion it never is, so its length no longer depends on what else was declared or is in the batch. Section 3.2.4 of the paper needs a sentence about that, once Valentin agrees. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up. For now it is still the maximum depth (`levels`) that was there before.
+**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. With one level the vectors are those of the paper. **With two there is a small difference:** in the paper, a feature without features of its own is scaled to length 1 once there is a second level, and with one level it is not. In the recursion it never is, so its length no longer depends on what else was declared or is in the batch. Section 3.2.4 of the paper needs a sentence about that, once Valentin agrees. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up: a **maximum depth** (`levels`).
 
-**Open: which fallback?** The count is the number of features that one language pulls in, if 10 languages are all similar to each other.
+**Valentin chose the maximum depth** from three options, 25 December 2026. The count is the number of features that one language pulls in, if 10 languages are all similar to each other.
 
 | Option | Features | Consequence |
 |---|---|---|
-| Maximum depth of two, as now | 90 | A loop is followed once and then cut off: Dutch, German, Dutch |
+| **Maximum depth of two, chosen** | 90 | A loop is followed once and then cut off: Dutch, German, Dutch |
 | Stop at a token that was already passed on the way | 986,409 | Every fact counts, but the number explodes, and "leave out levels" is no longer an ablation of experiment A |
 | Both | 81 | No token comes back to itself, and the size stays limited. The vectors differ slightly from those in the design check (8.9 of `docs/design-checks.md`) |
-
-**Places that describe levels.** With a maximum depth all of them stay true. With only the second option they have to change:
-- `docs/research.md`, 3.1, **Settled:** "worked out in levels, so loops do no harm. One or two levels in practice, two is the maximum we use". Also the row "Two levels" in the table below it.
-- `paper/3-caspr.md`, 3.2.4, with Figure 3.5, and the worked example in 3.2.5, which uses one level.
-- `docs/experiments.md`: levels are one of the parts that are left out for RQ1.
-- `docs/design-checks.md`, 8.9, and `design_checks/depth.py`.
-- `specs/data/features.md`, FEATURES-8, and `specs/core/tokens.md` under "Not included".
-- The slide "Features can have features of their own", with its notes.

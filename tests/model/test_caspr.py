@@ -14,10 +14,10 @@ from caspr.model.identity import IdentityMerge
 from caspr.model.predictor import Prediction, Predictor
 from caspr.model.reader import AttentionReader
 
-A, B, C = (Token.of(f"letter:{name}") for name in "abc")
-TASK = Token.of("task:first_letter")
+A, B, C = (Token(letter=name) for name in "abc")
+TASK = Token(task="first_letter")
 CHARACTERS = Input(
-    tokens=tuple(PlacedToken(token=Token.of(f"character:{name}"), start=i, end=i + 1) for i, name in enumerate("cab"))
+    tokens=tuple(PlacedToken(token=Token(character=name), start=i, end=i + 1) for i, name in enumerate("cab"))
 )
 VOCABULARY = Vocabulary.of([A, B, C, TASK, *(placed.token for placed in CHARACTERS.tokens)])
 
@@ -103,6 +103,16 @@ def test_leaving_out_the_nearest_gives_the_next() -> None:
     nearest, second, third = sorted(every, key=every.__getitem__)
     assert predictor.predict(request_with(third, second)).answer == second
     assert predictor.predict(request_with(third, nearest)).answer == nearest
+
+
+@pytest.mark.spec("PREDICTOR-4")
+def test_a_request_can_be_all_new() -> None:
+    """There is always a prediction. A task, a character and a candidate that the model never saw."""
+    new = Input(tokens=(PlacedToken(token=Token(character="ß"), start=0, end=1),))
+    task = PlacedToken(token=Token(task="new"), start=0, end=1)
+    request = Request(input=new, task=task, candidates=(A, Token(weather="rain")))
+    prediction = Predictor(model=random_model(), vocabulary=VOCABULARY).predict(request)
+    assert prediction.answer in request.candidates
 
 
 @pytest.mark.spec("PREDICTOR-5")

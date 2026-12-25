@@ -11,8 +11,8 @@ from caspr.model.batch import TokenIds, make_batch
 from caspr.model.embedder import TokenEmbedder
 from caspr.model.merge import GatedMerge, LearnedGates
 
-GERMANIC = Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))
-DUTCH, PLAIN, LETTER = Token.of("language:dutch", GERMANIC), Token.of("language:dutch"), Token.of("character:a")
+GERMANIC = Feature(role=Token(role="has_property"), token=Token(family="germanic"))
+DUTCH, PLAIN, LETTER = Token(language="dutch", features=GERMANIC), Token(language="dutch"), Token(character="a")
 VOCABULARY = Vocabulary.of([DUTCH, LETTER])
 
 
@@ -45,6 +45,16 @@ def test_many_tokens_at_once(merge: GatedMerge) -> None:
     """In the same order, also with a token twice."""
     embed, tokens = TokenEmbedder(merge=merge, vocabulary=VOCABULARY), [DUTCH, LETTER, PLAIN, DUTCH]
     assert torch.allclose(embed.embed_all(tokens), torch.stack([embed(token) for token in tokens]))
+
+
+@pytest.mark.spec("EMBEDDER-4")
+def test_a_new_token_gives_a_vector_too(merge: GatedMerge) -> None:
+    """Two new ones differ, and what is known about one makes a difference too."""
+    embed = TokenEmbedder(merge=merge, vocabulary=VOCABULARY)
+    frisian, described = Token(language="frisian"), Token(language="frisian", features=GERMANIC)
+    assert not torch.allclose(embed(frisian), embed(Token(language="klingon")))
+    assert not torch.allclose(embed(frisian), embed(described))
+    assert not torch.allclose(embed(described), embed(DUTCH))
 
 
 def test_any_merge_fits() -> None:

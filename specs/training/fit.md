@@ -25,6 +25,9 @@ Trains a model on examples until a rule ends it, with a loop in plain PyTorch.
 - **FIT-12** What a round trains on is decided right before it, by a part that training knows only by its Protocol. So one task and any mix of tasks are trained by the same code.
 - **FIT-13** After every round that part gets the answers on the examples it watches, given without dropout.
 - **FIT-14** Breaking off while a checkpoint is being written leaves the one of the round before.
+- **FIT-15** Dropped: a share of the known values was hidden in every step. Valentin: "there is no replacing known values with unknown".
+- **FIT-16** A value in a training example that has no row yet uses the row for what is unknown under its key in that step, which changes with it. Right after the step it gets a row of its own, which starts with the vector it had. From then on it works as any other (Valentin, 25 December 2026). So a model can start with an empty vocabulary. Checking and predicting add nothing.
+- **FIT-17** After every step, the row for what is unknown under a key is the average of all known values under it (chosen by Valentin, 25 December 2026). A key without known values keeps the row it has.
 
 ## Not included
 - Mixing tasks: `specs/data/mix.md`.

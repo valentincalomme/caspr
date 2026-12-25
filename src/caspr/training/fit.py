@@ -5,7 +5,7 @@ Spec: specs/training/fit.md
 
 import math
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
@@ -14,9 +14,10 @@ import torch
 from torch import Tensor
 
 from caspr.core.requests import Example
-from caspr.core.vocabulary import Vocabulary
+from caspr.core.vocabulary import ROWS, Symbol, Vocabulary, symbols_of
 from caspr.model.batch import Batch, make_batch
 from caspr.model.caspr import CasprModel
+from caspr.model.identity import SymbolTable
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import Objective
 from caspr.training.stopping import Progress, StopReason, StopRule, first_reason
@@ -126,6 +127,8 @@ class Training:
         self._scaler = torch.GradScaler(self._device.type, enabled=card)
         self._started = time.monotonic()
         self._hours_before = 0.0  # in earlier parts of the same run
+        self._find_known()
+        self._met: set[int] = set()  # the examples whose symbols are all in the vocabulary
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first
 
     def run(self, *, on_round: OnRound = lambda _: None, checkpoint: Path | None = None) -> Outcome:
@@ -151,6 +154,8 @@ class Training:
         self.model.train()
         for positions in plan:
             self._step(self._lesson(positions))
+            self._meet(positions)
+            self._average()
             self.reason = first_reason(self.rules, self.progress)
             if self.reason is not None:
                 break
@@ -167,6 +172,7 @@ class Training:
         checkpoint.parent.mkdir(parents=True, exist_ok=True)
         unfinished = checkpoint.with_suffix(".unfinished")
         state = {
+            "symbols": [(symbol.key, symbol.name) for symbol in self.vocabulary],
             "model": self.model.state_dict(),
             "optimizer": self._optimizer.state_dict(),
             "scaler": self._scaler.state_dict(),
@@ -182,6 +188,7 @@ class Training:
     def load(self, checkpoint: Path) -> None:
         """Go on from there."""
         state: dict[str, Any] = torch.load(checkpoint, map_location=self._device, weights_only=True)
+        self._add(Symbol(key, name) for key, name in state["symbols"])
         self.model.load_state_dict(state["model"])
         self._optimizer.load_state_dict(state["optimizer"])
         self._scaler.load_state_dict(state["scaler"])
@@ -215,6 +222,43 @@ class Training:
             characters=progress.characters + lesson.characters,
             hours=self._hours_before + (time.monotonic() - self._started) / 3600,
         )
+
+    def _meet(self, positions: Sequence[int]) -> None:
+        """Give what was new in these examples a place of its own. They were just trained on, as unknown."""
+        new = [position for position in positions if position not in self._met]
+        self._met.update(new)
+        self._add(symbols_of(token for position in new for token in self.examples[position].request.tokens()))
+
+    def _add(self, symbols: Iterable[Symbol]) -> None:
+        """Give every new symbol a row that starts with the vector it had as an unknown one."""
+        numbers = self.vocabulary.add(symbols)
+        if not numbers:
+            return
+        rows = [number % ROWS for number in numbers]
+        for table in self._tables():
+            old = table.weight
+            table.add_copies(numbers)
+            for group in self._optimizer.param_groups:
+                group["params"] = [table.weight if known is old else known for known in group["params"]]
+            remembered = self._optimizer.state.pop(old, {})
+            self._optimizer.state[table.weight] = {
+                name: torch.cat([kept, kept[rows]]) if kept.shape == old.shape else kept
+                for name, kept in remembered.items()
+            }
+        self._find_known()
+
+    def _find_known(self) -> None:
+        """Write down which rows belong to the same key. This only changes when a symbol is added."""
+        pairs = torch.tensor(list(self.vocabulary.unknown_rows().items()), dtype=torch.long, device=self._device)
+        self._known, self._unknown = pairs.reshape(-1, 2).unbind(dim=1)
+
+    def _average(self) -> None:
+        """Let what is unknown under a key be the average of what is known under it."""
+        for table in self._tables():
+            table.set_averages(self._known, self._unknown)
+
+    def _tables(self) -> list[SymbolTable]:
+        return [module for module in self.model.modules() if isinstance(module, SymbolTable)]
 
     def _loss_left(self) -> bool:
         """Look until one batch gives loss, beginning with the one that did last time."""

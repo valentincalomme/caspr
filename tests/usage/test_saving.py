@@ -1,15 +1,21 @@
 """Keeping a trained model for later. Shown in tutorial/saving.md."""
 
+from dataclasses import replace
 from pathlib import Path
 
 # --8<-- [start:imports]
+from caspr.core.requests import Example, Input, PlacedToken
+from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
+from caspr.data.rounds import RoundsByLength
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.experiments.build import build_model
 from caspr.experiments.saved import load_model, save_model
 from caspr.experiments.settings import GatedSettings, ModelSettings
 from caspr.model.predictor import Predictor
+from caspr.objective.hinge import RankingHinge
+from caspr.training.fit import FitSettings, Training
 
 # --8<-- [end:imports]
 
@@ -35,3 +41,22 @@ def test_save_and_load_a_model(tmp_path: Path) -> None:
     entailment = request.candidates[0]
     assert loaded.embedder(entailment).equal(predictor.embedder(entailment))
     # --8<-- [end:save]
+    # --8<-- [start:something-new]
+    spanish = Token(language="spanish")
+    whole_text = PlacedToken(token=spanish, start=0, end=request.input.length)
+    in_spanish = replace(request, input=Input(tokens=(*request.input.tokens, whole_text)))
+    vocabulary = loaded.vocabulary
+    assert not vocabulary.knows(spanish)
+
+    Training(
+        model=loaded.model,
+        examples=[Example(request=in_spanish, answer=entailment)],
+        vocabulary=vocabulary,
+        objective=RankingHinge(margin=0.2),
+        course=RoundsByLength([in_spanish.input.length], batch_size=1, seed=0),
+        rules=[],
+        settings=FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.05),
+    ).run()
+
+    assert vocabulary.knows(spanish)
+    # --8<-- [end:something-new]
