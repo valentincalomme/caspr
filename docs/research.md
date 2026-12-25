@@ -396,7 +396,7 @@ Many tasks ask the same thing: how do these two texts relate? The input is a roo
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 
 ### 3.7 Training on many tasks (Settled: adaptive)
-- **Mixing is adaptive and follows how settled a task is.** The same held-out examples go through the model at regular intervals. The more a task still changes, the more often it is drawn, with a minimum share for every task.
+- **Mixing is adaptive and follows how settled a task is.** The same held-out examples go through the model at regular intervals. The more a task still changes, the more often it is drawn, with a minimum share for every task, so that none is forgotten. A task with little data gets that share as a fixed one (Settled, 25 December).
 - **Purpose:** speed only. It should not make any task worse. That is an assumption, and part of experiment B.
 - **What to measure:** in the design check (8.19) the movement of the projections was no use, because solved tasks keep moving along with the shared network. Counting how often the answer changes worked as well as counting errors, and needs no labels.
 - **Settled is not solved.** A task can rest at a low score (Swayamdipta et al., 2020). Monitor the score too.

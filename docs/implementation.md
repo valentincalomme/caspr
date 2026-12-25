@@ -103,6 +103,8 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 - Do not rely on callback order. Keep updates of the sampler in one place.
 - Store the state of the sampler in the checkpoint.
 
+**When training ends (Settled, 25 December 2026).** The only real end is that no training example gives any loss. Everything else is early stopping: on time, on the number of training examples, or on something else. The design is in 8.4.
+
 **Parked:** introducing, pausing and resuming tasks by rule, per-example loss logs, embedding movement callback, multi-GPU. No core experiment needs them.
 
 ## 6. Decide at repo start
@@ -112,7 +114,7 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 - **Python 3.15.** Lightning 2.6.6 lists support up to 3.13 only, but it ran on 3.15.3 in our small test (8.3), as did MLflow 3.19.0 and PyTorch 2.16.0. On the beta 3.15.0b4 MLflow failed, so use a final version.
 - **An experiment is a TOML file,** read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is.
 
-**Open:** what 100% coverage covers. Proposal: lines and branches of `src/caspr`, not `design_checks/`, `pilot/`, `slides/` and `paper/`.
+- **Tests cover everything,** not only `src/caspr`. Design checks become tests as well (8.7).
 
 Keep CI to lint, types and tests. The import rules and the thesis links of 8.6 run as tests.
 
@@ -172,6 +174,7 @@ tests/           same folders as src/caspr
 | `Sampler` | `AdaptiveSampler`, `UniformSampler`, `SizeSampler`, `ReplaySampler` | B |
 | `Merge` | `GatedMerge`, `RGCNMerge` | A |
 | `Encoder`, `Reader`, `Objective` | one each | All |
+| `StopRule` | `NothingLeftToLearn`, `MaxExamples`, `MaxCompute`, `MaxHours` | All |
 | `Producer` | one at a time, all at once, in rounds | Generation |
 | `Adaptation` | declare, average, tokens only, all, from scratch | C |
 | `Tracker` | `MLflowTracker`, `MemoryTracker` for tests | All |
@@ -225,8 +228,13 @@ class ReplaySampler: ...     # repeats a recorded plan, and can skip tasks
 [sampler]
 kind = "adaptive"      # or "uniform", "by_size", "replay"
 look_every = 50        # steps. The values of the design check (8.19), not tuned on real data
-minimum_share = 0.33   # of an equal share
+minimum_share = 0.33   # of an equal share. Also the fixed share of a small task
+watch_from = 640       # tasks with fewer training examples are not watched
 ```
+
+- **Every task keeps a minimum share (Settled),** so that it isn't forgotten.
+- **A task with little data gets a fixed share, equal to that minimum (Settled).** It is not watched. The limit of 640 is a proposal: watching takes 64 examples, which is a tenth of 640.
+- **Watched examples come out of the task's own amount.** A task with 1,000 examples trains on 936 and watches 64, so "1,000 examples" is the whole truth.
 
 - **The sampler picks tasks, not examples.** Every task has its own fixed order of examples, made from the seed. The tenth NLI example is the same one in every run with that seed, whatever the sampler does.
 - **Every plan is recorded,** so a run can be repeated with some tasks skipped (experiments doc, B).
@@ -260,8 +268,24 @@ seed = [0, 1, 2, 3, 4]
 ```
 
 - **A run can stop and continue without changing its result (Settled).** It continues from the last finished round, so at most one round is done again. How is in 8.3.
+- **A run stops for a reason, and the reason is recorded.** Several rules can be active, and the first one that applies stops the run:
+
+```python
+class StopRule(Protocol):
+    def check(self, progress: Progress) -> StopReason | None: ...
+
+class NothingLeftToLearn: ...   # no training example gives any loss
+class MaxExamples: ...
+class MaxCompute: ...           # characters read, the same on every machine
+class MaxHours: ...
+```
+
+- **"No loss" has to be checked with care.** Loss is measured without dropout, over the whole training set. To keep that cheap, remember per example whether it gave loss the last time, and only do the full check when none did. This is one yes or no per example, not the per-example logs that are Parked.
+- **At zero loss, the run has to be stopped actively.** The gradient is zero, but weight decay and the momentum of the optimizer would still move the weights.
+- **Always set a second rule.** Zero loss may never come, for example if two equal texts have different labels. In the training part of SICK this does not occur (4,439 pairs, English and Dutch, checked). Whether a small model gets there is unknown.
+- **Hours differ per machine and per day.** A run that stopped on time records its last step, and a repeat stops at that step.
 - **Unknown or missing settings stop the run.** No silent defaults for anything an experiment varies.
-- **Every run records:** the full settings, the commit, a hash of `uv.lock`, the fingerprint of the data, the machine, the number of steps, the hours, every score per seed, and the plan of the sampler.
+- **Every run records:** the full settings, the commit, a hash of `uv.lock`, the fingerprint of the data, the machine, the number of steps, the hours, why it stopped, every score per seed, and the plan of the sampler.
 - **A run with uncommitted changes is marked as a trial** and never gets into a table of the thesis.
 - **Finished runs are skipped,** found by a hash of settings, code and data. So a long series can be stopped at night and continued.
 - **Tables and figures of Section 5 are made from the recorded runs** by a script, never typed over.
@@ -303,7 +327,7 @@ A test reads the headings in `paper/` and fails if number and title don't match,
 
 ### 8.7 Tests
 
-- **100% of lines and branches,** checked in CI. An exception needs a reason next to it. Coverage shows what ran, not what was checked, so it is the lower limit and not the goal.
+- **100% of lines and branches, of everything (Settled):** `src/caspr`, `design_checks/`, and the scripts in `paper/` and `slides/`. Checked in CI. An exception needs a reason next to it. Coverage shows what ran, not what was checked, so it is the lower limit and not the goal.
 - **Every test says in one sentence which promise it checks,** and names the section if it comes from the thesis.
 
 | Kind | Example |
@@ -316,3 +340,20 @@ A test reads the headings in `paper/` and fails if number and title don't match,
 
 - All of these run on a processor, with tiny models and without downloads.
 - To test the worked example, the merge must accept given gates. That is what injecting components is for.
+
+**Design checks as tests (Settled as an idea, 25 December 2026).** A check passes if the design idea holds:
+
+```python
+@pytest.mark.design_check
+def test_groups_beat_a_plain_sum_on_new_labels() -> None:
+    """Features in groups reach new labels better than one big sum. Thesis: 3.2.2, results: 8.7."""
+    scores = compare(merges=[GatedMerge, PlainSum], seeds=range(5))
+    assert scores["GatedMerge"].mean > scores["PlainSum"].mean + MARGIN
+```
+
+- **It tests the real model code,** no longer a copy. If a later change breaks an assumption of the design, a test fails.
+- **The margin is written down before running,** and is larger than the spread between seeds. A failing check is a finding. Don't adjust the margin until it passes.
+- **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
+- **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
+- **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.
+- **The pilot** is meant to be thrown away. Proposal: write no tests for it, and delete it once the real code replaces it.

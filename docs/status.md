@@ -44,10 +44,10 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | SICK or MultiNLI as main training set? | Depends on the pilot | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
-| What does 100% coverage cover? | Proposal: only `src/caspr` | Implementation |
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
-| B: do the runs with one task continue until they used as much compute as the full run? | Proposal: yes. See `docs/experiments.md`, B | Experiment B |
-| C: who sets how often the new task is drawn? | Proposal: fixed by the experiment, not by the adaptive sampler. See `docs/experiments.md`, C | Experiment C |
+| Minimum share per task, and below how many examples it is fixed? | Proposal: a third of an equal share, and 640 examples | Experiments B and C |
+| Which weights of a run are reported? | The last ones, or the best on validation. With 10 training examples, validation is extra data too | All experiments |
+| Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have
 - The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.
