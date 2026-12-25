@@ -21,6 +21,9 @@ Makes one list of English and Dutch nouns with their concepts, for the tasks in 
 - **LEXICON-7** A Dutch word that is written like an English noun with another meaning, such as "kind", is left out. How many there are is recorded with every run.
 
 ## Not included
+- Reading the two sources: `wordnet.py` and `conceptnet.py`, next to the code of this part. Valentin chose both together (25 December 2026).
+- The "is a" links of ConceptNet. In Dutch there are 1,350, and among them are "een koe" (a cow) is a "hond" (dog) and "hond" is a "gebouw" (building). The English ones partly come from WordNet, which we read directly.
+- German. Its wordnet is a separate project with another format of names, and lacks words such as "Hund" for "dog".
 - Words chosen because they are in SICK. That would fit the training data to the test.
 
 ## Open questions

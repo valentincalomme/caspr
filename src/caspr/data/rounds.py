@@ -1,7 +1,4 @@
-"""Divides examples over batches, differently in every round.
-
-Spec: specs/data/rounds.md
-"""
+"""Divides examples over batches, differently in every round."""
 
 import math
 import random

@@ -1,8 +1,6 @@
 """Makes tables from the recorded runs.
 
-  uv run python -m caspr.experiments.table experiments/sick.toml
-
-Spec: specs/experiments/table.md
+uv run python -m caspr.experiments.table experiments/sick.toml
 """
 
 import argparse

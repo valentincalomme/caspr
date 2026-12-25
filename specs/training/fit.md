@@ -29,7 +29,7 @@ Trains a model on examples until a rule ends it, with a loop in plain PyTorch.
 
 ## Not included
 - Mixing tasks: `specs/data/mix.md`.
-- Recording runs: `specs/tracking/tracker.md`.
+- Recording runs: `src/caspr/tracking/`.
 
 ## Open questions
 - The learning rate (FIT-9) depends on the last round. A run that stops earlier for another reason stops at a higher learning rate. Is that fine for experiment B, where runs stop for different reasons?

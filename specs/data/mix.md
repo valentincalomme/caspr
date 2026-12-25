@@ -19,7 +19,7 @@ Connects a sampler to training. A sampler knows examples by task and number, tra
 - **MIX-5** The state can be saved as plain values, and going on from it gives the same next round.
 
 ## Not included
-- That an example is only compared with the labels of its own task: `specs/model/batch.md`.
+- That an example is only compared with the labels of its own task: `src/caspr/model/batch.py`.
 - Repeating a recorded plan with tasks left out: `specs/data/replay.md`.
 
 ## Open questions

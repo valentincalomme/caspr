@@ -1,6 +1,6 @@
 # CASPr implementation
 
-The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs. No run was long enough yet to compare anything. What each part promises is in `specs/`.
+The code serves the experiments. State as of 25 December 2026. Built: stage 1, and from later stages the feature sources, the samplers and the word pairs. No run was long enough yet to compare anything. What the main parts promise is in `specs/`.
 
 Labels as in the research doc. **Test for anything added here:** which experiment needs it? If none, leave it out.
 
@@ -130,7 +130,7 @@ Not carried over: the documentation site.
 
 ## 8. Design of the codebase (proposal, 25 December 2026, Settled where marked)
 
-What each built part promises is in its spec. This section has the decisions behind the parts, and what is not built yet.
+What a built part promises is in its spec, if it has one (8.6). This section has the decisions behind the parts, and what is not built yet.
 
 ### 8.1 Layout
 
@@ -203,7 +203,7 @@ Nothing here was tested on a graphics card.
 
 ### 8.4 Runs that can be tracked and repeated
 
-Specs: `specs/experiments/`, `specs/tracking/` and `specs/training/`. An experiment is one file, that names what it varies, and every combination becomes one run. `experiments/sick.toml` is a working example.
+Specs: `specs/experiments/` and `specs/training/`. An experiment is one file, that names what it varies, and every combination becomes one run. `experiments/sick.toml` is a working example.
 
 - **A run can stop and continue without changing its result (Settled).** It continues from the last finished round, so at most one round is done again.
 - **A run stops for a reason, and the reason is recorded.** Several rules can be active, and the first one that applies stops the run.
@@ -212,7 +212,7 @@ Specs: `specs/experiments/`, `specs/tracking/` and `specs/training/`. An experim
 - **A rule about one task** is one more class, written when an experiment needs it. If it looks at held-out examples, those count as data of that task.
 - **No silent defaults** for anything an experiment varies.
 - **A run with uncommitted changes is a trial** and never gets into a table of the thesis.
-- **Tables and figures of Section 5 are made from the recorded runs** by a script, never typed over.
+- **Tables and figures of Section 5 are made from the recorded runs** by a script, never typed over. Runs of different versions of the code or the data are never in one table.
 - **What "reproducible" means here:** the same result on the same machine with the same versions. On another machine, a result within the spread between seeds. The thesis should say it that way.
 
 **Not built yet**
@@ -236,7 +236,7 @@ Specs: `specs/data/`.
 
 ### 8.6 From code to thesis and back
 
-Every part has a spec that names its section of the thesis and the experiments that need it. Every promise has a number, and its tests name that number. The rules, and what `specs/check_specs.py` checks, are in `specs/README.md`. Experiment files name their research question with `answers`.
+Parts that the thesis describes, or that hold a real choice, have a spec. It names its section of the thesis and the experiments that need it. Every promise has a number, and its tests name that number. The rules, and what `specs/check_specs.py` checks, are in `specs/README.md`. Experiment files name their research question with `answers`.
 
 ### 8.7 Tests
 

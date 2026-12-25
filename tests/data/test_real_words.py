@@ -40,7 +40,6 @@ def archive(folder: Path, *parts: str) -> Path:
     return path
 
 
-@pytest.mark.spec("WORDNET-1", "WORDNET-2", "WORDNET-3")
 def test_nouns_and_what_is_broader_are_read(tmp_path: Path) -> None:
     """Verbs are skipped, and "Dog" and "dog" are one text."""
     broader = '<SynsetRelation target="omw-en-animal-n" relType="hypernym" />'
@@ -58,7 +57,6 @@ def test_nouns_and_what_is_broader_are_read(tmp_path: Path) -> None:
     assert found.broader == {"dog-n": ("animal-n",)}
 
 
-@pytest.mark.spec("WORDNET-4")
 def test_a_concept_has_the_same_name_in_every_language(tmp_path: Path) -> None:
     """So Dutch words can be found by an English concept."""
     path = archive(tmp_path, entry("hond", ("dog", 0), language="nl"), entry("joekel", ("dog", 0), language="nl"))
@@ -73,7 +71,6 @@ def links(folder: Path, *lines: str) -> Path:
     return path
 
 
-@pytest.mark.spec("CONCEPTNET-1", "CONCEPTNET-2")
 def test_translations_are_found_in_both_directions(tmp_path: Path) -> None:
     """Other links, other languages and verbs are left out."""
     path = links(
@@ -89,7 +86,6 @@ def test_translations_are_found_in_both_directions(tmp_path: Path) -> None:
     assert read_translations(path, source="en", target="nl") == {"dog": {"hond"}, "ice cream": {"roomijs"}}
 
 
-@pytest.mark.spec("CONCEPTNET-3")
 def test_the_large_file_is_read_once(tmp_path: Path) -> None:
     """What was found is kept per pair of languages. Without the large file, it is still there."""
     path = links(tmp_path, "/r/Synonym /c/en/dog /c/nl/hond", "/r/Synonym /c/en/dog /c/fr/chien")
