@@ -26,8 +26,11 @@ Makes yes/no tasks about two words from one list of words and concepts. A cheap 
 - **WORD_PAIRS-8** Each relation names the roles that would give its answer away, so that they can be hidden (`specs/data/features.md`, FEATURES-10).
 
 **The split**
-- **WORD_PAIRS-9** No word of one split occurs in another, in any language.
-- **WORD_PAIRS-10** A pair of which the concepts are in different splits is left out and counted.
+- **WORD_PAIRS-9** Dropped: broad words may be in every split (Valentin, 25 December 2026), see WORD_PAIRS-11.
+- **WORD_PAIRS-10** A pair that belongs to two splits is left out and counted.
+- **WORD_PAIRS-11** No pair occurs in two splits, in either order or in another language.
+- **WORD_PAIRS-12** A word with nothing narrower, such as "dog", occurs in one split only, in any language. A broad word, such as "animal", may occur in all of them.
+- **WORD_PAIRS-13** A pair of a broader and a narrower word belongs to the split of the narrower one, so no "is a" pair is lost.
 
 ## Not included
 - A real source of words. The list in `src/caspr/data/few_words.py` is made up, and only there to test with.
@@ -38,4 +41,3 @@ Makes yes/no tasks about two words from one list of words and concepts. A cheap 
 ## Open questions
 - Which source of word pairs?
 - What happens to words with several meanings, such as "bank", or "kind" in Dutch and English? A real source will have many. Leaving them out is the simplest, choosing a meaning is the same question as in issue 25.
-- WORD_PAIRS-10 costs most of the "is a" pairs in a small split: with 10% of the concepts in the test set, about 1% of those pairs has both words there. Alternative: keep a broader word such as "animal" in every split, and only ask that the narrower one is new.

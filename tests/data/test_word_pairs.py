@@ -33,11 +33,6 @@ def one_split(_: str) -> str:
     return "train"
 
 
-def days_apart(concept: str) -> str:
-    """Test on days and on birds."""
-    return "test" if concept in {"day", "monday", "friday", "bird", "eagle"} else "train"
-
-
 def ask(relation: Relation, *, others: int = 1000, seed: int = 0) -> PairExamples:
     """All examples of a relation in one split."""
     maker = PairMaker(build=SegmentInput(), split_of=one_split, others_per_yes=others, seed=seed)
@@ -178,17 +173,47 @@ def test_what_gives_the_answer_away_can_be_hidden(relation: Relation) -> None:
     assert hidden == example
 
 
+def dog_and_friday_apart(concept: str) -> str:
+    """Test on one animal, one day and one broad word. Their neighbours are in training."""
+    return "test" if concept in {"dog", "friday", "bird"} else "train"
+
+
+def ask_apart(relation: Relation) -> PairExamples:
+    """All examples of a relation, in two splits."""
+    maker = PairMaker(build=SegmentInput(), split_of=dog_and_friday_apart, others_per_yes=1000, seed=0)
+    return maker.examples(LEXICON, relation)
+
+
 @every_relation
-@pytest.mark.spec("WORD_PAIRS-9", "WORD_PAIRS-10")
-def test_no_word_is_in_two_splits(relation: Relation) -> None:
-    """A test word is new, and so is its translation. Every pair is asked, or counted as left out."""
-    maker = PairMaker(build=SegmentInput(), split_of=days_apart, others_per_yes=1000, seed=0)
-    examples = maker.examples(LEXICON, relation)
-    words = {split: {text for pair in answers(kept) for text in pair} for split, kept in examples.splits.items()}
-    assert words["train"].isdisjoint(words["test"])
-    assert {"dog", "hond"} <= words["train"]
-    assert {"Monday", "maandag"} <= words["test"]
-    together = ask(relation)
-    kept = sum(map(len, examples.splits.values()))
-    assert kept + examples.left_out.total() == len(together.splits["train"]) + together.left_out.total()
-    assert examples.left_out["the concepts are in different splits"] > 0
+@pytest.mark.spec("WORD_PAIRS-10")
+def test_every_pair_is_asked_or_counted(relation: Relation) -> None:
+    """A dog and a cat belong to test and training, so that pair is in neither."""
+    apart, together = ask_apart(relation), ask(relation)
+    pairs = [pair for kept in apart.splits.values() for pair in answers(kept)]
+    assert not {("dog", "kat"), ("kat", "dog")} & set(pairs)
+    assert apart.left_out["it belongs to two splits"] > 0
+    assert len(pairs) + apart.left_out.total() == len(together.splits["train"]) + together.left_out.total()
+
+
+@every_relation
+@pytest.mark.spec("WORD_PAIRS-11", "WORD_PAIRS-12")
+def test_training_examples_do_not_return(relation: Relation) -> None:
+    """Compared by concept, so turning a pair around or translating it doesn't make it new."""
+    concepts = {
+        split: {frozenset(WORDS[text].concept for text in pair) for pair in answers(kept)}
+        for split, kept in ask_apart(relation).splits.items()
+    }
+    assert concepts["train"].isdisjoint(concepts["test"])
+    in_both = set[str]().union(*concepts["train"]) & set[str]().union(*concepts["test"])
+    assert in_both <= {"animal", "mammal", "bird", "day"}
+    assert "animal" in in_both
+
+
+@pytest.mark.spec("WORD_PAIRS-13")
+def test_the_narrower_word_decides() -> None:
+    """Dogs are new and animals are not. No question about what is a kind of what gets lost."""
+    apart = {split: answers(kept) for split, kept in ask_apart(KIND_OF).splits.items()}
+    assert apart["test"]["dog", "animal"] is True
+    assert apart["test"]["animal", "dog"] is False
+    assert apart["train"]["cat", "animal"] is True
+    assert sum(sum(kept.values()) for kept in apart.values()) == sum(answers(ask(KIND_OF).splits["train"]).values())

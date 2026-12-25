@@ -51,7 +51,6 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Do word pairs and WordNet go straight into the real code, and not into the pilot? | Proposal: yes, since the pilot is to be deleted. Issue 22 | Milestones 4 and 5 |
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Which source of word pairs, and what about words with several meanings? | `specs/data/word_pairs.md` | Milestone 4 |
-| May a broad word such as "animal" be in training and test? | Now not, which leaves few "is a" pairs in a small test set. `specs/data/word_pairs.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |

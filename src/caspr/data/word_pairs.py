@@ -19,7 +19,7 @@ YES, NO = Token.of("answer:yes"), Token.of("answer:no")
 
 # What the second word is to the first. "distant" shares a broader concept, but not directly
 type Link = Literal["same", "broader", "narrower", "sibling", "distant", "none"]
-type Reason = Literal["the answer is not clear", "the concepts are in different splits"]
+type Reason = Literal["the answer is not clear", "it belongs to two splits"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,6 +38,7 @@ class Lexicon:
         """Refuse a text that means two things."""
         self.words = tuple(words)
         self._broader = broader
+        self._broad = {concept for above in broader.values() for concept in above}
         concepts: dict[str, str] = {}
         for word in words:
             if concepts.setdefault(word.text, word.concept) != word.concept:
@@ -56,6 +57,17 @@ class Lexicon:
             "distant": not above_one.isdisjoint(above_other),
         }
         return next((link for link, holds in links.items() if holds), "none")
+
+    def deciding(self, first: Word, second: Word) -> set[str]:
+        """Return the concepts that decide in which split a pair belongs. Broad ones may be in every split."""
+        match self.link(first, second):
+            case "broader":
+                return {first.concept}
+            case "narrower":
+                return {second.concept}
+            case _:
+                both = {first.concept, second.concept}
+                return both - self._broad or both
 
     def _all_broader(self, concept: str) -> set[str]:
         found: set[str] = set()
@@ -124,13 +136,14 @@ class PairMaker:
         left_out: Counter[Reason] = Counter()
         kept: defaultdict[str, list[tuple[Word, Word, Link]]] = defaultdict(list)
         for first, second in _pairs(lexicon, relation):
-            link, split = lexicon.link(first, second), self.split_of(first.concept)
+            link = lexicon.link(first, second)
+            splits_of_pair = {self.split_of(concept) for concept in lexicon.deciding(first, second)}
             if link in relation.unclear:
                 left_out["the answer is not clear"] += 1
-            elif split != self.split_of(second.concept):
-                left_out["the concepts are in different splits"] += 1
+            elif len(splits_of_pair) > 1:
+                left_out["it belongs to two splits"] += 1
             else:
-                kept[split].append((first, second, link))
+                kept[splits_of_pair.pop()].append((first, second, link))
         splits = {split: tuple(self._choose(split, pairs, relation)) for split, pairs in kept.items()}
         return PairExamples(splits=splits, left_out=left_out)
 
