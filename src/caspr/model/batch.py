@@ -3,23 +3,38 @@
 Spec: specs/model/batch.md
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import torch
 from torch import Tensor
 
 from caspr.core.requests import PlacedToken, Request
-from caspr.core.tokens import Token
+from caspr.core.tokens import Feature, Token
 from caspr.core.vocabulary import Vocabulary
 
 
 @dataclass(frozen=True, kw_only=True)
-class TokenIds:
-    """The numbers of keys and values, in two tensors of the same shape."""
+class FeatureIds:
+    """The features of all tokens in a table, in groups. Every number of a token is its row in that table."""
 
+    tokens: Tensor
+    polarities: Tensor
+    weights: Tensor
+    groups: Tensor
+    group_owners: Tensor
+    group_roles: Tensor
+    group_keys: Tensor
+
+
+@dataclass(frozen=True, kw_only=True)
+class TokenIds:
+    """A table with every distinct token once, and for every place which row of the table stands there."""
+
+    where: Tensor
     keys: Tensor
     values: Tensor
+    features: FeatureIds
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -74,11 +89,50 @@ def _placed(rows: Sequence[Sequence[PlacedToken]], vocabulary: Vocabulary) -> tu
 
 
 def _ids(rows: Sequence[Sequence[Token]], vocabulary: Vocabulary) -> TokenIds:
-    for token in (token for row in rows for token in row):
-        if token.features:
-            msg = f"'{token}' has features, and there is no merge yet that can use them"
-            raise ValueError(msg)
+    table = _with_features(token for row in rows for token in row)
     return TokenIds(
-        keys=torch.tensor([[vocabulary.key(token) for token in row] for row in rows]),
-        values=torch.tensor([[vocabulary.value(token) for token in row] for row in rows]),
+        where=torch.tensor([[table[token] for token in row] for row in rows]),
+        keys=_numbers(vocabulary.key(token) for token in table),
+        values=_numbers(vocabulary.value(token) for token in table),
+        features=_feature_ids(table, vocabulary),
     )
+
+
+def _with_features(tokens: Iterable[Token]) -> dict[Token, int]:
+    """Number every distinct token, and those that their features point to, at every level."""
+    table: dict[Token, int] = {}
+    waiting = list(dict.fromkeys(tokens))
+    while waiting:
+        token = waiting.pop()
+        if token not in table:
+            table[token] = len(table)
+            waiting.extend(feature.token for feature in token.features)
+    return table
+
+
+def _feature_ids(table: Mapping[Token, int], vocabulary: Vocabulary) -> FeatureIds:
+    """Group the features of every token by role and key."""
+    groups: dict[tuple[Token, int, int], list[Feature]] = {}
+    for token in table:
+        for feature in token.features:
+            group = (token, vocabulary.value(feature.role), vocabulary.key(feature.token))
+            groups.setdefault(group, []).append(feature)
+    for (token, _, _), members in groups.items():
+        if not any(feature.weight for feature in members):
+            msg = f"'{token}' has {members[0].role} {members[0].token.key} features, and all of them have weight 0"
+            raise ValueError(msg)
+    features = [(number, feature) for number, members in enumerate(groups.values()) for feature in members]
+    return FeatureIds(
+        tokens=_numbers(table[feature.token] for _, feature in features),
+        polarities=torch.tensor([feature.polarity for _, feature in features]),
+        weights=torch.tensor([feature.weight for _, feature in features]),
+        groups=_numbers(number for number, _ in features),
+        group_owners=_numbers(table[token] for token, _, _ in groups),
+        group_roles=_numbers(role for _, role, _ in groups),
+        group_keys=_numbers(key for _, _, key in groups),
+    )
+
+
+def _numbers(numbers: Iterable[int]) -> Tensor:
+    """Whole numbers, also if there are none."""
+    return torch.tensor(list(numbers), dtype=torch.long)
