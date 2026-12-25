@@ -105,7 +105,7 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 
 | What | When | What changes |
 |---|---|---|
-| `LICENSE` | Done | Nothing. Whether it covers the paper text is open |
+| `LICENSE` | Done | Nothing. It covers everything in the repository, also the paper text |
 | Automatic checks | Citation check: done. Lint, types and tests: with the first real code | One Linux job |
 | Ruff, mypy, pytest, pre-commit, `pyproject.toml` | With the first real code | Trimmed. `design_checks/`, `pilot/` and `slides/` are excluded |
 | Property tests for tokens (`tests/strategies/token.py`, `tests/unit/token.py`) | Stage 1 | Add weight, start and end. The role becomes a token |

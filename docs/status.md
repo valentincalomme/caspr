@@ -44,7 +44,6 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | SICK or MultiNLI as main training set? | Depends on the pilot | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
-| Does the MIT license also cover the paper text? | Everything, or only the code. The `LICENSE` file is back as it was and makes no exception | Before the repository goes public |
 | Lightning or a plain loop, Python version, experiment tracking | At the start of the real code | Implementation |
 
 ## Known limits of what we have
