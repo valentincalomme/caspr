@@ -393,6 +393,7 @@ Prediction, ranking and confidence are separate outputs. Worth a paragraph. No r
 
 ### 3.9 Decisions of 25 December 2026
 - **Where features come from (Settled):** existing resources where possible, some computed from the training data (such as how often a character occurs in a language), some defined by us (characters have many properties that no dataset lists), and some learned as a task (an apple is a fruit).
+- **Knowledge that is there by default (Settled):** the fundamental features come with CASPr as files, and are used unless others or none are passed. They may be used in training and in test, because they are simply known. That holds as long as nothing in them was counted in a dataset.
 - **Tasks that see each other (Settled):** all tasks that are asked together, with links randomly blocked in training.
 - **Loss (Settled):** divided by the number of wrong candidates, so that tasks with many labels don't weigh more.
 - **Combining answers when steering (Settled):** average the distances.

@@ -6,8 +6,8 @@ Spec: specs/data/features.md
 import random
 import tomllib
 from collections import defaultdict
-from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
 
@@ -15,6 +15,7 @@ from caspr.core.requests import Example, PlacedToken, Request
 from caspr.core.tokens import Feature, Token
 
 FIELDS = {"role", "token", "polarity", "weight"}
+KNOWN = Path(__file__).parent / "known"
 
 
 class FeatureSource(Protocol):
@@ -22,14 +23,6 @@ class FeatureSource(Protocol):
 
     def features(self, token: Token, /) -> tuple[Feature, ...]:
         """Return the features of this token, which have no features themselves. None is fine."""
-
-
-class NoFeatures:
-    """Knows nothing. The model without explicit knowledge of experiment A."""
-
-    def features(self, _: Token, /) -> tuple[Feature, ...]:
-        """Return nothing, whatever the token."""
-        return ()
 
 
 class DeclaredFeatures:
@@ -43,14 +36,31 @@ class DeclaredFeatures:
         """Look the token up."""
         return self.table.get(_bare(token), ())
 
+    def tokens(self) -> Iterator[Token]:
+        """Every token with its features. A vocabulary needs them, also those that don't occur in training."""
+        return (replace(token, features=features) for token, features in self.table.items())
 
-def read_features(path: Path) -> DeclaredFeatures:
-    """Read a TOML file with a list of features per token."""
-    with path.open("rb") as file:
-        entries = tomllib.load(file)
-    return DeclaredFeatures(
-        {Token.of(name): tuple(_read_feature(name, entry) for entry in features) for name, features in entries.items()}
-    )
+    def __or__(self, other: DeclaredFeatures) -> DeclaredFeatures:
+        """Combine two sources. What the second one says about a token replaces what the first one says."""
+        return DeclaredFeatures({**self.table, **other.table})
+
+
+def read_features(*paths: Path) -> DeclaredFeatures:
+    """Read TOML files with a list of features per token. A feature that is only a text is a `has_property`."""
+    table: dict[Token, tuple[Feature, ...]] = {}
+    for path in paths:
+        for name, features in tomllib.loads(path.read_text(encoding="utf-8")).items():
+            token = Token.of(name)
+            if token in table:
+                msg = f"'{name}' in {path} was already described in another file"
+                raise ValueError(msg)
+            table[token] = tuple(_read_feature(name, entry) for entry in features)
+    return DeclaredFeatures(table)
+
+
+def default_features() -> DeclaredFeatures:
+    """Read what CASPr knows from the start."""
+    return read_features(*sorted(KNOWN.glob("*.toml")))
 
 
 def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatures:
@@ -71,9 +81,9 @@ def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatur
 
 @dataclass(frozen=True, kw_only=True)
 class Declare:
-    """Declares features on requests and examples."""
+    """Declares features on requests and examples: the defaults, those of another source, or none."""
 
-    source: FeatureSource
+    source: FeatureSource | None = field(default_factory=default_features)
     levels: int
     hidden_roles: frozenset[Token] = frozenset()
 
@@ -98,7 +108,7 @@ class Declare:
         return replace(placed, token=self._token(placed.token, hidden_keys, self.levels))
 
     def _token(self, token: Token, hidden_keys: frozenset[str], levels: int) -> Token:
-        known = self.source.features(token) if levels else ()
+        known = self.source.features(token) if self.source and levels else ()
         return replace(
             token,
             features=tuple(
@@ -109,7 +119,9 @@ class Declare:
         )
 
 
-def _read_feature(name: str, entry: Mapping[str, str | float]) -> Feature:
+def _read_feature(name: str, entry: str | Mapping[str, str | float]) -> Feature:
+    if isinstance(entry, str):  # the short form
+        entry = {"role": "has_property", "token": entry}
     if not {"role", "token"} <= entry.keys() <= FIELDS:
         msg = f"a feature of '{name}' needs a role and a token, and can have a polarity and a weight, got {dict(entry)}"
         raise ValueError(msg)

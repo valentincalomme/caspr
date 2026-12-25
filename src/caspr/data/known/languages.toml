@@ -1,0 +1,21 @@
+# What is known about languages. Read by default, see specs/data/features.md.
+# The ten languages of docs/experiments.md, section 4. A first proposal, without similarities between languages.
+
+"language:english" = ["family:germanic", "script:latin"]
+"language:dutch" = ["family:germanic", "script:latin"]
+"language:german" = ["family:germanic", "script:latin"]
+"language:french" = ["family:romance", "script:latin"]
+"language:spanish" = ["family:romance", "script:latin"]
+"language:hindi" = ["family:indo_aryan", "script:devanagari"]
+"language:arabic" = ["family:semitic", "script:arabic"]
+"language:chinese" = ["family:sinitic", "script:han"]
+"language:japanese" = ["family:japonic", "script:han", "script:hiragana", "script:katakana"]
+"language:finnish" = ["family:finnic", "script:latin"]
+
+# Families that belong to a larger one. Japonic is not known to do so.
+"family:germanic" = [{ role = "part_of", token = "family:indo_european" }]
+"family:romance" = [{ role = "part_of", token = "family:indo_european" }]
+"family:indo_aryan" = [{ role = "part_of", token = "family:indo_european" }]
+"family:semitic" = [{ role = "part_of", token = "family:afro_asiatic" }]
+"family:sinitic" = [{ role = "part_of", token = "family:sino_tibetan" }]
+"family:finnic" = [{ role = "part_of", token = "family:uralic" }]
