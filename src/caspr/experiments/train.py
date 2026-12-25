@@ -1,20 +1,28 @@
 """Trains one model on SICK, as the settings say."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from caspr.core.requests import Example
 from caspr.core.tokens import Token
 from caspr.core.vocabulary import UNKNOWN, Vocabulary
+from caspr.data.features import Declare
 from caspr.data.pairs import Dataset, Language, Pair, pair_examples
-from caspr.data.segments import InputBuilder
 from caspr.data.sick import NEGATIONS, read_sick
 from caspr.data.sources import fetch, read_manifest
 from caspr.data.word_pairs import PairExamples
 from caspr.evaluation.scores import MostCommonAnswer, Reference, WordOverlap, accuracy
-from caspr.experiments.build import build_course, build_input, build_model, build_rules, build_word_pairs
-from caspr.experiments.settings import RunSettings
+from caspr.experiments.build import (
+    RELATIONS,
+    build_course,
+    build_features,
+    build_input,
+    build_model,
+    build_rules,
+    build_word_pairs,
+)
+from caspr.experiments.settings import GatedSettings, RunSettings
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
 from caspr.training.fit import FitSettings, Outcome, fit
@@ -29,14 +37,14 @@ class Trained:
     """A model with the weights at the end of training, and how training went."""
 
     predictor: Predictor
-    build: InputBuilder
+    examples: Callable[[Sequence[Pair]], Sequence[Example]]
     parameters: int
     outcome: Outcome
     word_pairs: Mapping[str, PairExamples]
 
     def score(self, pairs: Sequence[Pair]) -> float:
         """Return the percentage of these pairs that is answered right."""
-        return _score(self.predictor, pair_examples(pairs, build=self.build))
+        return _score(self.predictor, self.examples(pairs))
 
     def score_word_pairs(self) -> dict[str, float]:
         """Return the percentage per task about words, on its test examples."""
@@ -72,12 +80,24 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
     """
     build = build_input(settings.data)
     training = settings.training
-    pairs, dev = (pair_examples(dataset.split(name), build=build) for name in ("train", "dev"))
-    word_pairs = build_word_pairs(settings.data.word_pairs, build=build, file=file)
+    source = build_features(settings.data.features, seed=settings.seed)
+    levels = settings.model.merge.levels if isinstance(settings.model.merge, GatedSettings) else 0
+    declare = Declare(source=source, levels=levels)
+
+    def examples_of(some: Sequence[Pair]) -> list[Example]:
+        return [declare.example(example) for example in pair_examples(some, build=build)]
+
+    pairs, dev = (examples_of(dataset.split(name)) for name in ("train", "dev"))
+    word_pairs = {
+        name: _declared(made, replace(declare, hidden_roles=RELATIONS[name].given_away_by))
+        for name, made in build_word_pairs(settings.data.word_pairs, build=build, file=file).items()
+    }
     tasks = {"entailment": pairs, **{name: made.splits["train"] for name, made in word_pairs.items()}}
     examples = [example for own in tasks.values() for example in own]
     unknown = Token(key="character", value=UNKNOWN)
-    vocabulary = Vocabulary.of([unknown, *(token for example in examples for token in example.request.tokens())])
+    known = source.tokens() if source else ()
+    used = (token for example in examples for token in example.request.tokens())
+    vocabulary = Vocabulary.of([unknown, *known, *used])
     model = build_model(settings.model, vocabulary, seed=settings.seed)
     predictor = Predictor(model=model, vocabulary=vocabulary)
 
@@ -104,10 +124,17 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
     parameters = sum(parameter.numel() for parameter in model.parameters())
     return Trained(
         predictor=predictor,
-        build=build,
+        examples=examples_of,
         parameters=parameters,
         outcome=outcome,
         word_pairs=word_pairs,
+    )
+
+
+def _declared(made: PairExamples, declare: Declare) -> PairExamples:
+    """Declare features on the examples of every split, but not those that give the answer away."""
+    return replace(
+        made, splits={name: tuple(declare.example(example) for example in own) for name, own in made.splits.items()}
     )
 
 

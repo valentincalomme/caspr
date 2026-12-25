@@ -18,9 +18,11 @@ Reads an experiment from one TOML file in `experiments/`, and gives one set of s
 - **SETTINGS-4** Something that is varied is not given a second time, and no list is empty or has the same value twice.
 - **SETTINGS-5** An experiment says which research question it answers and how deep it goes.
 - **SETTINGS-6** Every file in `experiments/` can be read.
+- **SETTINGS-7** A run says which features it gets: none, the defaults, or the defaults shuffled. Features with a merge that can't use them are an error.
 
 ## Not included
 - Turning names into parts of the model: `src/caspr/experiments/build.py`, the only place that does so.
 
 ## Open questions
+- A file with other features than the defaults can't be named in an experiment yet, and neither can a part of the defaults, such as letters only. That comes when an experiment needs it. The file then has to count for the name of a run as well, or a changed file would look like a finished run.
 - The amount of training data is not a setting yet. It comes with experiment A, together with the choice of which pairs are left out.

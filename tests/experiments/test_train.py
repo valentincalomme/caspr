@@ -11,6 +11,7 @@ from caspr.experiments import speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
     AdaptiveSettings,
+    FeatureSettings,
     FewWordPairs,
     FixedMixSettings,
     GatedSettings,
@@ -67,6 +68,42 @@ def test_the_merge_with_gates_can_be_chosen(dataset: Dataset, tiny: RunSettings)
     """It has the gates on top of everything else, so more parameters."""
     gated = replace(tiny, model=replace(tiny.model, merge=GatedSettings(kind="gated", levels=2)))
     assert train(dataset, gated, look=quiet).parameters > train(dataset, tiny, look=quiet).parameters
+
+
+def with_features(tiny: RunSettings, kind: Literal["none", "default", "shuffled"], *, levels: int = 1) -> RunSettings:
+    """The same model every time, with something else declared."""
+    data = replace(
+        tiny.data,
+        features=FeatureSettings(kind=kind),
+        word_pairs=FewWordPairs(kind="few words", tasks=("translation", "is a")),
+    )
+    return replace(tiny, data=data, model=replace(tiny.model, merge=GatedSettings(kind="gated", levels=levels)))
+
+
+def letters(trained: module.Trained, dataset: Dataset) -> dict[str, set[str]]:
+    """What the model is told about every letter of the test pairs."""
+    placed = [token for example in trained.examples(dataset.split("test")) for token in example.request.input.tokens]
+    return {str(one.token): {str(feature.token) for feature in one.token.features} for one in placed}
+
+
+def test_a_run_gets_the_features_it_asks_for(dataset: Dataset, tiny: RunSettings) -> None:
+    """In training as well as in the test, and also for the pairs of words."""
+    none, default, shuffled = (
+        train(dataset, with_features(tiny, kind), look=quiet) for kind in ("none", "default", "shuffled")
+    )
+    assert not any(letters(none, dataset).values())
+    assert {"letter:a", "sound:vowel"} <= letters(default, dataset)["character:a"]
+    assert letters(shuffled, dataset)["character:a"] not in ({}, letters(default, dataset)["character:a"])
+    word = default.word_pairs["is a"].splits["test"][0].request.input.tokens[0].token
+    assert word.features
+    assert default.parameters == shuffled.parameters > none.parameters
+
+
+def test_a_letter_that_is_new_in_the_test_can_be_read(dataset: Dataset, tiny: RunSettings) -> None:
+    """It is known by default, although it never occurred in training."""
+    trained = train(dataset, with_features(tiny, "default", levels=2), look=quiet)
+    new = replace(dataset.split("test")[0], hypothesis="\u00e9\u00e9n hond")
+    assert trained.score([new]) in {0, 100}
 
 
 @pytest.mark.parametrize(

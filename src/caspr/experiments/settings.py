@@ -44,11 +44,19 @@ class RealWordPairs:
 
 
 @dataclass(frozen=True, kw_only=True)
+class FeatureSettings:
+    """What is declared about tokens: nothing, what CASPr knows by default, or the same facts swapped as a control."""
+
+    kind: Literal["none", "default", "shuffled"]
+
+
+@dataclass(frozen=True, kw_only=True)
 class DataSettings:
     """Which texts, and how much of them the model sees."""
 
     language: Language
     segments: Literal["all", "last"]
+    features: FeatureSettings
     word_pairs: NoWordPairs | FewWordPairs | RealWordPairs
 
 
@@ -144,6 +152,12 @@ class RunSettings:
     sampler: EverythingSettings | FixedMixSettings | AdaptiveSettings
     training: TrainingSettings
     stop: tuple[NothingLeftSettings | LimitSettings, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse features that no part of the model can use."""
+        if self.data.features.kind != "none" and isinstance(self.model.merge, IdentitySettings):
+            msg = f"data.features is '{self.data.features.kind}', and that needs model.merge of the kind 'gated'"
+            raise ValueError(msg)
 
 
 @dataclass(frozen=True, kw_only=True)
