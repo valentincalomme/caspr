@@ -60,7 +60,7 @@ Stage 1 needs a choice for the margin.
 - data handling that is explicit, transparent and reproducible
 - ideally, easy to connect to the part of the research it implements
 
-Section 7 proposes how. **Also:**
+Section 8 proposes how. **Also:**
 
 - No torch in core, so types and data logic can be tested alone.
 - Vary data, not code: a new task or label is an entry, not a branch.
@@ -69,7 +69,7 @@ Section 7 proposes how. **Also:**
 - Raise on construction errors, soft-drop messy data.
 - Name things honestly.
 
-**Revisit: registries everywhere.** Useful for tasks and ablation switches. Elsewhere, wait for a second case. This limits "modular" on purpose: a part becomes replaceable when an experiment replaces it (7.2).
+**Revisit: registries everywhere.** Useful for tasks and ablation switches. Elsewhere, wait for a second case. This limits "modular" on purpose: a part becomes replaceable when an experiment replaces it (8.2).
 
 ## 3. Data pipeline
 
@@ -96,7 +96,7 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 ## 5. Training loop
 
-**Mixing tasks (Settled).** Adaptive by default, as in the research doc, 3.7. One setting switches it off and gives uniform sampling, which the other documents also call equal. Experiment B needs a third choice, by size. The design is in 7.3.
+**Mixing tasks (Settled).** Adaptive by default, as in the research doc, 3.7. One setting switches it off and gives uniform sampling, which the other documents also call equal. Experiment B needs a third choice, by size. The design is in 8.3.
 
 **Lightning or a plain loop: Open.** Valentin called PyTorch Lightning and MLflow "a great way" to get trackable and reproducible runs. Proposal: use both. If Lightning:
 - Hide task choice inside one training stream, so Lightning sees an ordinary dataloader.
@@ -111,17 +111,17 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 |---|---|---|
 | Training loop | Lightning, or a plain loop | Lightning, only inside `caspr/training` |
 | Experiment tracking | MLflow, or plain files per run | MLflow with a local SQLite file, only inside `caspr/tracking` |
-| Python version | 3.13 or 3.14 | 3.13. Lightning 2.6.6 lists support up to 3.13. It also ran on 3.14 in our small test (7.3) |
+| Python version | 3.13 or 3.14 | 3.13. Lightning 2.6.6 lists support up to 3.13. It also ran on 3.14 in our small test (8.3) |
 | How an experiment is written down | A TOML file, Python code, or a tool such as Hydra | TOML, read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is |
 | What 100% coverage covers | Only `src/caspr`, or every script | Lines and branches of `src/caspr`. Not `design_checks/`, `pilot/`, `slides/` and `paper/` |
 
-Keep CI to lint, types and tests. The import rules and the thesis links of 7.6 run as tests.
+Keep CI to lint, types and tests. The import rules and the thesis links of 8.6 run as tests.
 
-## 7. Design of the codebase (proposal, 25 December 2026)
+## 8. Design of the codebase (proposal, 25 December 2026)
 
 Nothing here is built. Names and skeletons are a starting point for writing the code by hand. They follow the stages of section 1, so a file is only made when its stage needs it.
 
-### 7.1 Layout
+### 8.1 Layout
 
 ```
 src/caspr/
@@ -142,7 +142,7 @@ tests/           same folders as src/caspr
 - So Lightning or MLflow can be replaced without touching the model or the data.
 - `data/` is in `.gitignore` now. It needs an exception for the manifest.
 
-### 7.2 Switches
+### 8.2 Switches
 
 A component receives its parts in the constructor and only knows their Protocol. `build.py` reads the settings and picks the parts. **Something becomes a switch only if an experiment compares it:**
 
@@ -179,7 +179,7 @@ class ShuffledFeatures:                     # the control of experiment A
     seed: int
 ```
 
-### 7.3 The task mix
+### 8.3 The task mix
 
 ```python
 class TaskMix(Protocol):
@@ -209,7 +209,7 @@ minimum_share = 0.33   # of an equal share
 - **B compares two things at once with an adaptive mix.** If a task is left out, the others get more batches. A gain can then come from sharing or from more training. Options: report the share of each task, repeat the main comparison with uniform sampling, or replay a recorded mix.
 - **Looking needs examples.** In C with 10 examples, 64 held-out texts of the new task are extra data, even without labels. Options: take them from the 10, look at the old tasks only, or use uniform sampling in C.
 
-### 7.4 Runs that can be tracked and repeated
+### 8.4 Runs that can be tracked and repeated
 
 An experiment is one file. It names what it varies, and every combination becomes one run:
 
@@ -236,7 +236,7 @@ seed = [0, 1, 2, 3, 4]
 - **What "reproducible" means here:** the same result on the same machine with the same versions. On another machine, a result within the spread between seeds. The thesis should say it that way.
 - Tracking sits behind a small Protocol (`settings`, `score`, `file`), with a version in memory for the tests.
 
-### 7.5 Data
+### 8.5 Data
 
 - **`data/manifest.toml`** lists every source: address, version, SHA-256, licence, and the source to cite. A file with another checksum stops the run.
 - **Raw files are never changed.** Each step (adapter, filter, annotator, feature source) is a pure function with a name and settings. Its result is cached under a hash of its input, its settings and its code version.
@@ -254,7 +254,7 @@ class Dropped:
     reason: DropReason     # a Literal, so every reason is known beforehand
 ```
 
-### 7.6 From code to thesis and back
+### 8.6 From code to thesis and back
 
 Two lines in the docstring of every module that implements a part of the design:
 
@@ -268,7 +268,7 @@ Needed for: A
 
 A test reads the headings in `paper/` and fails if number and title don't match, so a renumbered section shows up right away. The same script prints a table of section, module, tests and experiments. Experiment files do it with `answers`.
 
-### 7.7 Tests
+### 8.7 Tests
 
 - **100% of lines and branches,** checked in CI. An exception needs a reason next to it. Coverage shows what ran, not what was checked, so it is the lower limit and not the goal.
 - **Every test says in one sentence which promise it checks,** and names the section if it comes from the thesis.

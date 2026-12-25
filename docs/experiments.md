@@ -342,7 +342,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 2. Licences of SIB-200 and Breaking NLI.
 3. The second task for RQ1, next to NLI. Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features.
 4. A one-page protocol for A. The others reuse its setup.
-5. How to keep the adaptive mix from blurring B, and what it may look at in C. Options in the implementation doc, 7.3.
+5. How to keep the adaptive mix from blurring B, and what it may look at in C. Options in the implementation doc, 8.3.
 
 ## 8. Design checks (Settled as part of the paper and the code)
 
