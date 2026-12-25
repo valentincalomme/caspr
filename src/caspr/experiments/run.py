@@ -67,7 +67,11 @@ def _run(  # noqa: PLR0913, only called by the function above
 
     checkpoint = folder / f"{name}.ckpt"
     trained = train(dataset, settings, look=look, checkpoint=checkpoint)
-    scores = {"test": trained.score(dataset.split("test")), **references(dataset, language=settings.data.language)}
+    scores = {
+        "test": trained.score(dataset.split("test")),
+        **trained.score_word_pairs(),
+        **references(dataset, language=settings.data.language),
+    }
     for kind, score in scores.items():
         log.score(kind, score)
     log.finish(_outcome(trained.parameters, trained.outcome.reason, asdict(trained.outcome.progress)))

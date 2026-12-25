@@ -9,7 +9,7 @@ needed for: all
 # Rounds
 
 ## Purpose
-Says which examples are in which batch, for one task. The samplers take this over once there are several tasks: `specs/data/samplers.md`.
+Says which examples are in which batch, when every example is used once per round. With several tasks, a large one then counts more. To give tasks a share, use a sampler: `specs/data/samplers.md`.
 
 ## Promises
 - **ROUNDS-1** Every example is in exactly one batch of every round.

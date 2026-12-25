@@ -6,6 +6,7 @@ depth = "short"
 [data]
 language = "en"
 segments = "all"        # "last" hides the first sentence, as a control
+word_pairs = []          # tasks next to it: "translation", "same kind", "is a". A made-up list for now
 
 [model]
 size = 128
@@ -16,6 +17,9 @@ dropout = 0.2
 
 [model.merge]
 kind = "identity"       # or "gated", with levels
+
+[sampler]
+kind = "everything"     # every example once per round, or "uniform", "by size", "adaptive"
 
 [training]
 rounds = 100

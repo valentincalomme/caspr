@@ -1,6 +1,6 @@
 """Trains one model on SICK, as the settings say."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -8,12 +8,11 @@ from caspr.core.requests import Example
 from caspr.core.tokens import Token
 from caspr.core.vocabulary import UNKNOWN, Vocabulary
 from caspr.data.pairs import Dataset, Language, Pair, pair_examples
-from caspr.data.rounds import RoundsByLength
 from caspr.data.segments import InputBuilder
 from caspr.data.sick import NEGATIONS, read_sick
 from caspr.data.sources import fetch, read_manifest
 from caspr.evaluation.scores import MostCommonAnswer, Reference, WordOverlap, accuracy
-from caspr.experiments.build import build_input, build_model, build_rules
+from caspr.experiments.build import build_course, build_input, build_model, build_rules, build_word_pairs
 from caspr.experiments.settings import RunSettings
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
@@ -32,10 +31,15 @@ class Trained:
     build: InputBuilder
     parameters: int
     outcome: Outcome
+    word_pairs: Mapping[str, Sequence[Example]]  # the test examples of every task about words
 
     def score(self, pairs: Sequence[Pair]) -> float:
         """Return the percentage of these pairs that is answered right."""
         return _score(self.predictor, pair_examples(pairs, build=self.build))
+
+    def score_word_pairs(self) -> dict[str, float]:
+        """Return the percentage per task about words, on its test examples."""
+        return {f"test {name}": _score(self.predictor, examples) for name, examples in self.word_pairs.items()}
 
 
 def load(language: Language) -> Dataset:
@@ -62,7 +66,10 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
     """
     build = build_input(settings.data)
     training = settings.training
-    examples, dev = (pair_examples(dataset.split(name), build=build) for name in ("train", "dev"))
+    pairs, dev = (pair_examples(dataset.split(name), build=build) for name in ("train", "dev"))
+    word_pairs = build_word_pairs(settings.data.word_pairs, build=build)
+    tasks = {"entailment": pairs, **{name: splits["train"] for name, splits in word_pairs.items()}}
+    examples = [example for own in tasks.values() for example in own]
     unknown = Token(key="character", value=UNKNOWN)
     vocabulary = Vocabulary.of([unknown, *(token for example in examples for token in example.request.tokens())])
     model = build_model(settings.model, vocabulary, seed=settings.seed)
@@ -70,15 +77,14 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
 
     def on_round(number: int) -> None:
         if number % training.look_every == 0:
-            look(number, _score(predictor, examples[:1000]), _score(predictor, dev))
+            look(number, _score(predictor, pairs[:1000]), _score(predictor, dev))
 
-    lengths = [example.request.input.length for example in examples]
     outcome = fit(
         model,
         examples,
         vocabulary,
         objective=RankingHinge(margin=training.margin),
-        rounds=RoundsByLength(lengths, batch_size=training.batch_size, seed=settings.seed),
+        course=build_course(settings.sampler, tasks, batch_size=training.batch_size, seed=settings.seed),
         rules=build_rules(settings.stop),
         settings=FitSettings(
             rounds=training.rounds,
@@ -90,7 +96,13 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
         checkpoint=checkpoint,
     )
     parameters = sum(parameter.numel() for parameter in model.parameters())
-    return Trained(predictor=predictor, build=build, parameters=parameters, outcome=outcome)
+    return Trained(
+        predictor=predictor,
+        build=build,
+        parameters=parameters,
+        outcome=outcome,
+        word_pairs={name: splits["test"] for name, splits in word_pairs.items()},
+    )
 
 
 def _score(predictor: Predictor, examples: Sequence[Example]) -> float:

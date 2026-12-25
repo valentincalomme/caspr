@@ -23,9 +23,11 @@ Trains a model on examples until a rule ends it. Lightning does the work, and no
 - **FIT-9** The learning rate rises evenly in the first tenth of all steps, and then falls to zero along a cosine.
 - **FIT-10** With a checkpoint, a run that was broken off goes on from its last finished round, and ends with exactly the same weights and progress as one that was not, on the same machine. Only the hours differ.
 - **FIT-11** A run that had already ended doesn't train any further when it is started again.
+- **FIT-12** What a round trains on is decided right before it, by a part that training knows only by its Protocol. So one task and any mix of tasks are trained by the same code.
+- **FIT-13** After every round that part gets the answers on the examples it watches, given without dropout.
 
 ## Not included
-- Several tasks (issue 19).
+- Mixing tasks: `specs/data/mix.md`.
 - Recording runs: `specs/tracking/tracker.md`.
 
 ## Open questions

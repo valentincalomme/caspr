@@ -1,6 +1,6 @@
 """Tests of training, on ten made-up pairs and a tiny model."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -9,7 +9,9 @@ import torch
 from torch import Tensor
 
 from caspr.core.vocabulary import Vocabulary
+from caspr.data.mix import MixedTasks
 from caspr.data.rounds import RoundsByLength
+from caspr.data.samplers import AdaptiveSampler, Rounds, TaskExamples
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.model.caspr import CasprModel
@@ -18,10 +20,11 @@ from caspr.model.identity import IdentityMerge
 from caspr.model.predictor import Predictor
 from caspr.model.reader import AttentionReader
 from caspr.objective.hinge import Objective, RankingHinge
-from caspr.training.fit import FitSettings, OnRound, Outcome, fit, rate_at
+from caspr.training.fit import Course, FitSettings, OnRound, Outcome, fit, rate_at
 from caspr.training.stopping import MaxExamples, NothingLeftToLearn, StopRule
 
 EXAMPLES = ten_pairs(build=SegmentInput())
+LENGTHS = [example.request.input.length for example in EXAMPLES]
 VOCABULARY = Vocabulary.of(token for example in EXAMPLES for token in example.request.tokens())
 HINGE = RankingHinge(margin=0.2)
 
@@ -44,6 +47,7 @@ def train(  # noqa: PLR0913, everything that a test changes
     objective: Objective = HINGE,
     on_round: OnRound = lambda _: None,
     checkpoint: Path | None = None,
+    course: Course | None = None,
 ) -> Outcome:
     """Train on the ten pairs, in batches of four."""
     return fit(
@@ -51,12 +55,25 @@ def train(  # noqa: PLR0913, everything that a test changes
         EXAMPLES,
         VOCABULARY,
         objective=objective,
-        rounds=RoundsByLength([example.request.input.length for example in EXAMPLES], batch_size=4, seed=seed),
+        course=course or RoundsByLength(LENGTHS, batch_size=4, seed=seed),
         rules=rules,
         settings=FitSettings(rounds=rounds, seed=seed, learning_rate=1e-3, weight_decay=0.05),
         on_round=on_round,
         checkpoint=checkpoint,
     )
+
+
+def two_tasks() -> Course:
+    """The ten pairs as two tasks, of which the first has two examples that are only watched."""
+    tasks = [TaskExamples(name="first", count=6, watched=2), TaskExamples(name="second", count=4)]
+    rounds = Rounds(seed=0, steps=3, batch_size=4)
+    sampler = AdaptiveSampler(tasks=tasks, rounds=rounds, minimum_share=0.3, watch_from=6)
+    return MixedTasks(tasks=tasks, lengths=LENGTHS, sampler=sampler, rounds=rounds)
+
+
+def by_length() -> Course:
+    """The ten pairs as one task."""
+    return RoundsByLength(LENGTHS, batch_size=4, seed=0)
 
 
 def weights(model: CasprModel) -> Tensor:
@@ -180,26 +197,77 @@ def test_very_short_training_has_a_learning_rate_too(steps: int) -> None:
     assert all(0 < rate_at(step, steps=steps) <= 1 for step in range(steps))
 
 
+@dataclass
+class ScriptedCourse:
+    """Trains on the first two examples only, and writes down what it is asked and told."""
+
+    steps: int = 1
+    watched: Sequence[int] = (7, 3)
+    planned: list[int] = field(default_factory=list)
+    told: list[Sequence[str]] = field(default_factory=list)
+
+    def plan(self, number: int, /) -> Sequence[Sequence[int]]:
+        """One batch."""
+        self.planned.append(number)
+        return [[0, 1]]
+
+    def everything(self) -> Sequence[Sequence[int]]:
+        """The same batch."""
+        return [[0, 1]]
+
+    def observe(self, answers: Sequence[str], /) -> None:
+        """Keep the answers."""
+        self.told.append(answers)
+
+    def state(self) -> dict[str, object]:
+        """Nothing is remembered."""
+        return {}
+
+    def restore(self, state: Mapping[str, object], /) -> None:
+        """Nothing is remembered."""
+
+
+@pytest.mark.spec("FIT-12", "FIT-13")
+def test_a_course_decides_and_sees_the_answers() -> None:
+    """One plan per round, and after every round the answers on the watched examples, in their order."""
+    course = ScriptedCourse()
+    model = tiny_model(dropout=0.5)
+    seen: list[list[str]] = []
+
+    def answer(_: int) -> None:
+        requests = [EXAMPLES[position].request for position in course.watched]
+        given = Predictor(model=model, vocabulary=VOCABULARY).predict_all(requests)
+        seen.append([str(prediction.answer) for prediction in given])
+
+    outcome = train(model, rounds=3, course=course, on_round=answer)
+    assert course.planned == [0, 1, 2]
+    assert course.told == seen
+    assert outcome.progress.examples == 6
+
+
 class BrokenOffError(Exception):
     """Stands in for a laptop that is switched off."""
 
 
 @pytest.mark.spec("FIT-10")
+@pytest.mark.parametrize("make_course", [by_length, two_tasks])
 @pytest.mark.parametrize("broken_off_after", [1, 3])
-def test_going_on_gives_the_same_weights_as_not_stopping(tmp_path: Path, broken_off_after: int) -> None:
-    """With dropout, because that needs the right random numbers in every round."""
+def test_going_on_gives_the_same_weights_as_not_stopping(
+    tmp_path: Path, broken_off_after: int, make_course: Callable[[], Course]
+) -> None:
+    """With dropout, because that needs the right random numbers in every round. Also when a sampler has a memory."""
 
     def break_off(number: int) -> None:
         if number == broken_off_after:
             raise BrokenOffError
 
     unbroken, first, second = (tiny_model(dropout=0.2) for _ in range(3))
-    expected = train(unbroken, rounds=5)
+    expected = train(unbroken, rounds=5, course=make_course())
     checkpoint = tmp_path / "run.ckpt"
     with pytest.raises(BrokenOffError):
-        train(first, rounds=5, checkpoint=checkpoint, on_round=break_off)
+        train(first, rounds=5, checkpoint=checkpoint, on_round=break_off, course=make_course())
     seen: list[int] = []
-    outcome = train(second, rounds=5, checkpoint=checkpoint, on_round=seen.append)
+    outcome = train(second, rounds=5, checkpoint=checkpoint, on_round=seen.append, course=make_course())
     assert seen == list(range(broken_off_after, 6))
     assert weights(second).equal(weights(unbroken))
     assert replace(outcome.progress, hours=0) == replace(expected.progress, hours=0)

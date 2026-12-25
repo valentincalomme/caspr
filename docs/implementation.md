@@ -197,6 +197,8 @@ def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatur
 
 ### 8.3 The sampler
 
+**Built,** except for repeating a plan. In the settings, `steps` is the number of steps between two looks, which is one round, and `watched` is the number of examples kept apart. What the code promises is in `specs/data/samplers.md` and `specs/data/mix.md`.
+
 ```python
 class Sampler(Protocol):
     """Decides which tasks fill the batches of the next round."""
@@ -213,9 +215,10 @@ class ReplaySampler: ...     # repeats a recorded plan, and can skip tasks
 
 ```toml
 [sampler]
-kind = "adaptive"      # or "uniform", "by_size", "replay"
-look_every = 50        # steps. The values of the design check (8.19), not tuned on real data
+kind = "adaptive"      # or "uniform", "by size", "everything", and later "replay"
+steps = 50             # between two looks, which is one round. The values of the design check (8.19), not tuned on real data
 minimum_share = 0.33   # of an equal share. Also the fixed share of a small task
+watched = 64           # examples per task that are kept apart
 watch_from = 640       # tasks with fewer training examples are not watched
 ```
 
@@ -237,7 +240,7 @@ watch_from = 640       # tasks with fewer training examples are not watched
 
 ### 8.4 Runs that can be tracked and repeated
 
-**Built,** except for the plan of the sampler, varying the tasks, features and the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
+**Built,** except for recording the plan of the sampler, varying features and the amount of data, and repeating a run up to a given step. What the code promises is in `specs/experiments/`, `specs/tracking/` and `specs/training/`. `experiments/sick.toml` is a working example.
 
 An experiment is one file. It names what it varies, and every combination becomes one run:
 

@@ -39,11 +39,11 @@ def _flat(value: object, path: str) -> Iterator[tuple[str, str]]:
     if isinstance(value, dict):
         for name, inner in value.items():
             yield from _flat(inner, f"{path}.{name}" if path else name)
-    elif isinstance(value, tuple):
+    elif isinstance(value, tuple) and value:
         for place, inner in enumerate(value):
             yield from _flat(inner, f"{path}.{place}")
     else:
-        yield path, str(value)
+        yield path, "none" if value == () else str(value)
 
 
 def run_name(settings: RunSettings, code: str) -> str:
