@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 
 from caspr.core.requests import Example, Request
 from caspr.core.tokens import Feature, Token
-from caspr.core.vocabulary import Vocabulary
+from caspr.core.vocabulary import Vocabulary, symbols_of
 from caspr.data.entailment import NEUTRAL, entailment_request
 from caspr.data.features import (
     KNOWN,
@@ -261,10 +261,10 @@ def test_a_character_that_is_new_in_the_test_set() -> None:
     test = declare.request(entailment_request("\u00e9", "a", build=SegmentInput()))
     accent = next(f.token for f in test.input.tokens[0].token.features if f.token.key == "accent")
     without = Vocabulary.of(training.tokens())
-    assert without.value(accent) == without.unknown
+    assert without.value(accent) == without.unknown(accent)
     vocabulary = Vocabulary.of([*training.tokens(), *source.tokens()])
     new = [given for token in test.tokens() for given in (token, *everything(token))]
-    assert vocabulary.unknown not in {number(token) for token in new for number in (vocabulary.key, vocabulary.value)}
+    assert not vocabulary.add(symbols_of(new))
 
 
 @pytest.mark.spec("FEATURES-17")

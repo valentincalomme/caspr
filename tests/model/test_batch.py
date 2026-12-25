@@ -47,9 +47,9 @@ def test_values_can_be_made_unknown() -> None:
     vocabulary = vocabulary_of(request)
     batch = make_batch([request], vocabulary)
     torch.manual_seed(0)
-    hidden = with_unknown_values(batch, share=0.1, unknown=vocabulary.unknown)
+    hidden = with_unknown_values(batch, share=0.1)
     values = hidden.inputs.values[hidden.inputs.where][0]
-    assert 150 < (values == vocabulary.unknown).sum() < 250
+    assert 150 < (values == vocabulary.unknown(Token.of("character:a"))).sum() < 250
     assert torch.equal(values[:10], values[-10:])
     assert torch.equal(hidden.inputs.keys, batch.inputs.keys)
     assert hidden.tasks is batch.tasks

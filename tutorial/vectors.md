@@ -14,7 +14,7 @@ A `Vocabulary` gives every key and every value a number. It is made from the tok
 --8<-- "tests/usage/test_vectors.py:vocabulary"
 ```
 
-You can use any token, also one that is not in the vocabulary. One number stands for everything **unknown**. A new value keeps its key, and a new key or role is unknown as well.
+You can use any token, also one that is not in the vocabulary. Every key has one number for what is **unknown** under it: an unknown language, an unknown character. A new value keeps its key and gets that number. A new key is an unknown concept.
 
 ```python
 --8<-- "tests/usage/test_vectors.py:unknown"
@@ -69,7 +69,7 @@ Features are optional. The same embedder takes a token with or without them, and
 --8<-- "tests/usage/test_vectors.py:optional"
 ```
 
-A token that is new to the model works too. Without features, all new languages are the same. What you declare tells them apart:
+A token that is new to the model works too. Without features, all new languages are the same. What you declare gives them a better place. Frisian is similar to Dutch, so it ends up nearer to Dutch than Klingon does:
 
 ```python
 --8<-- "tests/usage/test_vectors.py:new"

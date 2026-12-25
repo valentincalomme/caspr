@@ -281,19 +281,27 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 
 **Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
 
-### 8.9 New symbols: one unknown value that is learned (Settled, 25 December 2026)
+### 8.9 New symbols: an unknown value that is learned (Settled, 25 December 2026)
 
-Valentin: "if something is unknown, its value is initialized as a special "unknown" value which is learned. And then, that value has its own slot in the embedding table."
+Valentin: "There should always be a special "unknown" embedding. If during training, a new value, like Spanish, occurs, it should be assigned the unknown embedding, which will then learn from the signal of that training example. At the same time, a new entry in the language embedding table should be made for spanish, with the value of the unknown value as the starting value. Next time Spanish occurs, it has a value, and it works as usual. The whole point is that an unknown value may mean something specific and shouldn't be fully random."
 
-**Built:** one unknown symbol is always in the table (VOCABULARY-6). A new value gets it, next to its own key and features. So there is always a prediction.
+**Built,** with a table that knows French, Dutch and German:
+
+| Step | Spanish uses | What learns |
+|---|---|---|
+| First training example with Spanish | "unknown language" | "unknown language" |
+| Right after that step | its own row, a copy of "unknown language" | |
+| Next example with Spanish | its own row | its own row |
+
+Features count all along. Frisian that is declared as similar to Dutch gets a vector nearer to Dutch than a language without features, also while its own value is still unknown.
 
 **Filled in by Claude, and easy to change:**
-- **There is one unknown symbol for all keys.** The key half says what kind of thing is unknown.
-- **A new key or role gets the same symbol,** because both are looked up in the same table.
-- **It is learned by hiding.** In every step, 2% of the tokens in the inputs, with their features, get the unknown value (FIT-15). Their keys and features stay, so the model learns to rely on those. The share is `training.unknown_share` in an experiment. The 2% is a guess and was never tested.
-- **Tasks, candidates and right answers are never hidden.** Two hidden candidates without features would be equal, and could not be learned.
-
-**Open:** does something new get a slot of its own later, when training goes on, starting as a copy of the unknown one? The sentence above can be read that way. For predicting it makes no difference. It belongs to adding something new (experiment C, issue 30).
+- **The copy is made after the step,** so it includes what the first example taught.
+- **All symbols are still in one table,** and every key has its own unknown row in it. That gives the same as a table per key, and a key keeps the same embedding as its concept (IDENTITY-3).
+- **A new key is an unknown concept.** Its values are looked up there too, until the key is added.
+- **Predicting adds nothing.** Only a training example is something to learn from.
+- **What is in the examples when a model is made gets its own random row,** as before. On the ten made-up pairs with 4 seeds and two margins, this learned all ten in 8 of 8 runs, within 144 steps. Starting with an empty table, so that everything begins as a copy, did so in 3 of 8 within 900 steps. All labels are then the same at first, and stay near each other for long. So copies are for what comes later. This was a small check, not a design check.
+- **2% of the values in the inputs are hidden in every step** (FIT-15), and use the unknown value of their key. Without this the unknown values would learn nothing in a run where everything is in the table from the start, which is how all experiments run now. The share is `training.unknown_share`. The 2% is a guess and was never tested.
 
 ### 8.10 Recursive embedding, and what ends a loop (Open)
 

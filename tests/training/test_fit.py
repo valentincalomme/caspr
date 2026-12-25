@@ -1,6 +1,7 @@
 """Tests of training, on ten made-up pairs and a tiny model."""
 
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -8,7 +9,9 @@ import pytest
 import torch
 from torch import Tensor
 
-from caspr.core.vocabulary import Vocabulary
+from caspr.core.requests import Example, Input, PlacedToken
+from caspr.core.tokens import Token
+from caspr.core.vocabulary import Symbol, Vocabulary
 from caspr.data.mix import MixedTasks
 from caspr.data.rounds import RoundsByLength
 from caspr.data.samplers import AdaptiveSampler, Rounds, TaskExamples
@@ -16,7 +19,7 @@ from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.model.caspr import CasprModel
 from caspr.model.encoder import TransformerEncoder
-from caspr.model.identity import IdentityMerge
+from caspr.model.identity import IdentityMerge, SymbolTable
 from caspr.model.predictor import Predictor
 from caspr.model.reader import AttentionReader
 from caspr.objective.hinge import Objective, RankingHinge
@@ -29,11 +32,11 @@ VOCABULARY = Vocabulary.of(token for example in EXAMPLES for token in example.re
 HINGE = RankingHinge(margin=0.2)
 
 
-def tiny_model(*, dropout: float = 0.0) -> CasprModel:
+def tiny_model(*, dropout: float = 0.0, symbols: int = len(VOCABULARY)) -> CasprModel:
     """Always the same weights at the start."""
     torch.manual_seed(0)
     return CasprModel(
-        merge=IdentityMerge(symbols=len(VOCABULARY), size=64),
+        merge=IdentityMerge(symbols=symbols, size=64),
         encoder=TransformerEncoder(size=64, layers=2, heads=4, dropout=dropout),
         reader=AttentionReader(size=64, layers=1, heads=4, dropout=dropout),
     )
@@ -61,26 +64,124 @@ def train(  # noqa: PLR0913, everything that a test changes
     ).run(on_round=on_round, checkpoint=checkpoint)
 
 
+def table_of(model: CasprModel) -> Tensor:
+    """A copy of the embedding table."""
+    [table] = [module for module in model.modules() if isinstance(module, SymbolTable)]
+    return table.weight.detach().clone()
+
+
+def training_on(  # noqa: PLR0913, everything that a test changes
+    examples: Sequence[Example],
+    vocabulary: Vocabulary,
+    *,
+    model: CasprModel | None = None,
+    rounds: int = 1,
+    batch_size: int = 1,
+    unknown_share: float = 0.0,
+) -> Training:
+    """Without weight decay, so that a row of the table only changes if it is used."""
+    return Training(
+        model=model or tiny_model(symbols=len(vocabulary)),
+        examples=examples,
+        vocabulary=vocabulary,
+        objective=RankingHinge(margin=1.0),
+        course=RoundsByLength([example.request.input.length for example in examples], batch_size=batch_size, seed=0),
+        rules=[],
+        settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.0, unknown_share=unknown_share),
+    )
+
+
 @pytest.mark.spec("FIT-15")
-def test_the_unknown_symbol_is_learned() -> None:
-    """Without hidden values it never occurs, so it gets no gradient. Weight decay is off, so then nothing moves it."""
+def test_the_unknown_values_are_learned() -> None:
+    """Every letter is in the vocabulary, so without hidden values the unknown letter is never used."""
+    letter = VOCABULARY.unknown(Token.of("character:a"))
 
     def moved(share: float) -> bool:
         model = tiny_model()
-        before = model.merge.embedding.weight[VOCABULARY.unknown].detach().clone()  # type: ignore[attr-defined]
-        Training(
-            model=model,
-            examples=EXAMPLES,
-            vocabulary=VOCABULARY,
-            objective=HINGE,
-            course=RoundsByLength(LENGTHS, batch_size=4, seed=0),
-            rules=[],
-            settings=FitSettings(rounds=5, seed=0, learning_rate=1e-3, weight_decay=0.0, unknown_share=share),
-        ).run()
-        return not torch.equal(before, model.merge.embedding.weight[VOCABULARY.unknown])  # type: ignore[attr-defined]
+        before = table_of(model)[letter]
+        training_on(EXAMPLES, VOCABULARY, model=model, rounds=5, batch_size=4, unknown_share=share).run()
+        return not torch.equal(before, table_of(model)[letter])
 
     assert moved(0.2)
     assert not moved(0.0)
+
+
+def named(language: str) -> Example:
+    """The first of the ten pairs, with a language as one more token on the text."""
+    request = EXAMPLES[0].request
+    language_token = PlacedToken(token=Token.of(f"language:{language}"), start=0, end=request.input.length)
+    placed = Input(tokens=(*request.input.tokens, language_token))
+    return replace(EXAMPLES[0], request=replace(request, input=placed))
+
+
+def vocabulary_with(*languages: str) -> Vocabulary:
+    """Everything of the ten pairs, and these languages."""
+    return Vocabulary.of(token for language in languages for token in named(language).request.tokens())
+
+
+@pytest.mark.spec("FIT-16")
+def test_something_new_teaches_the_unknown_value_and_then_has_its_own() -> None:
+    """Spanish is new. The first time the unknown language learns from it, the second time Spanish does."""
+    vocabulary = vocabulary_with("dutch", "french")
+    dutch, spanish = Token.of("language:dutch"), Token.of("language:spanish")
+    unknown = vocabulary.unknown(dutch)
+    training = training_on([named("spanish")], vocabulary, rounds=3)
+    start = table_of(training.model)
+
+    training.do_round()
+    first = table_of(training.model)
+    assert not first[unknown].equal(start[unknown])
+    assert first[vocabulary.value(dutch)].equal(start[vocabulary.value(dutch)])
+    assert vocabulary.value(spanish) == len(start) == len(first) - 1
+    assert first[vocabulary.value(spanish)].equal(first[unknown])
+
+    training.do_round()
+    second = table_of(training.model)
+    assert len(second) == len(first)
+    assert not torch.equal(second[vocabulary.value(spanish)], first[vocabulary.value(spanish)])
+
+
+@pytest.mark.spec("FIT-16")
+def test_a_model_can_start_without_any_symbol() -> None:
+    """After one round, everything in the examples has its own place, and no two are the same anymore."""
+    vocabulary = Vocabulary([])
+    training = training_on(EXAMPLES, vocabulary, rounds=2, batch_size=4)
+    training.run()
+    assert set(vocabulary) == set(VOCABULARY)
+    labels = [vocabulary.value(candidate) for candidate in EXAMPLES[0].request.candidates]
+    assert len(table_of(training.model)[labels].unique(dim=0)) == len(labels)
+
+
+@pytest.mark.spec("FIT-16")
+def test_predicting_adds_nothing() -> None:
+    """Only a training example is something to learn from."""
+    vocabulary = vocabulary_with("dutch")
+    model, size = tiny_model(symbols=len(vocabulary)), len(vocabulary)
+    Predictor(model=model, vocabulary=vocabulary).predict(named("spanish").request)
+    assert len(vocabulary) == len(table_of(model)) == size
+
+
+@pytest.mark.spec("FIT-10", "FIT-16")
+def test_going_on_after_something_was_added(tmp_path: Path) -> None:
+    """The checkpoint knows what was added, so a fresh start with the small vocabulary ends with the same weights."""
+    examples = [*EXAMPLES, named("spanish"), named("frisian")]
+
+    def train_until(last: int, checkpoint: Path) -> tuple[list[Symbol], Tensor]:
+        def stop(number: int) -> None:
+            if number == last:
+                raise BrokenOffError
+
+        vocabulary = vocabulary_with("dutch")
+        training = training_on(examples, vocabulary, rounds=5, batch_size=4)
+        with suppress(BrokenOffError):
+            training.run(on_round=stop, checkpoint=checkpoint)
+        return list(vocabulary), weights(training.model)
+
+    symbols, unbroken = train_until(6, tmp_path / "unbroken.ckpt")
+    train_until(3, tmp_path / "broken.ckpt")
+    symbols_after, broken = train_until(6, tmp_path / "broken.ckpt")
+    assert symbols_after == symbols
+    assert broken.equal(unbroken)
 
 
 @pytest.mark.parametrize("share", [-0.1, 1.0])

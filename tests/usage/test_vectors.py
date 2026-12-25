@@ -19,7 +19,7 @@ def test_give_every_symbol_a_number() -> None:
     dutch, german = Token.of("language:dutch"), Token.of("language:german")
     vocabulary = Vocabulary.of([dutch, german])
 
-    assert len(vocabulary) == 4  # "language", "dutch", "german" and one for everything unknown
+    assert len(vocabulary) == 5  # "language", "dutch", "german", an unknown language and an unknown key
     assert vocabulary.key(dutch) == vocabulary.key(german)
     assert vocabulary.value(dutch) != vocabulary.value(german)
     # --8<-- [end:vocabulary]
@@ -29,10 +29,10 @@ def test_a_new_value_is_never_an_error() -> None:
     """It keeps its key, and its value is unknown."""
     # --8<-- [start:unknown]
     vocabulary = Vocabulary.of([Token.of("character:a")])
-    new = Token.of("character:ß")
+    new = Token.of("character:ß")  # not in the vocabulary
 
     assert vocabulary.key(new) == vocabulary.key(Token.of("character:a"))
-    assert vocabulary.value(new) == vocabulary.unknown
+    assert vocabulary.value(new) == vocabulary.unknown(new)
     # --8<-- [end:unknown]
 
 
@@ -82,10 +82,11 @@ def test_a_token_with_and_without_features() -> None:
     # --8<-- [end:optional]
     # --8<-- [start:new]
     klingon, frisian = Token.of("language:klingon"), Token.of("language:frisian")
-    described = Token.of("language:frisian", *dutch.features)
-
     assert embed(klingon).equal(embed(frisian))
-    assert not torch.allclose(embed(frisian), embed(described))
+
+    close_to_dutch = Feature(role=Token.of("role:similar_to"), token=dutch, weight=0.9)
+    described = Token.of("language:frisian", close_to_dutch)
+    assert torch.dist(embed(described), embed(dutch)) < torch.dist(embed(klingon), embed(dutch))
     # --8<-- [end:new]
 
 
@@ -123,5 +124,6 @@ def test_what_is_known_can_be_used_without_examples() -> None:
     in_training = [Token.of(f"character:{letter}") for letter in "hallo"]
     vocabulary = Vocabulary.of([*in_training, *default_features().tokens()])
 
-    assert vocabulary.value(Token.of("character:é")) != vocabulary.unknown
+    accented = Token.of("character:é")
+    assert vocabulary.value(accented) != vocabulary.unknown(accented)
     # --8<-- [end:known]

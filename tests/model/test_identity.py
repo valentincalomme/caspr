@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from caspr.model.batch import FeatureIds, TokenIds
-from caspr.model.identity import IdentityMerge
+from caspr.model.identity import IdentityMerge, symbol_table
 
 
 def ids(*pairs: tuple[int, int]) -> TokenIds:
@@ -16,6 +16,7 @@ def ids(*pairs: tuple[int, int]) -> TokenIds:
         where=torch.arange(len(pairs))[None],
         keys=table[:, 0],
         values=table[:, 1],
+        unknowns=table[:, 1],
         features=FeatureIds(
             tokens=none,
             polarities=none.float(),
@@ -74,3 +75,15 @@ def test_a_token_with_features_is_refused() -> None:
     )
     with pytest.raises(ValueError, match="tokens with features"):
         IdentityMerge(symbols=5, size=16)(replace(plain, features=declared))
+
+
+@pytest.mark.spec("IDENTITY-5")
+def test_the_table_can_grow() -> None:
+    """The old rows stay as they are, and the new ones are copies that learn on their own."""
+    table = symbol_table(symbols=2, size=4)
+    before = table.weight.detach().clone()
+    table.add_copies([1, 1])
+    assert table.weight.equal(before[[0, 1, 1, 1]])
+    table(torch.tensor([3])).sum().backward()
+    assert table.weight.grad is not None
+    assert table.weight.grad.any(dim=1).tolist() == [False, False, False, True]

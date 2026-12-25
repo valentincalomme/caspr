@@ -3,6 +3,7 @@
 Spec: specs/model/identity.md
 """
 
+from collections.abc import Sequence
 from typing import Protocol, override
 
 import torch
@@ -19,12 +20,21 @@ class Merge(Protocol):
         """Return vectors of shape (rows, tokens, size)."""
 
 
-def symbol_table(*, symbols: int, size: int) -> nn.Embedding:
+class SymbolTable(nn.Embedding):
+    """One row per symbol. It can grow."""
+
+    def add_copies(self, rows: Sequence[int]) -> None:
+        """Add a copy of each of these rows at the end. The weight is a new parameter then."""
+        self.weight = nn.Parameter(torch.cat([self.weight.detach(), self.weight.detach()[rows]]))
+        self.num_embeddings = len(self.weight)
+
+
+def symbol_table(*, symbols: int, size: int) -> SymbolTable:
     """Give every symbol an embedding of half the size, such that an identity has a length of about 1."""
     if size % 2:
         msg = f"the size has to be even, got {size}"
         raise ValueError(msg)
-    embedding = nn.Embedding(symbols, size // 2)
+    embedding = SymbolTable(symbols, size // 2)
     nn.init.normal_(embedding.weight, std=size**-0.5)
     return embedding
 
