@@ -12,8 +12,8 @@ from caspr.core.requests import Example
 from caspr.core.tokens import Token
 from caspr.data.entailment import entailment_request
 from caspr.data.segments import InputBuilder
+from caspr.data.splits import Split
 
-type Split = Literal["train", "dev", "test"]
 type Language = Literal["en", "nl"]
 type DropReason = Literal["unknown label", "empty text"]
 

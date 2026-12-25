@@ -9,7 +9,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 | Stage | Build | Needed for |
 |---|---|---|
 | 1 | Token types, embedder, small encoder, projection, hinge. One in-memory dataset | One task overfits ten examples |
-| 2 | Real data loading, splits, metrics, run config, seeds | The pilot on SICK, and any reported number |
+| 2 | Real data loading, splits, metrics, run config, seeds | Any run on SICK, and any reported number |
 | 2b | Two-segment inputs, word spans with features from a lexical resource, pairs with hard negatives | NLI and all pair tasks |
 | 3 | Several tasks, with a sampler that can be replaced: adaptive, uniform or by size. Features on/off | Experiments A and B |
 | 3b | Load a trained model, add a task or language, place tokens by averaging, freeze the model or not, re-test old tasks | Experiment C |
@@ -24,7 +24,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are not connected to a training loop yet. Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`), with a made-up list of nine concepts.
 
-Stage 1 still needs a choice for the margin. It uses 0.2 for now, the untuned value of the pilot.
+Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was never tuned.
 
 **Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight, multiply each average by its gates (one per number), add to the identity, normalize. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
@@ -35,8 +35,6 @@ Stage 1 still needs a choice for the margin. It uses 0.2 for now, the untuned va
 - There is one input type: a token with a start and an end. Characters come from the text, spans are declared. No separate classes for segments and spans, and no tree.
 - Spans may be declared relative to their own sentence, as long as the offset is added when the input is built.
 - Checks such as "sentences are in order and don't overlap" belong to the code that builds an input for a task.
-
-**Pilot.** `pilot/pilot.py` is one file that trains a small model on SICK, without features, and measures the speed of the machine. It shows what stage 1 and 2 have to do, not how the code should look. The real code should replace it as soon as possible, and then it is deleted (Settled, 25 December 2026). That is when stage 2 can train on SICK and measure the speed.
 
 **Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in the experiments doc, section 8, with what each one tests.
 - Now they hold a small copy of the attention code. Once the real model exists, they should import it, so that they test what we use.
@@ -66,7 +64,7 @@ Section 8 proposes how. **Also:**
 Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation is good: a new dataset touches the source or adapter, a new task touches the annotator.
 
 **Keep**
-- Hash-based splits, with the identity key chosen per dataset. See the experiments doc for official test sets and leakage.
+- Splits by text, so that no text is in two of them (`specs/data/splits.md`). See the experiments doc for official test sets and leakage.
 - An annotator yields zero, one or many examples, and gives the label plus optional precedence tiers.
 - Caching of deterministic steps.
 - One pair annotator, configured by relation, for translation, synonym, same kind, is a and NLI. It should not become five annotators.
@@ -118,7 +116,7 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 |---|---|---|
 | `LICENSE` | Done | Nothing. It covers everything in the repository, also the paper text |
 | Automatic checks | Citation check: done. Lint, types and tests: with the first real code | One Linux job |
-| Ruff, mypy, pytest, pre-commit, `pyproject.toml` | With the first real code | Trimmed. `design_checks/`, `pilot/` and `slides/` are excluded |
+| Ruff, mypy, pytest, pre-commit, `pyproject.toml` | With the first real code | Trimmed. `design_checks/` and `slides/` are excluded |
 | Property tests for tokens (`tests/strategies/token.py`, `tests/unit/token.py`) | Stage 1 | Add weight, start and end. The role becomes a token |
 | Import rules (`.importlinter`, only in the history of `legacy`, commit 7d5c7a2) | With `caspr/core` | Rewritten to enforce "no torch in core" |
 | `Sampler` | When several tasks are trained together | Minimum share per task, and a state that can be saved |
@@ -289,7 +287,7 @@ class MaxHours: ...
 - **Raw files are never changed.** Each step (adapter, filter, annotator, feature source) is a pure function with a name and settings. Its result is cached under a hash of its input, its settings and its code version.
 - **Nothing disappears silently.** A filter returns the example or a reason. Every run gets a report: how many examples came in, how many were dropped per reason, how many are left per task, language, label and split.
 - **Every example can be traced** to its source and line, by one stable key. The split follows from a key that all translations of one sentence share.
-- **Tests on the real files,** run separately because they need downloads: no sentence in two splits (SICK breaks this, see the open questions in `specs/data/sick.md`), no answer among the input features, counts equal to those in the thesis.
+- **Tests on the real files,** run separately because they need downloads: no sentence in two splits, no answer among the input features, counts equal to those in the thesis.
 
 ```python
 class Filter(Protocol):
@@ -345,4 +343,3 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 - **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
 - **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
 - **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.
-- **The pilot gets no tests (Settled).** The real code replaces it as soon as possible, and then it is deleted.

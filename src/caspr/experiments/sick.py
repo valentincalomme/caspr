@@ -1,4 +1,4 @@
-"""Trains on SICK, and puts the result next to the references. Takes over from the pilot.
+"""Trains on SICK, and puts the result next to the references.
 
   uv run python -m caspr.experiments.sick                     about 1M parameters, English, 40 rounds
   uv run python -m caspr.experiments.sick --language nl       Dutch, the same pairs
@@ -37,7 +37,7 @@ DATA = Path("data")
 
 @dataclass(frozen=True, kw_only=True)
 class Settings:
-    """Everything that can differ between two runs. The numbers are those of the pilot, and not tuned."""
+    """Everything that can differ between two runs. None of the numbers is tuned."""
 
     language: Language = "en"
     hide_premise: bool = False

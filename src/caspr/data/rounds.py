@@ -6,7 +6,7 @@ Spec: specs/data/rounds.md
 import random
 from collections.abc import Sequence
 
-CHUNK = 20  # batches that are sorted by length together, as in the pilot
+CHUNK = 20  # batches that are sorted by length together
 
 
 class RoundsByLength:

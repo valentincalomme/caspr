@@ -22,4 +22,4 @@ Says how wrong the distances are. The right answer has to be nearer than all oth
 - Orderings in tiers (3.5.3).
 
 ## Open questions
-- How large is the margin? The first prediction uses 0.2, the value of the pilot. It was never tuned.
+- How large is the margin? The first prediction uses 0.2, which was never tuned.

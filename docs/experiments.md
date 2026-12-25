@@ -293,7 +293,7 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 
 | Step | What | Why here |
 |---|---|---|
-| 1 | Pilot on SICK (`pilot/pilot.py`), first alone, then with word pairs, then with features. Goal: clearly above 74.5% | Shows whether the task is learnable at this size |
+| 1 | First runs on SICK (`caspr.experiments.sick`), first alone, then with word pairs, then with features. Goal: clearly above 74.5% | Shows whether the task is learnable at this size |
 | 2 | Our merge against R-GCN | Everything after it uses the winner |
 | 3 | RQ1, full | The heart of the thesis |
 | 4 | RQ3 and RQ4 | They reuse the models of step 3 |
@@ -303,21 +303,23 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 - After step 4 there is a complete thesis with a smaller scope. Steps 5 and 6 make it stronger.
 - Sections 4 to 6 can be written along the way.
 
-### First look at SICK (25 December 2026, `pilot/pilot.py` and `pilot/word_overlap.py`)
-On a processor without a graphics card, so short: a model of 1.0M parameters, characters and segments only, no features, one seed.
+### First look at SICK (25 December 2026)
+On a processor without a graphics card, so short: a model of 1.2M parameters, characters and segments only, no features, one seed. Accuracy on test in %:
 
-| What | Test accuracy in % |
-|---|---|
-| Always the most common label | 56.9 |
-| Pilot model, second sentence only, 14 rounds | 57.8 |
-| Pilot model, both sentences, 12 rounds | 58.8 |
-| Library model (`caspr.experiments.sick`), both sentences, 12 rounds, weights at the end | 58.0 |
-| **Counting shared words and negations, no neural network** | 74.5 (Dutch 73.8) |
+| What | Official split | Split by sentence |
+|---|---|---|
+| Always the most common label | 56.9 | 56.5 |
+| Pilot model, second sentence only, 14 rounds | 57.8 | |
+| Pilot model, both sentences, 12 rounds, best round on development | 58.8 | |
+| Library model (`caspr.experiments.sick`), both sentences, 12 rounds, weights at the end | 58.0 | 60.3 |
+| **Counting shared words and negations, no neural network** | 74.5 (Dutch 73.8) | 74.5 (Dutch 73.3) |
 
+- **We use the split by sentence (Settled, 25 December).** A sentence is only in one split. In the official one, 4,787 of the 4,906 test pairs have a sentence that is also in training. Ours has 4,442 pairs for training, 493 for development and 4,905 for testing, and no pair is left out. How: `specs/data/sick.md`.
+- **What it costs:** scores from other papers are on the official test pairs, so they can't be compared directly with ours. The bar stays about the same: over ten random splits of this kind, word overlap gets 74.3 to 76.0.
+- The pilot was a throwaway model, and is deleted now that the library can do the same.
 - The model and the loss work: it learns 64 pairs by heart, with 100% on those pairs after 40 rounds.
-- The library model has the same size as the pilot, 1.2M parameters by our count. The pilot's score is that of its best round on development, the library's that of the last round. After 10 rounds the library still gave the score of the most common answer.
 - On all of SICK it had only just started to learn when the run stopped. This says nothing yet about where it ends. A longer run on the laptop has to show that.
-- **The bar is 74.5%, not 56.9%.** Most of SICK can be solved by comparing words. A result below that shows nothing about inference. Always report this reference.
+- **The bar is 74.5%, not 56.5%.** Most of SICK can be solved by comparing words. A result below that shows nothing about inference. Always report this reference.
 - For a character model, seeing that two words are the same is the first thing to learn, and nothing teaches it directly. That is an argument for the cheap signal tasks: word pairs first or alongside. It makes RQ2 (do word pairs help NLI?) more important than we thought.
 - The part that word comparison can't solve is where features should help: a dog and an animal share no word. Report that part of the test set separately.
 
@@ -331,7 +333,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 
 **Settled**
 - Splits are fixed. Validation covers every task. Test never drives a decision.
-- Use official test sets where they exist.
+- Use official test sets where they exist, unless a text in them is also in training. Then split by text (25 December). SICK is such a case.
 - Report the weights at the end of training, never the best ones along the way (25 December). If a task may peak early, give it a stopping rule beforehand.
 
 **Also**

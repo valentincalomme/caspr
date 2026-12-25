@@ -22,4 +22,4 @@ Gives every symbol a number. There is one table for all of them, so that a symbo
 - The vectors that belong to the numbers: `specs/model/identity.md`.
 
 ## Open questions
-- What should an unseen character be? Now all of them share one vector that is never trained, as in the pilot. Training it, by now and then hiding a character, is an alternative.
+- What should an unseen character be? Now all of them share one vector that is never trained. Training it, by now and then hiding a character, is an alternative.

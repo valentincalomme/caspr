@@ -49,7 +49,7 @@ enable_error_code = ["deprecated", "exhaustive-match", "explicit-override", "pos
 [tool.ruff]
 line-length = 120
 # Not library code. Whether design_checks/ and slides/ get these rules is still open (docs/implementation.md, 8.7)
-extend-exclude = ["design_checks", "paper", "pilot", "slides", "specs", "tests/specs", "*.md"]
+extend-exclude = ["design_checks", "paper", "slides", "specs", "tests/specs", "*.md"]
 
 [tool.ruff.lint]
 select = ["ALL"]

@@ -13,7 +13,6 @@
 | `literature/` | All sources, and what they say that matters here |
 | `paper/` | The text of the thesis, one file per section, with its figures |
 | `design_checks/` | Small experiments on made-up data, one per design decision |
-| `pilot/` | A throwaway model on real data. `caspr.experiments.sick` and `speed` replace it, so it can be deleted |
 | `slides/` | The scripts behind the storyline deck and the figures |
 
 ## Commands

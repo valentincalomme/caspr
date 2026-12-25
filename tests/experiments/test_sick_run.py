@@ -3,7 +3,8 @@
 import pytest
 import torch
 
-from caspr.data.pairs import Dataset, Language, Origin, Pair, Split
+from caspr.data.pairs import Dataset, Language, Origin, Pair
+from caspr.data.splits import Split
 from caspr.data.ten_pairs import PAIRS
 from caspr.experiments import sick, speed
 from caspr.experiments.sick import Settings

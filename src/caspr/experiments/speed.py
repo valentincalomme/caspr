@@ -14,7 +14,7 @@ from caspr.experiments.sick import Settings, load, train
 from caspr.training.stopping import MaxExamples
 
 SIZES = ((128, 4), (256, 4), (256, 8), (384, 8), (512, 12))
-FULL_RUN = 40 * 4439  # 40 rounds of the training pairs
+FULL_RUN = 40 * 4442  # 40 rounds of the training pairs
 
 
 def measure(dataset: Dataset, *, sizes: Sequence[tuple[int, int]], examples: int) -> list[str]:
