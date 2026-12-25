@@ -74,7 +74,8 @@ def _run(  # noqa: PLR0913, only called by the function above
     }
     for kind, score in scores.items():
         log.score(kind, score)
-    log.finish(_outcome(trained.parameters, trained.outcome.reason, asdict(trained.outcome.progress)))
+    made = {f"{name} pairs": pairs.report() for name, pairs in trained.word_pairs.items()}
+    log.finish(made | _outcome(trained.parameters, trained.outcome.reason, asdict(trained.outcome.progress)))
     checkpoint.unlink()
     show(f"  stopped for: {trained.outcome.reason}. {scores['test']:.1f} on test")
 

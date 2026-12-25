@@ -22,7 +22,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 **Built of later stages,** but not yet used in any experiment:
 - **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). Which features letters and languages get is still to be chosen.
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are not connected to a training loop yet. Repeating a recorded plan is not built.
-- **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`), with a made-up list of nine concepts.
+- **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
 Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was never tuned.
 

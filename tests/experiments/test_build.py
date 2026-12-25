@@ -1,0 +1,82 @@
+"""Tests of turning settings into word pairs from real sources. The sources themselves are made up here."""
+
+from pathlib import Path
+
+import pytest
+
+from caspr.core.requests import Example
+from caspr.data.segments import SegmentInput
+from caspr.data.word_pairs import YES
+from caspr.data.wordnet import Meaning, Wordnet
+from caspr.experiments import build as module
+from caspr.experiments.build import build_word_pairs
+from caspr.experiments.settings import RealWordPairs
+
+TOP = {"living": ("whole",), "whole": ("object",), "object": ("physical",), "physical": ("entity",)}
+NOUNS = [f"noun{letter}" for letter in "abcdefghijklmnopqrstuvwxyz"]
+
+
+@pytest.fixture
+def asked(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Replace the files by 26 kinds of animals, and write down which files are asked for."""
+    english: dict[str, tuple[Meaning, ...]] = {
+        noun: (Meaning(concept=noun, count=1), Meaning(concept="other", count=0)) for noun in NOUNS
+    }
+    english |= {"animal": (Meaning(concept="animal", count=9),)}
+    broader = TOP | {"animal": ("living",), "other": ("animal",)} | dict.fromkeys(NOUNS, ("animal",))
+    dutch = {f"{noun}ö": (Meaning(concept=noun, count=0),) for noun in NOUNS}
+    wordnets = {"wordnet-en": Wordnet(nouns=english, broader=broader), "wordnet-nl": Wordnet(nouns=dutch, broader={})}
+    links = {noun: frozenset({f"{noun}é"}) for noun in NOUNS}
+    monkeypatch.setattr(module, "read_wordnet", lambda path: wordnets[path.name])
+    monkeypatch.setattr(module, "read_translations", lambda *_, **__: links)
+    return []
+
+
+def ask(asked: list[str], settings: RealWordPairs) -> dict[str, tuple[Example, ...]]:
+    """Return the training examples of every task."""
+
+    def file(name: str) -> Path:
+        asked.append(name)
+        return Path(name)
+
+    made = build_word_pairs(settings, build=SegmentInput(), file=file)
+    return {name: pairs.splits["train"] for name, pairs in made.items()}
+
+
+def written(example: Example) -> str:
+    """The text of both words."""
+    return "".join(placed.token.value for placed in example.request.input.tokens if placed.token.key == "character")
+
+
+def settings(**changes: object) -> RealWordPairs:
+    """Both sources and one task, unless told otherwise."""
+    usual: dict[str, object] = {
+        "tasks": ("translation",),
+        "nouns": 27,
+        "meaning": "most common",
+        "dutch_from": ("conceptnet", "wordnet"),
+        "at_most": 5,
+    }
+    return RealWordPairs(kind="real words", **{**usual, **changes})  # type: ignore[arg-type]
+
+
+def test_the_order_of_the_sources_matters(asked: list[str]) -> None:
+    """The first one has a word for everything here, so the second adds nothing."""
+    first = ask(asked, settings())["translation"]
+    other = ask(asked, settings(dutch_from=("wordnet",)))["translation"]
+    assert all("é" in written(example) and "ö" not in written(example) for example in first)
+    assert all("ö" in written(example) and "é" not in written(example) for example in other)
+    assert sum(example.answer == YES for example in first) == 5
+
+
+def test_only_the_files_that_are_needed_are_read(asked: list[str]) -> None:
+    """ConceptNet is a large download."""
+    ask(asked, settings(dutch_from=("wordnet",)))
+    assert asked == ["wordnet-en", "wordnet-nl"]
+
+
+def test_nouns_with_several_meanings_can_be_left_out(asked: list[str]) -> None:
+    """Then only "animal" is left, and there is nothing to ask."""
+    made = build_word_pairs(settings(meaning="only", tasks=("is a",)), build=SegmentInput(), file=Path)
+    assert made["is a"].splits == {}
+    assert not asked

@@ -13,6 +13,34 @@ from typing import Literal, Never, TypeAliasType, cast, get_args, get_origin, ge
 from caspr.data.pairs import Language
 
 type Table = Mapping[str, object]
+type WordTask = Literal["translation", "same kind", "is a"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NoWordPairs:
+    """Entailment only."""
+
+    kind: Literal["none"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FewWordPairs:
+    """Tasks about nine made-up concepts, to try things out."""
+
+    kind: Literal["few words"]
+    tasks: tuple[WordTask, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class RealWordPairs:
+    """Tasks about common nouns. The first source in `dutch_from` that has Dutch words for a noun decides."""
+
+    kind: Literal["real words"]
+    tasks: tuple[WordTask, ...]
+    nouns: int
+    meaning: Literal["most common", "only"]
+    dutch_from: tuple[Literal["conceptnet", "wordnet"], ...]
+    at_most: int
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -21,7 +49,7 @@ class DataSettings:
 
     language: Language
     segments: Literal["all", "last"]
-    word_pairs: tuple[Literal["translation", "same kind", "is a"], ...]  # tasks next to entailment
+    word_pairs: NoWordPairs | FewWordPairs | RealWordPairs
 
 
 @dataclass(frozen=True, kw_only=True)

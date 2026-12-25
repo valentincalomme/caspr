@@ -11,6 +11,7 @@ from caspr.experiments import speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
     AdaptiveSettings,
+    FewWordPairs,
     FixedMixSettings,
     GatedSettings,
     LimitSettings,
@@ -81,7 +82,7 @@ def test_word_pairs_are_trained_and_scored_next_to_sick(
     sampler: FixedMixSettings | AdaptiveSettings | None, dataset: Dataset, tiny: RunSettings
 ) -> None:
     """With every way to mix them. Each task gets a score of its own."""
-    data = replace(tiny.data, word_pairs=("translation", "is a"))
+    data = replace(tiny.data, word_pairs=FewWordPairs(kind="few words", tasks=("translation", "is a")))
     trained = train(dataset, replace(tiny, data=data, sampler=sampler or tiny.sampler), look=quiet)
     assert set(trained.score_word_pairs()) == {"test translation", "test is a"}
     assert sampler is None or trained.outcome.progress.steps == 2 * 3
@@ -103,6 +104,7 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, datas
         return dataset
 
     monkeypatch.setattr(module, "fetch", lambda source, _: source.address)
+    assert str(module.file("conceptnet")).endswith("conceptnet-assertions-5.7.0.csv.gz")
     monkeypatch.setattr(module, "read_sick", read)
     assert module.load("nl") is dataset
     assert asked == ["SICK_NL.txt", "nl"]

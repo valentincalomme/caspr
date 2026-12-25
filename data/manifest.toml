@@ -6,3 +6,24 @@ version = "commit 2e8391e of gijswijnholds/sick_nl. English and Dutch in one fil
 sha256 = "7aaec7bfc5f5669923ea38e0afba240b9c0492dd76d359dce2fc5439d3ed4356"
 licence = "SICK: CC BY-NC-SA 3.0 (zenodo.org/record/2787612). The repository of SICK-NL: MIT"
 cite = "Marelli et al. (2014) for SICK, Wijnholds and Moortgat (2021) for SICK-NL"
+
+[wordnet-en]
+address = "https://github.com/omwn/omw-data/releases/download/v2.0/omw-en-2.0.tar.xz"
+version = "Open Multilingual Wordnet 2.0, English, from Princeton WordNet 3.0"
+sha256 = "0e09dfb7f096bc3f10b9de68ffecf13839fa22ae46fd9b227cec890d204ca1dc"
+licence = "WordNet licence (wordnet.princeton.edu/license-and-commercial-use)"
+cite = "Miller (1995) for WordNet, Bond and Foster (2013) for the collection"
+
+[wordnet-nl]
+address = "https://github.com/omwn/omw-data/releases/download/v2.0/omw-nl-2.0.tar.xz"
+version = "Open Multilingual Wordnet 2.0, Dutch, from Open Dutch WordNet"
+sha256 = "95419509ea09d08960da1724ec10462562dccfedb1526bf9381a1fb3557b6e44"
+licence = "CC BY-SA 4.0"
+cite = "Postma et al. (2016) for Open Dutch WordNet, Bond and Foster (2013) for the collection"
+
+[conceptnet]
+address = "https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz"
+version = "5.7.0, all languages in one file of 500 MB"
+sha256 = "accd65fe94038584295574ddc26e1500c1919c8c4532bf771811cafd0948af7e"
+licence = "CC BY-SA 4.0"
+cite = "Speer et al. (2017)"

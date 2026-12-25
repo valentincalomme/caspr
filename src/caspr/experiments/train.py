@@ -11,6 +11,7 @@ from caspr.data.pairs import Dataset, Language, Pair, pair_examples
 from caspr.data.segments import InputBuilder
 from caspr.data.sick import NEGATIONS, read_sick
 from caspr.data.sources import fetch, read_manifest
+from caspr.data.word_pairs import PairExamples
 from caspr.evaluation.scores import MostCommonAnswer, Reference, WordOverlap, accuracy
 from caspr.experiments.build import build_course, build_input, build_model, build_rules, build_word_pairs
 from caspr.experiments.settings import RunSettings
@@ -31,7 +32,7 @@ class Trained:
     build: InputBuilder
     parameters: int
     outcome: Outcome
-    word_pairs: Mapping[str, Sequence[Example]]  # the test examples of every task about words
+    word_pairs: Mapping[str, PairExamples]
 
     def score(self, pairs: Sequence[Pair]) -> float:
         """Return the percentage of these pairs that is answered right."""
@@ -39,12 +40,17 @@ class Trained:
 
     def score_word_pairs(self) -> dict[str, float]:
         """Return the percentage per task about words, on its test examples."""
-        return {f"test {name}": _score(self.predictor, examples) for name, examples in self.word_pairs.items()}
+        return {f"test {name}": _score(self.predictor, made.splits["test"]) for name, made in self.word_pairs.items()}
+
+
+def file(name: str) -> Path:
+    """Return the path of a source in the manifest, after downloading it if needed."""
+    return fetch(read_manifest(DATA / "manifest.toml")[name], DATA / "raw")
 
 
 def load(language: Language) -> Dataset:
-    """Read SICK, after downloading it if needed."""
-    return read_sick(fetch(read_manifest(DATA / "manifest.toml")["sick"], DATA / "raw"), language=language)
+    """Read SICK."""
+    return read_sick(file("sick"), language=language)
 
 
 def references(dataset: Dataset, *, language: Language) -> dict[str, float]:
@@ -67,8 +73,8 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
     build = build_input(settings.data)
     training = settings.training
     pairs, dev = (pair_examples(dataset.split(name), build=build) for name in ("train", "dev"))
-    word_pairs = build_word_pairs(settings.data.word_pairs, build=build)
-    tasks = {"entailment": pairs, **{name: splits["train"] for name, splits in word_pairs.items()}}
+    word_pairs = build_word_pairs(settings.data.word_pairs, build=build, file=file)
+    tasks = {"entailment": pairs, **{name: made.splits["train"] for name, made in word_pairs.items()}}
     examples = [example for own in tasks.values() for example in own]
     unknown = Token(key="character", value=UNKNOWN)
     vocabulary = Vocabulary.of([unknown, *(token for example in examples for token in example.request.tokens())])
@@ -101,7 +107,7 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
         build=build,
         parameters=parameters,
         outcome=outcome,
-        word_pairs={name: splits["test"] for name, splits in word_pairs.items()},
+        word_pairs=word_pairs,
     )
 
 

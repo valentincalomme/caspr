@@ -6,7 +6,9 @@ depth = "short"
 [data]
 language = "en"
 segments = "all"        # "last" hides the first sentence, as a control
-word_pairs = []          # tasks next to it: "translation", "same kind", "is a". A made-up list for now
+
+[data.word_pairs]
+kind = "none"           # or "few words", or "real words"
 
 [model]
 size = 128

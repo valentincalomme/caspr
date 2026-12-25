@@ -4,7 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from caspr.experiments.settings import AdaptiveSettings, Experiment, GatedSettings, LimitSettings, read_experiment
+from caspr.experiments.settings import (
+    AdaptiveSettings,
+    Experiment,
+    FewWordPairs,
+    GatedSettings,
+    LimitSettings,
+    NoWordPairs,
+    read_experiment,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 SICK = (ROOT / "experiments" / "sick.toml").read_text(encoding="utf-8")
@@ -44,13 +52,18 @@ def test_a_whole_part_can_be_varied(tmp_path: Path) -> None:
 @pytest.mark.spec("SETTINGS-3")
 def test_word_pairs_and_the_sampler_can_be_varied(tmp_path: Path) -> None:
     """The comparison of SICK with and without word pairs is one line."""
-    text = SICK.replace("word_pairs = []", "").replace(
+    text = SICK.replace('[data.word_pairs]\nkind = "none"', "").replace(
         '[sampler]\nkind = "everything"',
         '[sampler]\nkind = "adaptive"\nsteps = 50\nwatched = 64\nwatch_from = 640\nminimum_share = 0.33',
     )
-    text = text.replace("seed = [0]", 'seed = [0]\ndata.word_pairs = [[], ["translation", "is a"]]')
+    text = text.replace(
+        "seed = [0]", 'seed = [0]\ndata.word_pairs = [{ kind = "none" }, { kind = "few words", tasks = ["is a"] }]'
+    )
     runs = read(tmp_path, text).runs
-    assert [run.data.word_pairs for run in runs] == [(), ("translation", "is a")]
+    assert [run.data.word_pairs for run in runs] == [
+        NoWordPairs(kind="none"),
+        FewWordPairs(kind="few words", tasks=("is a",)),
+    ]
     assert runs[0].sampler == AdaptiveSettings(
         kind="adaptive", steps=50, watched=64, watch_from=640, minimum_share=0.33
     )

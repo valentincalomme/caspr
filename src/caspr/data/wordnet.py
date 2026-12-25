@@ -1,0 +1,69 @@
+"""Reads nouns from the Open Multilingual Wordnet: what they mean, and which meanings are broader.
+
+Spec: specs/data/wordnet.md
+"""
+
+import tarfile
+from collections import defaultdict
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+
+@dataclass(frozen=True, kw_only=True)
+class Meaning:
+    """A concept that a word can stand for, and how often it did in the texts that WordNet counted."""
+
+    concept: str
+    count: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class Wordnet:
+    """The nouns of one language. Concepts have the same names in every language."""
+
+    nouns: Mapping[str, tuple[Meaning, ...]]
+    broader: Mapping[str, tuple[str, ...]]
+
+    def words(self) -> dict[str, set[str]]:
+        """Return the nouns of every concept."""
+        found: defaultdict[str, set[str]] = defaultdict(set)
+        for noun, meanings in self.nouns.items():
+            for meaning in meanings:
+                found[meaning.concept].add(noun)
+        return dict(found)
+
+
+def read_wordnet(path: Path) -> Wordnet:
+    """Read one language from the archive as it was downloaded. Only the English one says what is broader."""
+    nouns: dict[str, tuple[Meaning, ...]] = {}
+    broader: dict[str, tuple[str, ...]] = {}
+    for element in _elements(path):
+        if element.tag == "LexicalEntry":
+            lemma = element.find("Lemma")
+            if lemma is not None and lemma.get("partOfSpeech") == "n":
+                text = str(lemma.get("writtenForm")).lower()
+                nouns[text] = nouns.get(text, ()) + tuple(
+                    Meaning(concept=_concept(sense.get("synset")), count=int(sense.findtext("Count") or 0))
+                    for sense in element.findall("Sense")
+                )
+        elif above := [link for link in element.findall("SynsetRelation") if link.get("relType") == "hypernym"]:
+            broader[_concept(element.get("id"))] = tuple(_concept(link.get("target")) for link in above)
+    return Wordnet(nouns=nouns, broader=broader)
+
+
+def _elements(path: Path) -> Iterator[ET.Element]:
+    """Go through the only XML file in the archive, and forget every part after use."""
+    with tarfile.open(path) as archive:
+        name = next(name for name in archive.getnames() if name.endswith(".xml"))
+        # The checksum of the archive is in the manifest, so this is the file that we looked at
+        for _, element in ET.iterparse(archive.extractfile(name)):  # type: ignore[arg-type]  # noqa: S314
+            if element.tag in {"LexicalEntry", "Synset"}:
+                yield element
+                element.clear()
+
+
+def _concept(name: str | None) -> str:
+    """Leave out the language: `omw-nl-02084071-n` is the same concept as `omw-en-02084071-n`."""
+    return "-".join(str(name).split("-")[-2:])

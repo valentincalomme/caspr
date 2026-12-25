@@ -11,6 +11,7 @@ from caspr.experiments.settings import (
     IdentitySettings,
     ModelSettings,
     NothingLeftSettings,
+    NoWordPairs,
     RunSettings,
     TrainingSettings,
 )
@@ -42,7 +43,7 @@ def tiny() -> RunSettings:
     """Two rounds of a very small model."""
     return RunSettings(
         seed=0,
-        data=DataSettings(language="en", segments="all", word_pairs=()),
+        data=DataSettings(language="en", segments="all", word_pairs=NoWordPairs(kind="none")),
         model=ModelSettings(
             size=32, layers=1, reader_layers=1, heads=4, dropout=0.0, merge=IdentitySettings(kind="identity")
         ),
