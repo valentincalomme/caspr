@@ -287,6 +287,6 @@ Valentin, 25 December 2026: "We work in an infinite vocabulary world." The code 
 
 | Option | Gain | Cost |
 |---|---|---|
-| Add a row to the table when a new symbol comes up | Every symbol has a vector of its own, which can be trained | The new row is random until it is trained, and the model changes while it is used |
+| Add a row to the table when a new symbol comes up | Every symbol has a vector of its own, which can be trained. If the random start is made from the name, the same symbol always starts the same | The new row means nothing until it is trained, and the table and the optimizer have to grow |
 | Compute the row from the name, for example with a hash | Truly infinite, and the model stays the same | Two names can collide or be similar by chance, and the row means nothing by itself |
 | No row: a new value has a value half of zeros, and only its key and features count | Fits the claim: what is known carries the new token | Two new values with the same features get the same vector |
