@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from caspr.core.tokens import Token
-from caspr.data.segments import Segment, SegmentInput
+from caspr.data.segments import LastSegmentInput, Segment, SegmentInput
 
 PREMISE, HYPOTHESIS = Token.of("segment:premise"), Token.of("segment:hypothesis")
 
@@ -40,3 +40,10 @@ def test_a_segment_without_text_is_refused() -> None:
     """An empty sentence is a mistake in the data, not something to ask about."""
     with pytest.raises(ValueError, match="'segment:premise' has no text"):
         Segment(token=PREMISE, text="")
+
+
+@pytest.mark.spec("SEGMENTS-5")
+def test_the_control_hides_the_first_text() -> None:
+    """Nothing of the first text is left, not even its length."""
+    first, last = Segment(token=PREMISE, text="ab"), Segment(token=HYPOTHESIS, text="c")
+    assert LastSegmentInput()([first, last]) == SegmentInput()([last])

@@ -8,7 +8,7 @@ from torch import Tensor
 
 from caspr.model.batch import Places
 
-SLOWEST = 1000.0  # the slowest pair of numbers turns this much slower than the fastest, as in the pilot
+SLOWEST = 1000.0  # the slowest pair of numbers turns this much slower than the fastest
 
 
 def angles(places: Places, *, size: int) -> Tensor:

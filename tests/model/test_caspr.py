@@ -103,3 +103,14 @@ def test_leaving_out_the_nearest_gives_the_next() -> None:
     nearest, second, third = sorted(every, key=every.__getitem__)
     assert predictor.predict(request_with(third, second)).answer == second
     assert predictor.predict(request_with(third, nearest)).answer == nearest
+
+
+@pytest.mark.spec("PREDICTOR-5")
+def test_many_requests_are_answered_as_one_by_one() -> None:
+    """Whatever is in the same batch, a request gets its own candidates and its own distances."""
+    predictor = Predictor(model=random_model(), vocabulary=VOCABULARY)
+    requests = [request_with(A, B), request_with(B, C), request_with(C, B, A)]
+    together = predictor.predict_all(requests, batch_size=2)
+    for request, prediction in zip(requests, together, strict=True):
+        alone = predictor.predict(request)
+        assert dict(prediction.distances) == pytest.approx(dict(alone.distances), abs=1e-5)

@@ -1,6 +1,11 @@
 """Tests of turning requests into tensors."""
 
+from collections.abc import Iterator
+from dataclasses import fields, is_dataclass
+
 import pytest
+import torch
+from torch import Tensor
 
 from caspr.core.requests import Input, PlacedToken, Request
 from caspr.core.tokens import Feature, Token
@@ -113,3 +118,23 @@ def test_a_group_without_any_weight_is_refused() -> None:
         ValueError, match="'letter:a' has role:similar_to letter features, and all of them have weight 0"
     ):
         make_batch([request], vocabulary_of(request))
+
+
+def tensors_in(thing: object) -> Iterator[Tensor]:
+    """Every tensor in a dataclass, at any depth."""
+    if isinstance(thing, Tensor):
+        yield thing
+    elif is_dataclass(thing):
+        for field in fields(thing):
+            yield from tensors_in(getattr(thing, field.name))
+
+
+@pytest.mark.spec("BATCH-7")
+def test_every_tensor_moves_along() -> None:
+    """The "meta" device stands in for a graphics card. One tensor left behind would stop training there."""
+    requests = [request_for("ab", A, B)]
+    batch = make_batch(requests, vocabulary_of(*requests))
+    before, after = list(tensors_in(batch)), list(tensors_in(batch.to(torch.device("meta"))))
+    assert len(before) > 20
+    assert [tensor.shape for tensor in before] == [tensor.shape for tensor in after]
+    assert {tensor.device.type for tensor in after} == {"meta"}

@@ -18,6 +18,7 @@ Turns requests into tensors. The last step that knows tokens, and the first that
 - **BATCH-4** Every feature is passed on with its role, polarity and weight, grouped by role and key, at every level.
 - **BATCH-5** A token that occurs more than once is listed once, so that it is merged once.
 - **BATCH-6** A group in which every weight is 0 is an error, because it has no average.
+- **BATCH-7** Moving a batch to another device moves all of its tensors, those of the features included.
 
 ## Not included
 - Which examples are in a batch. That is for the sampler.

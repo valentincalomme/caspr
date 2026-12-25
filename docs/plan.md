@@ -9,7 +9,7 @@ What gets built, in which order. State as of 25 December 2026. A proposal until 
 | | Milestone | Done when | Issues |
 |---|---|---|---|
 | 1 | First prediction | The model learns ten made-up pairs by heart, then answers one on "a dog runs" and "an animal runs" | 5 to 10 |
-| 2 | Learns SICK | One full run on SICK, next to the reference scores. The pilot is deleted | 11 to 14 |
+| 2 | Learns SICK | One full run on SICK, next to the reference scores. The pilot is deleted (done) | 11 to 14 |
 | 3 | Runs we can repeat | A series of runs can stop, continue and become a table | 15 to 18 |
 | 4 | Several tasks | SICK with and without word pairs is compared. Goal: clearly above 74.5% | 19 to 22 |
 | 5 | Features (A, RQ1) | Our merge or R-GCN is chosen, and experiment A can run in full | 23 to 29 |

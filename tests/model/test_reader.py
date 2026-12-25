@@ -47,3 +47,13 @@ def test_tasks_do_not_influence_each_other(reader: AttentionReader, two_tasks: P
     before, after = reader(tasks, two_tasks, encoded, places), reader(other, two_tasks, encoded, places)
     torch.testing.assert_close(before[:, 0], after[:, 0])
     assert not torch.allclose(before[:, 1], after[:, 1])
+
+
+@pytest.mark.spec("READER-5")
+def test_the_layers_get_numbers_of_about_one(reader: AttentionReader, two_tasks: Places, places: Places) -> None:
+    """A vector of length 1 and size 16 has length 4 when it reaches the first layer."""
+    seen: list[torch.Tensor] = []
+    reader.layers[0].register_forward_pre_hook(lambda _, inputs: seen.append(inputs[0]))
+    vectors = torch.nn.functional.normalize(torch.randn(1, 2, 16), dim=-1)
+    reader(vectors, two_tasks, torch.randn(1, 4, 16), places)
+    torch.testing.assert_close(seen[0].norm(dim=-1), torch.full((1, 2), 4.0))

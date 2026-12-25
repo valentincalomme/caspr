@@ -1,0 +1,8 @@
+# Every file that is downloaded. The files themselves are not committed. See specs/data/sources.md
+
+[sick]
+address = "https://raw.githubusercontent.com/gijswijnholds/sick_nl/2e8391ec8015abc5e9aa09e0e87d07e9bb6a6da6/data/tasks/sick_nl/SICK_NL.txt"
+version = "commit 2e8391e of gijswijnholds/sick_nl. English and Dutch in one file"
+sha256 = "7aaec7bfc5f5669923ea38e0afba240b9c0492dd76d359dce2fc5439d3ed4356"
+licence = "SICK: CC BY-NC-SA 3.0 (zenodo.org/record/2787612). The repository of SICK-NL: MIT"
+cite = "Marelli et al. (2014) for SICK, Wijnholds and Moortgat (2021) for SICK-NL"

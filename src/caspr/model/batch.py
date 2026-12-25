@@ -26,6 +26,18 @@ class FeatureIds:
     group_roles: Tensor
     group_keys: Tensor
 
+    def to(self, device: torch.device) -> FeatureIds:
+        """Copy the tensors to a device."""
+        return FeatureIds(
+            tokens=self.tokens.to(device),
+            polarities=self.polarities.to(device),
+            weights=self.weights.to(device),
+            groups=self.groups.to(device),
+            group_owners=self.group_owners.to(device),
+            group_roles=self.group_roles.to(device),
+            group_keys=self.group_keys.to(device),
+        )
+
 
 @dataclass(frozen=True, kw_only=True)
 class TokenIds:
@@ -36,6 +48,15 @@ class TokenIds:
     values: Tensor
     features: FeatureIds
 
+    def to(self, device: torch.device) -> TokenIds:
+        """Copy the tensors to a device."""
+        return TokenIds(
+            where=self.where.to(device),
+            keys=self.keys.to(device),
+            values=self.values.to(device),
+            features=self.features.to(device),
+        )
+
 
 @dataclass(frozen=True, kw_only=True)
 class Places:
@@ -44,6 +65,10 @@ class Places:
     starts: Tensor
     ends: Tensor
     present: Tensor
+
+    def to(self, device: torch.device) -> Places:
+        """Copy the tensors to a device."""
+        return Places(starts=self.starts.to(device), ends=self.ends.to(device), present=self.present.to(device))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,6 +82,18 @@ class Batch:
     candidates: TokenIds
     allowed: Tensor
     candidate_tokens: tuple[Token, ...]
+
+    def to(self, device: torch.device) -> Batch:
+        """Copy the tensors to a device."""
+        return Batch(
+            inputs=self.inputs.to(device),
+            input_places=self.input_places.to(device),
+            tasks=self.tasks.to(device),
+            task_places=self.task_places.to(device),
+            candidates=self.candidates.to(device),
+            allowed=self.allowed.to(device),
+            candidate_tokens=self.candidate_tokens,
+        )
 
 
 def make_batch(requests: Sequence[Request], vocabulary: Vocabulary) -> Batch:

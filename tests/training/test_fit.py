@@ -1,0 +1,177 @@
+"""Tests of training, on ten made-up pairs and a tiny model."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+import pytest
+import torch
+from torch import Tensor
+
+from caspr.core.vocabulary import Vocabulary
+from caspr.data.rounds import RoundsByLength
+from caspr.data.segments import SegmentInput
+from caspr.data.ten_pairs import ten_pairs
+from caspr.model.caspr import CasprModel
+from caspr.model.encoder import TransformerEncoder
+from caspr.model.identity import IdentityMerge
+from caspr.model.predictor import Predictor
+from caspr.model.reader import AttentionReader
+from caspr.objective.hinge import Objective, RankingHinge
+from caspr.training.fit import FitSettings, OnRound, Outcome, fit, rate_at
+from caspr.training.stopping import MaxExamples, NothingLeftToLearn, StopRule
+
+EXAMPLES = ten_pairs(build=SegmentInput())
+VOCABULARY = Vocabulary.of(token for example in EXAMPLES for token in example.request.tokens())
+HINGE = RankingHinge(margin=0.2)
+
+
+def tiny_model(*, dropout: float = 0.0) -> CasprModel:
+    """Always the same weights at the start."""
+    torch.manual_seed(0)
+    return CasprModel(
+        merge=IdentityMerge(symbols=len(VOCABULARY), size=64),
+        encoder=TransformerEncoder(size=64, layers=2, heads=4, dropout=dropout),
+        reader=AttentionReader(size=64, layers=1, heads=4, dropout=dropout),
+    )
+
+
+def train(
+    model: CasprModel,
+    *rules: StopRule,
+    rounds: int = 2,
+    seed: int = 0,
+    objective: Objective = HINGE,
+    on_round: OnRound = lambda _: None,
+) -> Outcome:
+    """Train on the ten pairs, in batches of four."""
+    return fit(
+        model,
+        EXAMPLES,
+        VOCABULARY,
+        objective=objective,
+        rounds=RoundsByLength([example.request.input.length for example in EXAMPLES], batch_size=4, seed=seed),
+        rules=rules,
+        settings=FitSettings(rounds=rounds, seed=seed, learning_rate=1e-3, weight_decay=0.05),
+        on_round=on_round,
+    )
+
+
+def weights(model: CasprModel) -> Tensor:
+    """All weights in one row."""
+    return torch.cat([parameter.detach().clone().flatten() for parameter in model.parameters()])
+
+
+@dataclass
+class ScriptedLoss:
+    """Gives loss in training, and in the checks what the script says, one number per batch."""
+
+    model: CasprModel
+    script: list[float]
+    checked: list[int] = field(default_factory=list)
+
+    def __call__(self, distances: Tensor, answers: Tensor, /) -> Tensor:
+        """Tell training and checking apart by the mode of the model."""
+        if self.model.training:
+            return HINGE(distances, answers) + 0.1 * distances.sum(dim=1)
+        self.checked.append(len(answers))
+        return torch.full((len(answers),), self.script.pop(0))
+
+
+@pytest.mark.spec("FIT-1", "FIT-2")
+def test_ten_pairs_are_learned_by_heart() -> None:
+    """It stops well before the last round, and every answer is right."""
+    model = tiny_model()
+    outcome = train(model, NothingLeftToLearn(), rounds=300)
+    assert outcome.reason == "nothing left to learn"
+    assert not outcome.progress.loss_left
+    predictions = Predictor(model=model, vocabulary=VOCABULARY).predict_all([e.request for e in EXAMPLES])
+    assert [prediction.answer for prediction in predictions] == [example.answer for example in EXAMPLES]
+
+
+@pytest.mark.spec("FIT-2", "FIT-7")
+def test_the_last_round_ends_training_without_any_rule() -> None:
+    """Ten pairs in batches of four are three steps per round."""
+    outcome = train(tiny_model(), rounds=2)
+    assert outcome.reason == "rounds"
+    assert outcome.progress.steps == 6
+    assert outcome.progress.examples == 20
+    assert outcome.progress.characters == 2 * sum(example.request.input.length for example in EXAMPLES)
+    assert 0 < outcome.progress.hours < 1
+
+
+@pytest.mark.spec("FIT-4", "FIT-5")
+def test_a_rule_stops_at_once_within_a_round() -> None:
+    """The weights are those after the step that reached the limit, and not those of the end of the round."""
+    after_step: list[Tensor] = []
+    model = tiny_model()
+
+    @dataclass
+    class Watch:
+        """Never stops, and keeps the weights after every step."""
+
+        def check(self, _: object, /) -> None:
+            after_step.append(weights(model))
+
+    outcome = train(model, Watch(), MaxExamples(limit=1))
+    assert outcome.progress.steps == 1
+    assert len(after_step) == 1
+    assert weights(model).equal(after_step[0])
+
+
+@pytest.mark.spec("FIT-3")
+def test_loss_is_checked_on_everything_and_without_dropout() -> None:
+    """All batches are looked at before saying that nothing is left. One that gave loss is looked at first."""
+    model = tiny_model(dropout=0.5)
+    objective = ScriptedLoss(model=model, script=[0, 1, 0, 0, 0, 0])
+    outcome = train(model, NothingLeftToLearn(), rounds=5, objective=objective)
+    assert outcome.reason == "nothing left to learn"
+    assert outcome.progress.steps == 6
+    assert not objective.script
+    assert sum(objective.checked[-3:]) == len(EXAMPLES)
+    assert model.training
+
+
+@pytest.mark.spec("FIT-6")
+def test_the_same_seed_gives_the_same_weights() -> None:
+    """Also with dropout. Another seed gives other weights, from the same start."""
+    results = []
+    for seed in (1, 1, 2):
+        model = tiny_model(dropout=0.2)
+        train(model, seed=seed)
+        results.append(weights(model))
+    assert results[0].equal(results[1])
+    assert not results[0].equal(results[2])
+
+
+def test_every_round_is_announced() -> None:
+    """So that scores can be shown along the way."""
+    seen: list[int] = []
+    train(tiny_model(), rounds=3, on_round=seen.append)
+    assert seen == [1, 2, 3]
+
+
+@pytest.mark.spec("FIT-8")
+def test_the_loss_of_a_batch_is_the_average_over_its_examples() -> None:
+    """Adding a constant loss to every example adds no gradient, whatever the size of the batch."""
+
+    def shifted(distances: Tensor, answers: Tensor) -> Tensor:
+        return HINGE(distances, answers) + 1
+
+    models: Sequence[CasprModel] = (tiny_model(), tiny_model())
+    train(models[0])
+    train(models[1], objective=shifted)
+    assert weights(models[0]).equal(weights(models[1]))
+
+
+@pytest.mark.spec("FIT-9")
+def test_the_learning_rate_rises_and_falls() -> None:
+    """Of 100 steps, ten go up. Halfway down it is half, and after the last step nothing is left."""
+    assert [rate_at(step, steps=100) for step in (0, 4, 9, 10)] == pytest.approx([0.1, 0.5, 1, 1])
+    assert [rate_at(step, steps=100) for step in (55, 100)] == pytest.approx([0.5, 0])
+
+
+@pytest.mark.spec("FIT-9")
+@pytest.mark.parametrize("steps", [1, 2, 10])
+def test_very_short_training_has_a_learning_rate_too(steps: int) -> None:
+    """No division by zero, and never a step without learning."""
+    assert all(0 < rate_at(step, steps=steps) <= 1 for step in range(steps))

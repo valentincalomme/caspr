@@ -3,6 +3,7 @@
 Spec: specs/model/encoder.md
 """
 
+import math
 from typing import Protocol, override
 
 from torch import Tensor, nn
@@ -24,11 +25,13 @@ class TransformerEncoder(nn.Module):
     def __init__(self, *, size: int, layers: int, heads: int, dropout: float) -> None:
         """Make every layer separately, so that none share weights."""
         super().__init__()
+        self.scale = math.sqrt(size)
         self.layers = nn.ModuleList(_Layer(size=size, heads=heads, dropout=dropout) for _ in range(layers))
         self.norm = nn.LayerNorm(size)
 
     @override
     def forward(self, vectors: Tensor, places: Places) -> Tensor:
+        vectors = vectors * self.scale
         for layer in self.layers:
             vectors = layer(vectors, places)
         encoded: Tensor = self.norm(vectors)
