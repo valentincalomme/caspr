@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Protocol
 
 from caspr.core.requests import Example, PlacedToken, Request
-from caspr.core.tokens import Feature, Token, read_token
+from caspr.core.tokens import Feature, Token
 
 FIELDS = {"role", "token", "polarity", "weight"}
 KNOWN = Path(__file__).parent / "known"
@@ -46,7 +46,7 @@ def read_features(*paths: Path) -> DeclaredFeatures:
     table: dict[Token, tuple[Feature, ...]] = {}
     for path in paths:
         for name, features in tomllib.loads(path.read_text(encoding="utf-8")).items():
-            token = read_token(name)
+            token = Token(name)
             if token in table:
                 msg = f"'{name}' in {path} was already described in another file"
                 raise ValueError(msg)
@@ -135,7 +135,7 @@ def _read_feature(name: str, entry: str | Mapping[str, str | float]) -> Feature:
         raise ValueError(msg)
     return Feature(
         role=Token(role=str(entry["role"])),
-        token=read_token(str(entry["token"])),
+        token=Token(str(entry["token"])),
         polarity=float(entry.get("polarity", 1.0)),
         weight=float(entry.get("weight", 1.0)),
     )

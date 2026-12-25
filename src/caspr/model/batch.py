@@ -161,8 +161,8 @@ def _feature_ids(table: Mapping[Token, int], vocabulary: Vocabulary) -> FeatureI
     features = [(number, feature) for number, members in enumerate(groups.values()) for feature in members]
     return FeatureIds(
         tokens=_numbers(table[feature.token] for _, feature in features),
-        polarities=torch.tensor([feature.polarity for _, feature in features]),
-        weights=torch.tensor([feature.weight for _, feature in features]),
+        polarities=torch.tensor([float(feature.polarity) for _, feature in features]),
+        weights=torch.tensor([float(feature.weight) for _, feature in features]),
         groups=_numbers(number for number, _ in features),
         group_owners=_numbers(table[token] for token, _, _ in groups),
         group_roles=_numbers(role for _, role, _ in groups),

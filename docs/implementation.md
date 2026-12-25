@@ -276,7 +276,7 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 | A trained model couldn't be saved for later use | Asked by Valentin and built: `specs/experiments/saved.md`. Every finished run keeps its model |
 | To see the vector of a token, it had to become a candidate of a made-up request | Asked by Valentin and built: `TokenEmbedder`, `specs/model/embedder.md` |
 | A model trained with features gives other distances if a new request has none, and nothing says so | Open. Whatever is chosen, features stay optional and a prediction always comes out (Valentin) |
-| Tokens and features took long lines of code, which Valentin found ugly | Built as Valentin chose: `Token(language="dutch", features={"similar_to": ...})`, and `Key("language")` to fill in the key once. `specs/core/tokens.md` |
+| Tokens and features took long lines of code, which Valentin found ugly | Built as Valentin chose: `Token(language="dutch")` or `Token("language:dutch")`, one method per common role such as `.similar_to(language="german", weight=0.8)`, a dictionary as the general form, and `Key("language")` to fill in the key once. `specs/core/tokens.md` |
 | `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it, with a maximum depth, see 8.10 |
 
 **Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".

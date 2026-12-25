@@ -6,7 +6,7 @@ A model computes with vectors, so every token has to become one. This page follo
 ```python
 import torch
 
-from caspr.core.tokens import Feature, Token
+from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import default_features
 from caspr.model.embedder import TokenEmbedder
@@ -120,7 +120,7 @@ A token that is new to the model works too. Its vector is partly what all unknow
 klingon, frisian = Token(language="klingon"), Token(language="frisian")
 assert not torch.allclose(embed(klingon), embed(frisian))
 
-described = Token(language="frisian", features={"similar_to": Feature(dutch, weight=0.9)})
+described = Token(language="frisian").similar_to(dutch, weight=0.9)
 assert torch.dist(embed(described), embed(dutch)) < torch.dist(embed(klingon), embed(dutch))
 ```
 
@@ -147,7 +147,7 @@ A feature with polarity 1 pulls a token towards positive. With 0 only the key ha
 ```python
 def distance(polarity: float) -> float:
     positive = Token(sentiment="positive")
-    other = Token(sentiment="other", features=Feature(positive, polarity=polarity))
+    other = Token(sentiment="other").has_property(positive, polarity=polarity)
     embed = random_embedder(positive, other)
     return torch.dist(embed(positive), embed(other)).item()
 

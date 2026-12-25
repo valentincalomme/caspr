@@ -13,10 +13,15 @@ dutch = Token(language="dutch")
 
 assert dutch.key == "language"
 assert dutch.value == "dutch"
-assert str(dutch) == "language:dutch"
 ```
 
-The name of the argument is the key. Printed, a token looks as it does in the thesis: `language:dutch`.
+The name of the argument is the key. A token can also be written as a text, as in the thesis and in files:
+
+<!-- code: tests/usage/test_tokens.py:text -->
+```python
+assert str(dutch) == "language:dutch"
+assert Token("language:dutch") == dutch
+```
 
 For many tokens of one kind, fill in the key once with `Key`:
 
@@ -44,13 +49,13 @@ You don't have to announce a new key or value anywhere. `Token(weather="rain")` 
 
 ## Characters that look like syntax
 
-Any text can be a value, also a colon.
+Any text can be a value, also a colon. In a text the first colon splits, so nothing has to be escaped.
 
 <!-- code: tests/usage/test_tokens.py:colon -->
 ```python
 colon = Token(character=":")
 
-assert str(colon) == "character::"
+assert Token("character::") == colon
 ```
 
 ## Mistakes

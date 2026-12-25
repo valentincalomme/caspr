@@ -10,7 +10,7 @@ from torch import Tensor
 from caspr.core.requests import Input, PlacedToken, Request
 from caspr.core.tokens import Feature, Token
 from caspr.core.vocabulary import Vocabulary
-from caspr.model.batch import make_batch
+from caspr.model.batch import make_batch, token_ids
 
 A, B, C = (Token(letter=name) for name in "abc")
 TASK = Token(task="first_letter")
@@ -134,3 +134,10 @@ def test_every_tensor_moves_along() -> None:
     assert len(before) > 20
     assert [tensor.shape for tensor in before] == [tensor.shape for tensor in after]
     assert {tensor.device.type for tensor in after} == {"meta"}
+
+
+def test_whole_numbers_can_be_a_weight_and_a_polarity() -> None:
+    """Someone who writes 1 means 1.0. Whole numbers alone would give a tensor that can't be multiplied."""
+    token = Token(letter="a").similar_to(letter="b", weight=2, polarity=-1)
+    features = token_ids([[token]], Vocabulary.of([token])).features
+    assert features.weights.dtype == features.polarities.dtype == torch.float32

@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.core.tokens import Feature, Key, Token, read_token
+from caspr.core.tokens import Feature, Key, Token
 
 HAS_PROPERTY = Token(role="has_property")
 GERMANIC = Token(family="germanic")
@@ -17,7 +17,7 @@ GERMANIC = Token(family="germanic")
 def test_a_token_needs_a_key_and_a_value(text: str) -> None:
     """Half a token would silently share its vector with other half tokens."""
     with pytest.raises(ValueError, match="needs a key and a value"):
-        read_token(text)
+        Token(text)
 
 
 @pytest.mark.spec("TOKEN-6")
@@ -26,6 +26,9 @@ def test_a_token_is_one_pair(pairs: dict[str, str]) -> None:
     """The name of the argument is the key. Two of them could be a feature that was put in the wrong place."""
     with pytest.raises(ValueError, match="one key with one value"):
         Token(features=(), **pairs)
+    if pairs:
+        with pytest.raises(ValueError, match="one key with one value"):
+            Token("language:dutch", features=(), **pairs)
 
 
 @pytest.mark.spec("TOKEN-7")
@@ -49,7 +52,7 @@ def test_one_name_is_taken() -> None:
 def test_a_token_reads_back_what_it_writes(key: str, value: str) -> None:
     """Any value survives, also one with colons."""
     token = Key(key)(value)
-    assert read_token(str(token)) == token
+    assert Token(str(token)) == token
 
 
 @pytest.mark.spec("TOKEN-8")
@@ -76,6 +79,51 @@ def test_without_a_dictionary_the_role_is_has_property() -> None:
     token = Token(language="dutch", features=[GERMANIC, part_of])
     assert token.features == (Feature(role=HAS_PROPERTY, token=GERMANIC), part_of)
     assert Token(language="dutch", features=GERMANIC).features == token.features[:1]
+
+
+@pytest.mark.spec("TOKEN-9")
+def test_features_one_by_one() -> None:
+    """Each method adds one, in the same way as the dictionary does. A token can be given in three ways."""
+    german = Token(language="german")
+    line_by_line = (
+        Token(language="dutch")
+        .has_property(family="germanic")
+        .is_a("concept:language")
+        .part_of(family="indo_european")
+        .similar_to(german, weight=0.8, polarity=0.5)
+        .feature("borrows_from", language="french")
+    )
+    assert line_by_line == Token(
+        language="dutch",
+        features={
+            "has_property": GERMANIC,
+            "is_a": "concept:language",
+            "part_of": "family:indo_european",
+            "similar_to": Feature(german, weight=0.8, polarity=0.5),
+            "borrows_from": "language:french",
+        },
+    )
+
+
+@pytest.mark.spec("TOKEN-9")
+def test_adding_a_feature_gives_another_token() -> None:
+    """So a token that is used elsewhere never changes behind your back."""
+    plain = Token(language="dutch")
+    assert plain.has_property(GERMANIC) != plain
+    assert plain.features == ()
+
+
+@pytest.mark.spec("TOKEN-9")
+def test_a_feature_points_to_one_token() -> None:
+    """Not to two, and not to none. A weight is a number here, and a key called "weight" needs a text."""
+    plain = Token(language="dutch")
+    with pytest.raises(ValueError, match="points to one token"):
+        plain.similar_to(GERMANIC, language="german")
+    with pytest.raises(ValueError, match="one key with one value"):
+        plain.similar_to("language:english", language="german")
+    with pytest.raises(ValueError, match="one key with one value"):
+        plain.similar_to()
+    assert plain.has_property("weight:heavy").features[0].token == Token(weight="heavy")
 
 
 def test_features_can_be_replaced() -> None:

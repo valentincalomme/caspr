@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from caspr.core.requests import Example, Request
-from caspr.core.tokens import Feature, Key, Token, read_token
+from caspr.core.tokens import Feature, Key, Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.entailment import NEUTRAL, entailment_request
 from caspr.data.features import (
@@ -38,12 +38,12 @@ A, RUNS = Token(character="a"), entailment_request("a", "an", build=SegmentInput
 
 def feature(role: str, text: str) -> Feature:
     """Write a feature on one line."""
-    return Feature(role=Token(role=role), token=read_token(text))
+    return Feature(role=Token(role=role), token=Token(text))
 
 
 def declared(*pairs: tuple[str, str, str]) -> DeclaredFeatures:
     """A source from (token, role, token), with one feature per token."""
-    return DeclaredFeatures({read_token(token): (feature(role, other),) for token, role, other in pairs})
+    return DeclaredFeatures({Token(token): (feature(role, other),) for token, role, other in pairs})
 
 
 def everything(token: Token) -> Iterator[Token]:
@@ -212,7 +212,7 @@ def test_the_answer_stays_right() -> None:
 
 def properties(source: FeatureSource, text: str) -> dict[str, str]:
     """What a token has as properties, by key."""
-    return {f.token.key: f.token.value for f in source.features(read_token(text)) if f.role.value == "has_property"}
+    return {f.token.key: f.token.value for f in source.features(Token(text)) if f.role.value == "has_property"}
 
 
 @pytest.mark.spec("FEATURES-12")

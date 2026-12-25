@@ -9,14 +9,14 @@ from hypothesis import strategies as st
 from torch import Tensor
 
 from caspr.core.requests import Input, PlacedToken, Request
-from caspr.core.tokens import Feature, Key, Token, read_token
+from caspr.core.tokens import Feature, Key, Token
 from caspr.core.vocabulary import Symbol, Vocabulary
 from caspr.model.batch import TokenIds, make_batch
 from caspr.model.identity import IdentityMerge
 from caspr.model.merge import GatedMerge, LearnedGates
 
 SIZE = 16
-GERMAN, ENGLISH, LATIN = (read_token(text) for text in ("language:german", "language:english", "script:latin"))
+GERMAN, ENGLISH, LATIN = (Token(text) for text in ("language:german", "language:english", "script:latin"))
 GERMANIC, INDO_EUROPEAN = Token(family="germanic"), Token(family="indo_european")
 
 

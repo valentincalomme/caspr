@@ -3,7 +3,7 @@
 # --8<-- [start:imports]
 import torch
 
-from caspr.core.tokens import Feature, Token
+from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import default_features
 from caspr.model.embedder import TokenEmbedder
@@ -85,7 +85,7 @@ def test_a_token_with_and_without_features() -> None:
     klingon, frisian = Token(language="klingon"), Token(language="frisian")
     assert not torch.allclose(embed(klingon), embed(frisian))
 
-    described = Token(language="frisian", features={"similar_to": Feature(dutch, weight=0.9)})
+    described = Token(language="frisian").similar_to(dutch, weight=0.9)
     assert torch.dist(embed(described), embed(dutch)) < torch.dist(embed(klingon), embed(dutch))
     # --8<-- [end:new]
 
@@ -109,7 +109,7 @@ def test_a_polarity_turns_a_feature_around() -> None:
     # --8<-- [start:polarity]
     def distance(polarity: float) -> float:
         positive = Token(sentiment="positive")
-        other = Token(sentiment="other", features=Feature(positive, polarity=polarity))
+        other = Token(sentiment="other").has_property(positive, polarity=polarity)
         embed = random_embedder(positive, other)
         return torch.dist(embed(positive), embed(other)).item()
 

@@ -22,8 +22,11 @@ def test_create_a_token() -> None:
 
     assert dutch.key == "language"
     assert dutch.value == "dutch"
-    assert str(dutch) == "language:dutch"
     # --8<-- [end:create]
+    # --8<-- [start:text]
+    assert str(dutch) == "language:dutch"
+    assert Token("language:dutch") == dutch
+    # --8<-- [end:text]
 
 
 def test_fill_in_the_key_once() -> None:
@@ -50,7 +53,7 @@ def test_any_text_can_be_a_value() -> None:
     # --8<-- [start:colon]
     colon = Token(character=":")
 
-    assert str(colon) == "character::"
+    assert Token("character::") == colon
     # --8<-- [end:colon]
 
 
@@ -67,7 +70,7 @@ def test_a_token_needs_a_key_and_a_value() -> None:
 def test_add_a_feature() -> None:
     """A feature is a role and another token."""
     # --8<-- [start:feature]
-    dutch = Token(language="dutch", features={"has_property": Token(family="germanic")})
+    dutch = Token(language="dutch").has_property(family="germanic")
 
     [germanic] = dutch.features
     assert germanic.role == Token(role="has_property")
@@ -76,30 +79,35 @@ def test_add_a_feature() -> None:
 
 
 def test_several_features() -> None:
-    """A list for more than one, and nothing but the tokens if they are all properties."""
+    """One on each line, or all of them in a dictionary."""
     # --8<-- [start:several]
-    family, script, language = Key("family"), Key("script"), Key("language")
-    dutch = language(
-        "dutch",
-        features={"has_property": [family("germanic"), script("latin")], "similar_to": language("german")},
+    dutch = (
+        Token(language="dutch")
+        .has_property(family="germanic")
+        .has_property(script="latin")
+        .similar_to(language="german")
+        .feature("borrows_from", language="french")
     )
     # --8<-- [end:several]
-    # --8<-- [start:short]
-    properties = [family("germanic"), script("latin")]
+    # --8<-- [start:dictionary]
+    same = Token(
+        language="dutch",
+        features={
+            "has_property": ["family:germanic", "script:latin"],
+            "similar_to": "language:german",
+            "borrows_from": "language:french",
+        },
+    )
 
-    assert language("dutch", features=properties) == language("dutch", features={"has_property": properties})
-    # --8<-- [end:short]
-    assert [str(feature.role) for feature in dutch.features] == [
-        "role:has_property",
-        "role:has_property",
-        "role:similar_to",
-    ]
+    assert same == dutch
+    # --8<-- [end:dictionary]
 
 
 def test_features_make_another_token() -> None:
     """The features belong to the token, so they count when two tokens are compared."""
     # --8<-- [start:equality]
-    plain, described = Token(language="dutch"), Token(language="dutch", features=Token(family="germanic"))
+    plain = Token(language="dutch")
+    described = plain.has_property(family="germanic")
 
     assert described != plain
     assert str(described) == str(plain)
@@ -109,15 +117,10 @@ def test_features_make_another_token() -> None:
 def test_say_how_much_something_holds() -> None:
     """The weight compares features, and the polarity turns one around."""
     # --8<-- [start:weight]
-    language = Key("language")
-    dutch = language(
-        "dutch",
-        features={"similar_to": [Feature(language("german"), weight=0.8), Feature(language("english"), weight=0.5)]},
-    )
+    dutch = Token(language="dutch").similar_to(language="german", weight=0.8).similar_to(language="english", weight=0.5)
     # --8<-- [end:weight]
     # --8<-- [start:polarity]
-    sentiment = Key("sentiment")
-    negative = sentiment("negative", features=Feature(sentiment("positive"), polarity=-1))
+    negative = Token(sentiment="negative").has_property(sentiment="positive", polarity=-1)
     # --8<-- [end:polarity]
     assert [feature.weight for feature in dutch.features] == [0.8, 0.5]
     assert negative.features[0].polarity == -1
@@ -126,8 +129,8 @@ def test_say_how_much_something_holds() -> None:
 def test_features_have_features() -> None:
     """Dutch is Germanic, and Germanic is part of Indo-European."""
     # --8<-- [start:nested]
-    germanic = Token(family="germanic", features={"part_of": Token(family="indo_european")})
-    dutch = Token(language="dutch", features=germanic)
+    germanic = Token(family="germanic").part_of(family="indo_european")
+    dutch = Token(language="dutch").has_property(germanic)
 
     assert dutch.features[0].token.features[0].token == Token(family="indo_european")
     # --8<-- [end:nested]

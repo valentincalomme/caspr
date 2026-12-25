@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.core.tokens import Feature, Token, read_token
+from caspr.core.tokens import Feature, Token
 from caspr.core.vocabulary import ROWS, Symbol, Vocabulary, symbols_of, unknown_symbol
 
 DUTCH = Token(language="dutch")
@@ -56,7 +56,7 @@ def row(number: int) -> int:
 def test_every_key_has_a_row_for_what_is_unknown() -> None:
     """A new language is not the same kind of thing as a new letter."""
     vocabulary = Vocabulary.of([DUTCH, Token(character="a")])
-    rows = {row(vocabulary.value(read_token(new))) for new in ("language:german", "language:french")}
+    rows = {row(vocabulary.value(Token(new))) for new in ("language:german", "language:french")}
     assert rows == {list(vocabulary).index(unknown_symbol("language"))}
     assert row(vocabulary.value(Token(character="b"))) == list(vocabulary).index(unknown_symbol("character"))
     assert vocabulary.knows(DUTCH)

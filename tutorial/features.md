@@ -4,40 +4,52 @@ A **feature** links a token to another token. The **role** says how the two are 
 
 <!-- code: tests/usage/test_tokens.py:feature -->
 ```python
-dutch = Token(language="dutch", features={"has_property": Token(family="germanic")})
+dutch = Token(language="dutch").has_property(family="germanic")
 
 [germanic] = dutch.features
 assert germanic.role == Token(role="has_property")
 assert germanic.token == Token(family="germanic")
 ```
 
-Read it as: Dutch has the property of being Germanic. The dictionary goes from the role to what it points to. The role becomes a token as well, always with the key `role`.
+Read it as: Dutch has the property of being Germanic. The role is a token as well, always with the key `role`.
 
-A role can point to several tokens, and a token can have several roles:
+Add as many as you like. `has_property`, `is_a`, `part_of` and `similar_to` have a method of their own, and `feature` takes any other role:
 
 <!-- code: tests/usage/test_tokens.py:several -->
 ```python
-family, script, language = Key("family"), Key("script"), Key("language")
-dutch = language(
-    "dutch",
-    features={"has_property": [family("germanic"), script("latin")], "similar_to": language("german")},
+dutch = (
+    Token(language="dutch")
+    .has_property(family="germanic")
+    .has_property(script="latin")
+    .similar_to(language="german")
+    .feature("borrows_from", language="french")
 )
 ```
 
-If everything is a property, leave the dictionary out:
+Every method returns a new token, and leaves the old one as it was. What a feature points to can be a key with its value, as here, or a text such as `"language:german"`, or a token that you already have.
 
-<!-- code: tests/usage/test_tokens.py:short -->
+The general way is a dictionary from roles to tokens. It gives the same token:
+
+<!-- code: tests/usage/test_tokens.py:dictionary -->
 ```python
-properties = [family("germanic"), script("latin")]
+same = Token(
+    language="dutch",
+    features={
+        "has_property": ["family:germanic", "script:latin"],
+        "similar_to": "language:german",
+        "borrows_from": "language:french",
+    },
+)
 
-assert language("dutch", features=properties) == language("dutch", features={"has_property": properties})
+assert same == dutch
 ```
 
 Features are part of the token. Dutch with a feature is not equal to Dutch without one, although both are written in the same way.
 
 <!-- code: tests/usage/test_tokens.py:equality -->
 ```python
-plain, described = Token(language="dutch"), Token(language="dutch", features=Token(family="germanic"))
+plain = Token(language="dutch")
+described = plain.has_property(family="germanic")
 
 assert described != plain
 assert str(described) == str(plain)
@@ -45,15 +57,11 @@ assert str(described) == str(plain)
 
 ## Weight
 
-A weight says how much a feature counts, compared with the others of its group. A group is all features with the same role and the same key. To give a weight, wrap the token in `Feature`. Here Dutch is more similar to German than to English:
+A weight says how much a feature counts, compared with the others of its group. A group is all features with the same role and the same key. Here Dutch is more similar to German than to English:
 
 <!-- code: tests/usage/test_tokens.py:weight -->
 ```python
-language = Key("language")
-dutch = language(
-    "dutch",
-    features={"similar_to": [Feature(language("german"), weight=0.8), Feature(language("english"), weight=0.5)]},
-)
+dutch = Token(language="dutch").similar_to(language="german", weight=0.8).similar_to(language="english", weight=0.5)
 ```
 
 The vector of this group is a weighted average: (0.8 × German + 0.5 × English) / 1.3. So a weight has no effect on a feature that is alone in its group.
@@ -64,11 +72,10 @@ A polarity between -1 and 1 says whether something holds or its opposite does. N
 
 <!-- code: tests/usage/test_tokens.py:polarity -->
 ```python
-sentiment = Key("sentiment")
-negative = sentiment("negative", features=Feature(sentiment("positive"), polarity=-1))
+negative = Token(sentiment="negative").has_property(sentiment="positive", polarity=-1)
 ```
 
-Weight and polarity are 1 unless you say otherwise.
+Weight and polarity are 1 unless you say otherwise. In a dictionary, wrap the token in `Feature` to set them: `Feature(Token(language="german"), weight=0.8)`.
 
 ## Features of features
 
@@ -76,8 +83,8 @@ A feature points to a token, and that token can have features too.
 
 <!-- code: tests/usage/test_tokens.py:nested -->
 ```python
-germanic = Token(family="germanic", features={"part_of": Token(family="indo_european")})
-dutch = Token(language="dutch", features=germanic)
+germanic = Token(family="germanic").part_of(family="indo_european")
+dutch = Token(language="dutch").has_property(germanic)
 
 assert dutch.features[0].token.features[0].token == Token(family="indo_european")
 ```

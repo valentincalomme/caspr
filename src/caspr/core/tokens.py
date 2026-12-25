@@ -8,7 +8,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import KW_ONLY, dataclass, field, replace
 from typing import override
 
-type Said = Token | Feature | Sequence[Token | Feature]
+type Said = Token | str | Feature | Sequence[Token | str | Feature]
 type Features = Mapping[str, Said] | Said
 
 
@@ -20,12 +20,18 @@ class Token:
     value: str
     features: tuple[Feature, ...]
 
-    def __init__(self, /, *, features: Features = (), **pair: str) -> None:
-        """Take one key with its value, such as `Token(language="dutch")`.
+    def __init__(self, text: str | None = None, /, *, features: Features = (), **pair: str) -> None:
+        """Take one key with its value, as `Token(language="dutch")` or as `Token("language:dutch")`.
 
+        In a text the first colon splits, so a value can hold colons. A token in the features can be a text too.
         Features are a dictionary from roles to tokens. Without a dictionary the role is `has_property`. Only a feature
-        with a polarity or a weight needs `Feature`.
+        with a polarity or a weight needs `Feature`. The methods below add features one by one.
         """
+        if text is not None and not pair:
+            key, _, value = text.partition(":")
+            pair = {key: value}
+        elif text is not None:
+            pair = {"a text": text, **pair}  # two tokens in one, which is refused below
         if len(pair) != 1:
             msg = f'a token is one key with one value, such as Token(language="dutch"), got {pair}'
             raise ValueError(msg)
@@ -40,6 +46,44 @@ class Token:
     def with_features(self, features: Features) -> Token:
         """Return the same token with these features, in place of those it had."""
         return Key(self.key)(self.value, features=features)
+
+    def feature(
+        self, role: str, token: Token | str | None = None, /, *, polarity: float = 1, weight: float = 1, **pair: str
+    ) -> Token:
+        """Return this token with one more feature. What it points to is a token, a text, or a key with its value.
+
+        A key called `polarity` or `weight` needs one of the first two.
+        """
+        if isinstance(token, Token) and pair:
+            msg = f"a feature points to one token, got '{token}' and {pair}"
+            raise ValueError(msg)
+        target = token if isinstance(token, Token) else Token(token, **pair)
+        added = Feature(target, role=Token(role=role), polarity=polarity, weight=weight)
+        return self.with_features((*self.features, added))
+
+    def has_property(
+        self, token: Token | str | None = None, /, *, polarity: float = 1, weight: float = 1, **pair: str
+    ) -> Token:
+        """Say what holds for this token."""
+        return self.feature("has_property", token, polarity=polarity, weight=weight, **pair)
+
+    def is_a(
+        self, token: Token | str | None = None, /, *, polarity: float = 1, weight: float = 1, **pair: str
+    ) -> Token:
+        """Say what kind of thing this is."""
+        return self.feature("is_a", token, polarity=polarity, weight=weight, **pair)
+
+    def part_of(
+        self, token: Token | str | None = None, /, *, polarity: float = 1, weight: float = 1, **pair: str
+    ) -> Token:
+        """Say what this belongs to."""
+        return self.feature("part_of", token, polarity=polarity, weight=weight, **pair)
+
+    def similar_to(
+        self, token: Token | str | None = None, /, *, polarity: float = 1, weight: float = 1, **pair: str
+    ) -> Token:
+        """Say what this is like. The weight says how much, compared with other similar things."""
+        return self.feature("similar_to", token, polarity=polarity, weight=weight, **pair)
 
     @override
     def __str__(self) -> str:
@@ -87,19 +131,13 @@ class Feature:
             raise ValueError(msg)
 
 
-def read_token(text: str) -> Token:
-    """Read a token as it is written in the thesis and in files, such as `language:dutch`."""
-    key, _, value = text.partition(":")
-    return Key(key)(value)
-
-
 def _read(features: Features) -> Iterator[Feature]:
     """Go through the features one by one, each with its role."""
     if isinstance(features, Mapping):
         for name, said in features.items():
             yield from (replace(feature, role=Token(role=name)) for feature in _read(said))
-    elif isinstance(features, Token):
-        yield Feature(features)
+    elif isinstance(features, Token | str):
+        yield Feature(Token(features) if isinstance(features, str) else features)
     elif isinstance(features, Feature):
         yield features
     else:
