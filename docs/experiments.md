@@ -36,6 +36,7 @@ Same model size, tasks and data, at several training-set sizes. The claim holds 
 - the same effect through one general mechanism, instead of attention built for NLI
 - in more than one language, and for more than one kind of feature
 - a check per relation: their model got worse on synonyms (99.7 to 92.1) while it improved on every other category
+- what happens in a small model trained from scratch, without pretrained word vectors
 
 **Our merge against R-GCN (Settled).** Part of RQ1: which parts are responsible? The same model on the same tasks, once with our merge and once with R-GCN (one matrix per kind of relation). Everything else stays equal. Report accuracy, number of parameters and training time, for small and large training sets, with at least five seeds.
 - **Rule, fixed beforehand:** at equal performance we keep our merge. If R-GCN is clearly better, we switch.
@@ -46,7 +47,6 @@ Same model size, tasks and data, at several training-set sizes. The claim holds 
 **Control: shuffled features.** Give each word, label or language the features of another one, consistently. If shuffled features help as much as the real ones, the model only uses them as an extra name. Scholivet et al. (2019) found this partly happens: a language's features gave it away in 95% of cases, and they beat a plain language label by less than one point.
 
 **Watch negation.** "A dog" entails "an animal", but "no animal" entails "no dog". Balaur improved on the first kind (65.5 to 76.9) and scored near zero on the second, as did its baseline. MoNLI (Geiger et al., 2020, not checked yet) tests exactly this. Report both kinds separately.
-- what happens in a small model trained from scratch, without pretrained word vectors
 
 ### B. Do signals help each other?
 - Conditions: each task or language alone, all together, and all but one. "All but one" shows who helps whom without running every pair.
@@ -351,10 +351,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 
 ## 7. Decide next
 
-1. Which graphics card, and how fast: run `caspr.experiments.speed` on the laptop.
-2. Licences of SIB-200 and Breaking NLI.
-3. The second task for RQ1, next to NLI. Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features.
-4. A one-page protocol for A. The others reuse its setup.
+See `docs/status.md`: what comes next, and the open questions.
 
 ## 8. Design checks (Settled as part of the paper and the code)
 
