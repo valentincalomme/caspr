@@ -98,3 +98,19 @@ Lightning or a plain loop is **Open**. If Lightning:
 ## 6. Decide at repo start
 
 Python version, Lightning or a plain loop, experiment tracking, tooling. Keep CI to lint, types and tests.
+
+## 7. What we take from the old code (Settled, 25 December 2026)
+
+The old code is on the `legacy` branch. Its structure went in the right direction, but its model code implements an earlier design, so that is not reused.
+
+| What | When | What changes |
+|---|---|---|
+| `LICENSE` | Done | Nothing. Whether it covers the paper text is open |
+| Automatic checks | Citation check: done. Lint, types and tests: with the first real code | One Linux job |
+| Ruff, mypy, pytest, pre-commit, `pyproject.toml` | With the first real code | Trimmed. `design_checks/`, `pilot/` and `slides/` are excluded |
+| Property tests for tokens (`tests/strategies/token.py`, `tests/unit/token.py`) | Stage 1 | Add weight, start and end. The role becomes a token |
+| Import rules (`.importlinter`, only in the history of `legacy`, commit 7d5c7a2) | With `caspr/core` | Rewritten to enforce "no torch in core" |
+| `Sampler` | When several tasks are trained together | Minimum share per task, and a state that can be saved |
+| Ideas for signal tasks (`docs/tasks.md`, only in the history of `legacy`, commit 2f8acbe) | When choosing signal tasks | Nothing chosen yet |
+
+Not carried over: the documentation site.

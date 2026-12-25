@@ -1,0 +1,14 @@
+name: paper
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  citations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check sources, figures and punctuation
+        run: python3 paper/check_citations.py
