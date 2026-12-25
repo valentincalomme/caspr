@@ -54,7 +54,7 @@ Same model size, tasks and data, at several training-set sizes. The claim holds 
 - Expect losses. Training on all tasks at once was almost always worse than combining tasks in pairs in Weller et al. (2022), with pretrained encoders. They do not compare with single-task training. UniST lost less than one point per task.
 - **Little data may make sharing harder, not easier.** Standley et al. (2020) found that tasks gained less from joint training with little data, and that small networks benefited less than large ones. CASPr has both. This is vision, so it is a warning and not a prediction, but it makes B a real test.
 - **Mixing is adaptive (Settled).** It follows how often the answers on a fixed set of held-out examples change, see 8.19. Compare it with equal sampling and sampling by size, on speed and on the final score of every task. The assumption to test: it only makes training faster, and no task gets worse.
-- **Watch the sampling.** In the same paper, uniform sampling over all tasks scored 63.2 on average, sampling by dataset size 73.3. Uniform sampling is our starting point, so test at least one alternative before blaming the sharing. T5 found the same: tasks mixed equally 76.1 on GLUE, mixed by softened size 81.9, separately tuned 83.3. Two independent results, so treat uniform as a baseline, not as the default.
+- **Watch the sampling.** In the same paper, uniform sampling over all tasks scored 63.2 on average, sampling by dataset size 73.3. So don't blame the sharing before the mix has been varied. T5 found the same: tasks mixed equally 76.1 on GLUE, mixed by softened size 81.9, separately tuned 83.3. Two independent results, so treat uniform as a baseline, not as the default.
 - **Features as output, not only as input.** Caruana (1997) found that a feature can help more as an extra thing to predict than as an extra input. We can do both with the same tokens. Idea: in one run, let the model predict some features instead of receiving them.
 - **Order matters too.** decaNLP tried several orders. Easy tasks first was worst (499.6), all together 562.7, one hard task first best (571.7). So don't start with word pairs alone and add NLI later without comparing. In BabyLM, curriculum learning was the most popular method and gave no consistent gain.
 - **More languages can hurt.** In XLM-R, average XNLI fell from 71.8 to 67.7 between 7 and 100 languages at the same model size. We use few languages, but our models are far smaller. Vary the number of languages in one run.
@@ -342,6 +342,7 @@ On a processor without a graphics card, so short: a model of 1.0M parameters, ch
 2. Licences of SIB-200 and Breaking NLI.
 3. The second task for RQ1, next to NLI. Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features.
 4. A one-page protocol for A. The others reuse its setup.
+5. How to keep the adaptive mix from blurring B, and what it may look at in C. Options in the implementation doc, 7.3.
 
 ## 8. Design checks (Settled as part of the paper and the code)
 

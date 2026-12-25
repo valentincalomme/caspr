@@ -10,7 +10,7 @@ What the cited papers say, and what it means for CASPr. Last updated 22 December
 2. **They help by relating new to known.** In MAD-G, declared features stop helping when no related language was in training. In CASPr, a new token whose features are all unfamiliar should not be expected to work. (C)
 3. **Not every feature helps.** Chen et al. got nothing extra from 15 relations over 5, and got worse on synonyms. Sennrich and Haddow found that overlapping features don't add up. Test features separately. (A)
 4. **Where knowledge enters matters.** In Chen et al., most of the gain came from one of three places. If A shows no gain, the entry point may be the cause, not the features.
-5. **Uniform sampling hurts in two independent studies.** Weller et al.: 63.2 uniform, 73.3 by size. T5: 76.1 equal, 81.9 by softened size. Our starting point is uniform. (B)
+5. **Uniform sampling hurts in two independent studies.** Weller et al.: 63.2 uniform, 73.3 by size. T5: 76.1 equal, 81.9 by softened size. We mix adaptively and keep uniform as a baseline. (B)
 6. **Sharing can be cheap.** UniST loses less than one point per task when trained jointly. (B)
 7. **Tuning only label vectors costs about five to six points** against full tuning. Keeping them near their starting point helps. Idea: keep tuned tokens near the position their features give them. (C)
 8. **Replacing entities by realistic names is not free.** F1 drops from 89.5 to 61.5 on real text. In Sadani and Kumar: 96.0 on original text, 65.6 with generated names, 0.0 with markers. (E)

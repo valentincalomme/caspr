@@ -44,7 +44,10 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | SICK or MultiNLI as main training set? | Depends on the pilot | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
-| Lightning or a plain loop, Python version, experiment tracking | At the start of the real code | Implementation |
+| Lightning and MLflow? | Proposal: both, each in one folder. Valentin leans towards them | Implementation |
+| Python version, form of the experiment files, what 100% coverage covers | Proposals in `docs/implementation.md`, section 6 | Implementation |
+| Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 7 | Implementation |
+| How does the adaptive mix affect B and C? | Options in `docs/implementation.md`, section 7.3 | Experiments B and C |
 
 ## Known limits of what we have
 - The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.
