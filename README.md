@@ -26,3 +26,7 @@ uv run --with torch design_checks/groups.py                       # one design c
 python paper/check_citations.py                                   # sources, figures and punctuation of the paper
 paper/build.sh 3-caspr                                            # a PDF of one section
 ```
+
+## License
+
+MIT, for everything in this repository: the code and the text of the thesis. See `LICENSE`.
