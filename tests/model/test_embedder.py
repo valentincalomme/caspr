@@ -47,6 +47,16 @@ def test_many_tokens_at_once(merge: GatedMerge) -> None:
     assert torch.allclose(embed.embed_all(tokens), torch.stack([embed(token) for token in tokens]))
 
 
+@pytest.mark.spec("EMBEDDER-4")
+def test_a_new_token_gives_a_vector_too(merge: GatedMerge) -> None:
+    """What is known about it makes a difference, also if the token itself is new."""
+    embed = TokenEmbedder(merge=merge, vocabulary=VOCABULARY)
+    frisian, described = Token.of("language:frisian"), Token.of("language:frisian", GERMANIC)
+    assert torch.equal(embed(frisian), embed(Token.of("language:klingon")))
+    assert not torch.allclose(embed(frisian), embed(described))
+    assert not torch.allclose(embed(described), embed(DUTCH))
+
+
 def test_any_merge_fits() -> None:
     """Also one that is only a function, without weights."""
 

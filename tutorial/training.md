@@ -21,6 +21,7 @@ The examples are the same ten pairs as on the previous page.
 - **`objective`** says how wrong an answer is. `RankingHinge` gives no loss once the right candidate is nearer than every other by the margin. With a margin of 0.2 and the right one at 0.9, a wrong one at 1.0 still gives a loss of 0.1, and one at 1.1 or further gives none.
 - **`course`** decides which examples are in which batch. `RoundsByLength` uses every example once per round.
 - **`rules`** decide when to stop. The number of rounds always ends training as well.
+- **`settings`** has the numbers, such as the learning rate. `unknown_share` is one of them: in every step, 2% of the values in the input are made unknown. This way the model learns what to do with something new. Set it to 0 to leave that out.
 
 ## Run it
 

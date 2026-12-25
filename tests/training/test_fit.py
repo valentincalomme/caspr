@@ -61,6 +61,35 @@ def train(  # noqa: PLR0913, everything that a test changes
     ).run(on_round=on_round, checkpoint=checkpoint)
 
 
+@pytest.mark.spec("FIT-15")
+def test_the_unknown_symbol_is_learned() -> None:
+    """Without hidden values it never occurs, so it gets no gradient. Weight decay is off, so then nothing moves it."""
+
+    def moved(share: float) -> bool:
+        model = tiny_model()
+        before = model.merge.embedding.weight[VOCABULARY.unknown].detach().clone()  # type: ignore[attr-defined]
+        Training(
+            model=model,
+            examples=EXAMPLES,
+            vocabulary=VOCABULARY,
+            objective=HINGE,
+            course=RoundsByLength(LENGTHS, batch_size=4, seed=0),
+            rules=[],
+            settings=FitSettings(rounds=5, seed=0, learning_rate=1e-3, weight_decay=0.0, unknown_share=share),
+        ).run()
+        return not torch.equal(before, model.merge.embedding.weight[VOCABULARY.unknown])  # type: ignore[attr-defined]
+
+    assert moved(0.2)
+    assert not moved(0.0)
+
+
+@pytest.mark.parametrize("share", [-0.1, 1.0])
+def test_a_share_that_is_not_one_is_refused(share: float) -> None:
+    """With everything unknown, nothing could be learned from the text."""
+    with pytest.raises(ValueError, match="at least 0 and below 1"):
+        FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.0, unknown_share=share)
+
+
 def two_tasks() -> Course:
     """The ten pairs as two tasks, of which the first has two examples that are only watched."""
     tasks = [TaskExamples(name="first", count=6, watched=2), TaskExamples(name="second", count=4)]

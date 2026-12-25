@@ -97,6 +97,7 @@ class TrainingSettings:
     weight_decay: float
     margin: float
     look_every: int
+    unknown_share: float  # of the tokens in an input, whose value is made unknown
 
 
 @dataclass(frozen=True, kw_only=True)

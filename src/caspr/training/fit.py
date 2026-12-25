@@ -15,7 +15,7 @@ from torch import Tensor
 
 from caspr.core.requests import Example
 from caspr.core.vocabulary import Vocabulary
-from caspr.model.batch import Batch, make_batch
+from caspr.model.batch import Batch, make_batch, with_unknown_values
 from caspr.model.caspr import CasprModel
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import Objective
@@ -60,6 +60,13 @@ class FitSettings:
     learning_rate: float
     weight_decay: float
     clip: float = 1.0
+    unknown_share: float = 0.02  # of the tokens in an input, whose value is made unknown, so that "unknown" is learned
+
+    def __post_init__(self) -> None:
+        """Refuse a share that isn't one."""
+        if not 0 <= self.unknown_share < 1:
+            msg = f"the share of unknown values is at least 0 and below 1, got {self.unknown_share}"
+            raise ValueError(msg)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -200,9 +207,10 @@ class Training:
         share = rate_at(progress.steps, steps=settings.rounds * self.course.steps)
         for group in self._optimizer.param_groups:
             group["lr"] = settings.learning_rate * share
+        batch = with_unknown_values(lesson.batch, share=settings.unknown_share, unknown=self.vocabulary.unknown)
         self._optimizer.zero_grad()
         with self._half:
-            loss = self.objective(self.model(lesson.batch), lesson.answers).mean()
+            loss = self.objective(self.model(batch), lesson.answers).mean()
         self._scaler.scale(loss).backward()
         self._scaler.unscale_(self._optimizer)  # before clipping, which looks at the real size
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), settings.clip)

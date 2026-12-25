@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 
 from caspr.core.requests import Example, Request
 from caspr.core.tokens import Feature, Token
-from caspr.core.vocabulary import UNKNOWN, Vocabulary
+from caspr.core.vocabulary import Vocabulary
 from caspr.data.entailment import NEUTRAL, entailment_request
 from caspr.data.features import (
     KNOWN,
@@ -259,12 +259,12 @@ def test_a_character_that_is_new_in_the_test_set() -> None:
     declare = Declare(source=source, levels=1)
     training = declare.request(RUNS)
     test = declare.request(entailment_request("\u00e9", "a", build=SegmentInput()))
-    unknown = Token(key="character", value=UNKNOWN)
-    with pytest.raises(KeyError):
-        Vocabulary.of([unknown, *training.tokens()]).key(test.input.tokens[0].token.features[-2].token)
-    vocabulary = Vocabulary.of([unknown, *training.tokens(), *source.tokens()])
+    accent = next(f.token for f in test.input.tokens[0].token.features if f.token.key == "accent")
+    without = Vocabulary.of(training.tokens())
+    assert without.value(accent) == without.unknown
+    vocabulary = Vocabulary.of([*training.tokens(), *source.tokens()])
     new = [given for token in test.tokens() for given in (token, *everything(token))]
-    assert all(vocabulary.key(token) >= 0 and vocabulary.value(token) >= 0 for token in new)
+    assert vocabulary.unknown not in {number(token) for token in new for number in (vocabulary.key, vocabulary.value)}
 
 
 @pytest.mark.spec("FEATURES-17")

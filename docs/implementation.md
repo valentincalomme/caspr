@@ -281,16 +281,19 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 
 **Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
 
-### 8.9 Conflict: the vocabulary is not infinite (Open)
+### 8.9 New symbols: one unknown value that is learned (Settled, 25 December 2026)
 
-Valentin, 25 December 2026: "We work in an infinite vocabulary world." The code does not do that yet. Embeddings are rows of a table, and the table gets its size when the model is built. A key, value or role that was not in the vocabulary then is an error, also if it has features. There is one exception: an unknown value shares one vector with all other unknown values under its key, if that was declared (VOCABULARY-5). Experiment C, adding something new, needs an answer as well.
+Valentin: "if something is unknown, its value is initialized as a special "unknown" value which is learned. And then, that value has its own slot in the embedding table."
 
-| Option | Gain | Cost |
-|---|---|---|
-| Add a row to the table when a new symbol comes up | Every symbol has a vector of its own, which can be trained. If the random start is made from the name, the same symbol always starts the same | The new row means nothing until it is trained, and the table and the optimizer have to grow |
-| Compute the row from the name, for example with a hash | Truly infinite, and the model stays the same | Two names can collide or be similar by chance, and the row means nothing by itself |
-| One shared "unknown" vector for every value that is new, next to its key and features | Always a prediction, and it is almost what VOCABULARY-5 does now | Two new values with the same features get the same vector. New keys and roles need the same |
-| No row: a new value has a value half of zeros, and only its key and features count | Fits the claim: what is known carries the new token | Two new values with the same features get the same vector |
+**Built:** one unknown symbol is always in the table (VOCABULARY-6). A new value gets it, next to its own key and features. So there is always a prediction.
+
+**Filled in by Claude, and easy to change:**
+- **There is one unknown symbol for all keys.** The key half says what kind of thing is unknown.
+- **A new key or role gets the same symbol,** because both are looked up in the same table.
+- **It is learned by hiding.** In every step, 2% of the tokens in the inputs, with their features, get the unknown value (FIT-15). Their keys and features stay, so the model learns to rely on those. The share is `training.unknown_share` in an experiment. The 2% is a guess and was never tested.
+- **Tasks, candidates and right answers are never hidden.** Two hidden candidates without features would be equal, and could not be learned.
+
+**Open:** does something new get a slot of its own later, when training goes on, starting as a copy of the unknown one? The sentence above can be read that way. For predicting it makes no difference. It belongs to adding something new (experiment C, issue 30).
 
 ### 8.10 Recursive embedding, and what ends a loop (Open)
 

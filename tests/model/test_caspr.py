@@ -105,6 +105,16 @@ def test_leaving_out_the_nearest_gives_the_next() -> None:
     assert predictor.predict(request_with(third, nearest)).answer == nearest
 
 
+@pytest.mark.spec("PREDICTOR-4")
+def test_a_request_can_be_all_new() -> None:
+    """There is always a prediction. A task, a character and a candidate that the model never saw."""
+    new = Input(tokens=(PlacedToken(token=Token.of("character:\u00df"), start=0, end=1),))
+    task = PlacedToken(token=Token.of("task:new"), start=0, end=1)
+    request = Request(input=new, task=task, candidates=(A, Token.of("weather:rain")))
+    prediction = Predictor(model=random_model(), vocabulary=VOCABULARY).predict(request)
+    assert prediction.answer in request.candidates
+
+
 @pytest.mark.spec("PREDICTOR-5")
 def test_many_requests_are_answered_as_one_by_one() -> None:
     """Whatever is in the same batch, a request gets its own candidates and its own distances."""

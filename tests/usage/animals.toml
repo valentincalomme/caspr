@@ -25,6 +25,7 @@ batch_size = 4
 learning_rate = 1e-3
 weight_decay = 0.05
 margin = 0.2
+unknown_share = 0.02    # of the tokens in an input, whose value is made unknown, so that "unknown" is learned
 look_every = 1
 
 [[stop]]

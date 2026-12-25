@@ -16,7 +16,7 @@ def test_the_same_word_under_another_key_is_another_symbol() -> None:
     nationality = Token.of("nationality:dutch")
     vocabulary = Vocabulary.of([DUTCH, nationality])
     assert vocabulary.value(DUTCH) != vocabulary.value(nationality)
-    assert len(vocabulary) == 4
+    assert len(vocabulary) == 5  # with the unknown one
 
 
 @pytest.mark.spec("VOCABULARY-2")
@@ -47,11 +47,23 @@ def test_features_of_features_are_included() -> None:
     assert len(numbers) == 5
 
 
-@pytest.mark.spec("VOCABULARY-5")
-def test_an_unknown_value_falls_back_only_where_that_was_declared() -> None:
-    """New characters are normal in a text. A new label without a vector is a mistake."""
-    unknown = Token(key="character", value=UNKNOWN)
-    vocabulary = Vocabulary.of([DUTCH, Token.of("character:a"), unknown])
-    assert vocabulary.value(Token.of("character:é")) == vocabulary.value(unknown)
-    with pytest.raises(KeyError, match="'language:german' is not in the vocabulary"):
-        vocabulary.value(Token.of("language:german"))
+@pytest.mark.spec("VOCABULARY-6")
+@pytest.mark.parametrize("new", ["language:german", "weather:rain", "role:sounds_like"])
+def test_something_new_is_never_an_error(new: str) -> None:
+    """A new value, a new key with a new value, and a new role all use the one place that is always there."""
+    vocabulary = Vocabulary.of([DUTCH, Token.of("role:has_property")])
+    assert vocabulary.value(Token.of(new)) == vocabulary.unknown
+    assert vocabulary.unknown not in {vocabulary.value(DUTCH), vocabulary.key(DUTCH)}
+
+
+@pytest.mark.spec("VOCABULARY-7")
+def test_what_is_known_about_something_new_is_kept() -> None:
+    """German is new, but that it is a language is not. A key that is new is unknown as well."""
+    vocabulary = Vocabulary.of([DUTCH])
+    assert vocabulary.key(Token.of("language:german")) == vocabulary.key(DUTCH)
+    assert vocabulary.key(Token.of("weather:rain")) == vocabulary.unknown
+
+
+def test_an_empty_vocabulary_has_the_unknown_symbol() -> None:
+    """So it is there whatever a vocabulary is made from, and only once."""
+    assert list(Vocabulary([])) == list(Vocabulary([UNKNOWN])) == [UNKNOWN]

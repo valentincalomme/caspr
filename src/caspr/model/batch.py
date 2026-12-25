@@ -1,7 +1,7 @@
 """Turns requests into tensors."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import torch
 from torch import Tensor
@@ -110,6 +110,16 @@ def make_batch(requests: Sequence[Request], vocabulary: Vocabulary) -> Batch:
         allowed=torch.tensor(allowed),
         candidate_tokens=candidates,
     )
+
+
+def with_unknown_values(batch: Batch, *, share: float, unknown: int) -> Batch:
+    """Make the value of some tokens in the inputs unknown. Their keys and features stay.
+
+    The choice is made once per token, so a letter is unknown everywhere in the batch, as a new letter would be.
+    """
+    values = batch.inputs.values
+    chosen = (torch.rand(len(values)) < share).to(values.device)
+    return replace(batch, inputs=replace(batch.inputs, values=values.masked_fill(chosen, unknown)))
 
 
 def _placed(rows: Sequence[Sequence[PlacedToken]], vocabulary: Vocabulary) -> tuple[TokenIds, Places]:

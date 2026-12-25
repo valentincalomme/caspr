@@ -55,7 +55,7 @@ def tiny() -> RunSettings:
         ),
         sampler=EverythingSettings(kind="everything"),
         training=TrainingSettings(
-            rounds=2, batch_size=4, learning_rate=1e-3, weight_decay=0.05, margin=0.2, look_every=1
+            rounds=2, batch_size=4, learning_rate=1e-3, weight_decay=0.05, margin=0.2, look_every=1, unknown_share=0.02
         ),
         stop=(NothingLeftSettings(kind="nothing left to learn"),),
     )

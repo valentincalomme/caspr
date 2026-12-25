@@ -8,8 +8,6 @@ from dataclasses import dataclass
 
 from caspr.core.tokens import Token
 
-UNKNOWN = "<unknown>"
-
 
 @dataclass(frozen=True, order=True, slots=True)
 class Symbol:
@@ -17,6 +15,9 @@ class Symbol:
 
     key: str
     name: str
+
+
+UNKNOWN = Symbol("", "<unknown>")  # stands for every symbol that has no number. No token has an empty key
 
 
 def key_symbol(token: Token) -> Symbol:
@@ -30,11 +31,11 @@ def value_symbol(token: Token) -> Symbol:
 
 
 class Vocabulary:
-    """The symbols of a model, each with a number."""
+    """The symbols of a model, each with a number. One is for everything unknown, so no token is refused."""
 
     def __init__(self, symbols: Iterable[Symbol]) -> None:
         """Number the symbols in a fixed order, whatever order they come in."""
-        self._numbers = {symbol: number for number, symbol in enumerate(sorted(set(symbols)))}
+        self._numbers = {symbol: number for number, symbol in enumerate(sorted({UNKNOWN, *symbols}))}
 
     @classmethod
     def of(cls, tokens: Iterable[Token]) -> Vocabulary:
@@ -42,7 +43,7 @@ class Vocabulary:
         return cls(symbol for token in set(tokens) for symbol in _symbols(token))
 
     def __len__(self) -> int:
-        """Count the symbols."""
+        """Count the symbols, with the unknown one."""
         return len(self._numbers)
 
     def __iter__(self) -> Iterator[Symbol]:
@@ -50,16 +51,17 @@ class Vocabulary:
         return iter(self._numbers)
 
     def key(self, token: Token) -> int:
-        """Return the number of the key of this token."""
-        return self._numbers[key_symbol(token)]
+        """Return the number of the key of this token, or the unknown one."""
+        return self._numbers.get(key_symbol(token), self.unknown)
 
     def value(self, token: Token) -> int:
-        """Return the number of the value, or that of the unknown value under the same key."""
-        for symbol in (value_symbol(token), Symbol(token.key, UNKNOWN)):
-            if symbol in self._numbers:
-                return self._numbers[symbol]
-        msg = f"'{token}' is not in the vocabulary, and neither is '{token.key}:{UNKNOWN}'"
-        raise KeyError(msg)
+        """Return the number of the value, or the unknown one."""
+        return self._numbers.get(value_symbol(token), self.unknown)
+
+    @property
+    def unknown(self) -> int:
+        """The number of everything that has no number of its own."""
+        return self._numbers[UNKNOWN]
 
 
 def _symbols(token: Token) -> Iterator[Symbol]:

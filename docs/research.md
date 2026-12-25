@@ -113,6 +113,7 @@ Paper: 3.1 and 3.2, with the equations in 3.2.1 to 3.2.3 and the worked example 
 - **Polarity (-1 to 1) and weight (0 or more) are separate.** With one number, a lone 0.2 would equal 1.0, and +0.8 with -0.8 would divide by zero.
 - **Polarity only multiplies the value half.** Otherwise -1 also flips the key half. It also separates "known to be neutral" (0) from "nothing declared". A layer that changes the size must therefore come after the merge.
 - **Similarity is a weight (25 December).** A place on the feature's own scale is a polarity, a comparison with other features is a weight. The consequence to live with: weights can't say "not much like any of them". If the degree itself matters, it is a polarity. The same holds for `expects`.
+- **Something new gets a learned "unknown" value (25 December).** It has its own slot in the embedding table. The key and the features of the new token count as always, so there is always a prediction. How it is learned is in `docs/implementation.md`, 8.9.
 - **Features of features:** worked out in levels, so loops do no harm. One or two levels in practice, two is the maximum we use.
 - **Our merge or R-GCN is decided by experiment.** At equal performance we keep our merge. If R-GCN is clearly more accurate on real tasks, we use it. See experiment A.
 - Numbers need no embedding of their own: tasks that produce text have positions, not slot numbers (3.2).

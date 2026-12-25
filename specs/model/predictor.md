@@ -14,7 +14,7 @@ Answers requests with a trained model.
 - **PREDICTOR-1** The answer is the candidate with the smallest distance.
 - **PREDICTOR-2** The same request gets the same answer every time, also when the model is in training mode.
 - **PREDICTOR-3** Predicting leaves the model in the mode it was in.
-- **PREDICTOR-4** A trained model can be asked with other candidates than it was trained with, as long as their symbols are known.
+- **PREDICTOR-4** A trained model can be asked with other candidates than it was trained with, also with ones that are not in the vocabulary.
 - **PREDICTOR-5** Many requests at once give the same answers in the same order as one by one, also if their lengths and candidates differ.
 
 ## Not included

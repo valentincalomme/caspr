@@ -10,7 +10,7 @@ from torch import Tensor
 from caspr.core.requests import Input, PlacedToken, Request
 from caspr.core.tokens import Feature, Token
 from caspr.core.vocabulary import Vocabulary
-from caspr.model.batch import make_batch
+from caspr.model.batch import make_batch, with_unknown_values
 
 A, B, C = (Token.of(f"letter:{name}") for name in "abc")
 TASK = Token.of("task:first_letter")
@@ -37,6 +37,23 @@ def test_short_inputs_are_filled_up_and_marked() -> None:
     assert batch.input_places.starts[0].tolist() == [0, 1, 2]
     assert batch.input_places.ends[0].tolist() == [1, 2, 3]
     assert batch.task_places.ends.tolist() == [[3], [1]]
+
+
+@pytest.mark.spec("FIT-15")
+def test_values_can_be_made_unknown() -> None:
+    """Only those of the inputs. A letter is unknown in every place, and about as many as was asked."""
+    text = "".join(map(chr, range(0x4E00, 0x4E00 + 2000)))
+    request = request_for(text + text[:10], A, B)
+    vocabulary = vocabulary_of(request)
+    batch = make_batch([request], vocabulary)
+    torch.manual_seed(0)
+    hidden = with_unknown_values(batch, share=0.1, unknown=vocabulary.unknown)
+    values = hidden.inputs.values[hidden.inputs.where][0]
+    assert 150 < (values == vocabulary.unknown).sum() < 250
+    assert torch.equal(values[:10], values[-10:])
+    assert torch.equal(hidden.inputs.keys, batch.inputs.keys)
+    assert hidden.tasks is batch.tasks
+    assert hidden.candidates is batch.candidates
 
 
 def test_requests_with_other_candidates_share_a_batch() -> None:

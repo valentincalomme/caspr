@@ -51,7 +51,8 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
 | Leave texts of different lengths in one batch? | Built that way. It costs time and no accuracy. `specs/data/mix.md` | Speed of several tasks |
 | Which changes make a run a trial? | Built with code, experiments, `uv.lock` and the data manifest. Documents don't count. `specs/experiments/run.md` | Every table |
-| How does the model get an infinite vocabulary? | Valentin expects one, and the code has a fixed one. Four options in `docs/implementation.md`, section 8.9 | Embeddings, experiment C |
+| Does something new get a slot of its own in the table when training goes on? | It starts as the learned unknown value (Settled). A copy of it as an own slot is the proposal. `docs/implementation.md`, section 8.9 | Experiment C |
+| How many values are made unknown in training? | 2%, a guess that was never tested. `specs/training/fit.md` | Every run |
 | What ends a loop when tokens are embedded recursively? | A maximum depth, stopping at a token that was already passed, or both. `docs/implementation.md`, section 8.10 | Merge, experiment A |
 | How do we write tokens with features in code? | Valentin wants dictionaries or tuples, and picks one of three ways | Library |
 | Which awkward steps of the library do we smooth out? | Saving and the token embedder are built. The rest is in `docs/implementation.md`, section 8.8 | Implementation |

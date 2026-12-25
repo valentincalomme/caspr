@@ -14,7 +14,7 @@ A `Vocabulary` gives every key and every value a number. It is made from the tok
 --8<-- "tests/usage/test_vectors.py:vocabulary"
 ```
 
-A token outside the vocabulary is an error, unless you leave room for unknown values of that key.
+You can use any token, also one that is not in the vocabulary. One number stands for everything **unknown**. A new value keeps its key, and a new key or role is unknown as well.
 
 ```python
 --8<-- "tests/usage/test_vectors.py:unknown"
@@ -69,6 +69,12 @@ Features are optional. The same embedder takes a token with or without them, and
 --8<-- "tests/usage/test_vectors.py:optional"
 ```
 
+A token that is new to the model works too. Without features, all new languages are the same. What you declare tells them apart:
+
+```python
+--8<-- "tests/usage/test_vectors.py:new"
+```
+
 Dutch and German share a family, and all three languages share a script. This shows in the distances, before any training:
 
 ```python
@@ -87,7 +93,7 @@ A feature with polarity 1 pulls a token towards positive. With 0 only the key ha
 
 ## Known, but never seen
 
-Add the tokens of a source to the vocabulary, and a letter that never occurs in training can still be used. Its value is new, but its features are not.
+Add the tokens of a source to the vocabulary, and a letter that never occurs in training can still be used. It then has a value and features that the model can look up.
 
 ```python
 --8<-- "tests/usage/test_vectors.py:known"
