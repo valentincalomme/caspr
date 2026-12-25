@@ -123,7 +123,7 @@ assert default_features().features(Token(language="klingon")) == ()
 
 ## Looked up, or written out
 
-These descriptions work like tables that point to each other. German is described once, and "Dutch is similar to German" only points to it. When features are [declared on a request](requests.md), the pointer is followed, and Dutch also gets what is known about German.
+These descriptions work like tables that point to each other. German is described once, and "Dutch is similar to German" only points to it. When features are [declared on a request](requests.md), the pointers are followed. With two levels, Dutch also gets what is known about German.
 
 **If something is not in a table, be explicit.** There is nothing to look up then, so a token holds only what you write. Describe the tokens that it points to as well:
 
