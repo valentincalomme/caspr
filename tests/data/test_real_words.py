@@ -120,7 +120,7 @@ NOUNS = english(
 @pytest.mark.spec("LEXICON-1", "LEXICON-2", "LEXICON-4")
 def test_the_most_common_nouns_are_chosen() -> None:
     """Too broad words and single letters don't count. What is broader skips concepts without a word."""
-    lexicon = choose_words(NOUNS, count=3, choose=most_common, translate=[]).lexicon
+    lexicon = choose_words(NOUNS, count=3, choose=most_common, translate=[])
     assert [(word.text, word.concept) for word in lexicon.words] == [
         ("animal", "animal"),
         ("dog", "dog"),
@@ -128,13 +128,13 @@ def test_the_most_common_nouns_are_chosen() -> None:
     ]
     animal, dog, cat = lexicon.words
     assert (lexicon.link(dog, animal), lexicon.link(dog, cat)) == ("broader", "sibling")
-    assert len(choose_words(NOUNS, count=2, choose=most_common, translate=[]).lexicon.words) == 2
+    assert len(choose_words(NOUNS, count=2, choose=most_common, translate=[]).words) == 2
 
 
 @pytest.mark.spec("LEXICON-3")
 def test_words_with_several_meanings_can_be_left_out() -> None:
     """Then there is no dog."""
-    lexicon = choose_words(NOUNS, count=9, choose=only, translate=[]).lexicon
+    lexicon = choose_words(NOUNS, count=9, choose=only, translate=[])
     assert {word.text for word in lexicon.words} == {"animal", "cat"}
 
 
@@ -145,7 +145,7 @@ def test_the_first_source_with_a_word_decides() -> None:
         by_word({"dog": ["hond"], "cat": ["huis kat"]}),
         by_concept({"dog": ["joekel"], "cat": ["kat"]}),
     ]
-    lexicon = choose_words(NOUNS, count=3, choose=most_common, translate=translate).lexicon
+    lexicon = choose_words(NOUNS, count=3, choose=most_common, translate=translate)
     assert [(w.text, w.concept) for w in lexicon.words if w.language == "dutch"] == [("hond", "dog"), ("kat", "cat")]
 
 
@@ -154,6 +154,6 @@ def test_a_text_keeps_one_meaning() -> None:
     """A Dutch word goes with the most common noun, and is left out if the same text is another English word."""
     translate = [by_word({"animal": ["beest", "dog"], "dog": ["beest", "dog"], "cat": ["cat"]})]
     chosen = choose_words(NOUNS, count=3, choose=most_common, translate=translate)
-    dutch = [(word.text, word.concept) for word in chosen.lexicon.words if word.language == "dutch"]
+    dutch = [(word.text, word.concept) for word in chosen.words if word.language == "dutch"]
     assert dutch == [("beest", "animal"), ("cat", "cat")]
     assert chosen.left_out == ("dog",)

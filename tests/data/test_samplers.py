@@ -20,8 +20,8 @@ THIRD = 1 / 3
 def adaptive(
     *, tasks: Sequence[TaskExamples] = TASKS, rounds: Rounds = ROUNDS, minimum_share: float = THIRD
 ) -> AdaptiveSampler:
-    """An adaptive sampler that watches tasks from 20 examples on."""
-    return AdaptiveSampler(tasks=tasks, rounds=rounds, minimum_share=minimum_share, watch_from=20)
+    """An adaptive sampler."""
+    return AdaptiveSampler(tasks=tasks, rounds=rounds, minimum_share=minimum_share)
 
 
 def uniform(*, tasks: Sequence[TaskExamples] = TASKS, rounds: Rounds = ROUNDS) -> Sampler:
@@ -138,7 +138,7 @@ def test_nobody_gets_less_than_the_minimum(changes: list[tuple[int, int]], minim
 
 
 @pytest.mark.spec("SAMPLER-7")
-def test_a_small_task_has_a_fixed_share() -> None:
+def test_a_task_that_is_not_watched_has_a_fixed_share() -> None:
     """All its answers change, and it still gets the minimum. The others divide the rest."""
     shares = shares_after(adaptive(), *looks(nli=0, words=0))
     assert shares["tiny"] == pytest.approx(THIRD / 3)
@@ -146,7 +146,7 @@ def test_a_small_task_has_a_fixed_share() -> None:
 
 
 @pytest.mark.spec("SAMPLER-7")
-def test_only_small_tasks_share_equally() -> None:
+def test_tasks_share_equally_if_none_is_watched() -> None:
     """Otherwise part of every batch would stay empty."""
     other = TaskExamples(name="other", count=5)
     assert adaptive(tasks=[TINY, other]).plan(0).shares == {"tiny": 0.5, "other": 0.5}
@@ -226,9 +226,3 @@ def test_the_minimum_has_a_range(minimum_share: float) -> None:
     """Without a minimum a task can be forgotten, and above an equal share there isn't enough for everyone."""
     with pytest.raises(ValueError, match="part of an equal share"):
         adaptive(minimum_share=minimum_share)
-
-
-def test_a_large_task_needs_examples_to_watch() -> None:
-    """Without them it would look settled forever."""
-    with pytest.raises(ValueError, match="none to watch"):
-        adaptive(tasks=[TaskExamples(name="nli", count=100)])

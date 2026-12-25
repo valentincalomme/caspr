@@ -5,7 +5,6 @@ Spec: specs/data/lexicon.md
 
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
 from functools import cache
 
 from caspr.data.word_pairs import Lexicon, Word
@@ -38,22 +37,17 @@ def by_concept(words: Mapping[str, Collection[str]]) -> Translate:
     return lambda _, concept: words.get(concept, ())
 
 
-@dataclass(frozen=True, kw_only=True)
-class Chosen:
-    """The words, and the Dutch ones that were left out because an English word is written the same way."""
-
-    lexicon: Lexicon
-    left_out: tuple[str, ...]
-
-
 def choose_words(
     english: Wordnet,
     *,
     count: int,
     choose: Choose,
     translate: Sequence[Translate],
-) -> Chosen:
-    """Take the most common English nouns, with the Dutch words of the first source that has any."""
+) -> Lexicon:
+    """Take the most common English nouns, with the Dutch words of the first source that has any.
+
+    Dutch words that are written like an English one with another meaning are left out.
+    """
     depth = _depth(english.broader)
     meanings = {
         noun: meaning
@@ -74,7 +68,7 @@ def choose_words(
     ]
     listed = set(concepts.values())
     broader = {concept: _nearest(concept, english.broader, listed) for concept in listed}
-    return Chosen(lexicon=Lexicon(words=words, broader=broader), left_out=left_out)
+    return Lexicon(words=words, broader=broader, left_out=left_out)
 
 
 def _depth(broader: Mapping[str, Sequence[str]]) -> Callable[[str], int]:

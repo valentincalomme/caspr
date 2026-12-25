@@ -20,7 +20,7 @@ from caspr.model.identity import IdentityMerge
 from caspr.model.predictor import Predictor
 from caspr.model.reader import AttentionReader
 from caspr.objective.hinge import Objective, RankingHinge
-from caspr.training.fit import Course, FitSettings, OnRound, Outcome, fit, rate_at
+from caspr.training.fit import Course, FitSettings, OnRound, Outcome, Training, rate_at
 from caspr.training.stopping import MaxExamples, NothingLeftToLearn, StopRule
 
 EXAMPLES = ten_pairs(build=SegmentInput())
@@ -50,24 +50,22 @@ def train(  # noqa: PLR0913, everything that a test changes
     course: Course | None = None,
 ) -> Outcome:
     """Train on the ten pairs, in batches of four."""
-    return fit(
-        model,
-        EXAMPLES,
-        VOCABULARY,
+    return Training(
+        model=model,
+        examples=EXAMPLES,
+        vocabulary=VOCABULARY,
         objective=objective,
         course=course or RoundsByLength(LENGTHS, batch_size=4, seed=seed),
         rules=rules,
         settings=FitSettings(rounds=rounds, seed=seed, learning_rate=1e-3, weight_decay=0.05),
-        on_round=on_round,
-        checkpoint=checkpoint,
-    )
+    ).run(on_round=on_round, checkpoint=checkpoint)
 
 
 def two_tasks() -> Course:
     """The ten pairs as two tasks, of which the first has two examples that are only watched."""
     tasks = [TaskExamples(name="first", count=6, watched=2), TaskExamples(name="second", count=4)]
     rounds = Rounds(seed=0, steps=3, batch_size=4)
-    sampler = AdaptiveSampler(tasks=tasks, rounds=rounds, minimum_share=0.3, watch_from=6)
+    sampler = AdaptiveSampler(tasks=tasks, rounds=rounds, minimum_share=0.3)
     return MixedTasks(tasks=tasks, lengths=LENGTHS, sampler=sampler, rounds=rounds)
 
 

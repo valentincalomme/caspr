@@ -10,13 +10,13 @@ from caspr.core.vocabulary import Vocabulary
 from caspr.data.conceptnet import read_translations
 from caspr.data.features import DeclaredFeatures, default_features, shuffle_features
 from caspr.data.few_words import few_words, split_of
-from caspr.data.lexicon import Chosen, Translate, by_concept, by_word, choose_words, most_common, only
+from caspr.data.lexicon import Translate, by_concept, by_word, choose_words, most_common, only
 from caspr.data.mix import MixedTasks
 from caspr.data.rounds import RoundsByLength
 from caspr.data.samplers import AdaptiveSampler, Rounds, Sampler, SizeSampler, TaskExamples, UniformSampler
 from caspr.data.segments import InputBuilder, LastSegmentInput, SegmentInput
 from caspr.data.splits import split_by_name
-from caspr.data.word_pairs import KIND_OF, SAME_KIND, TRANSLATION, PairExamples, PairMaker
+from caspr.data.word_pairs import KIND_OF, SAME_KIND, TRANSLATION, Lexicon, PairExamples, PairMaker
 from caspr.data.wordnet import read_wordnet
 from caspr.experiments.settings import (
     AdaptiveSettings,
@@ -84,7 +84,10 @@ def build_course(
     batch_size: int,
     seed: int,
 ) -> Course:
-    """Choose how the tasks are mixed. Positions follow the order of the tasks, and then of their examples."""
+    """Choose how the tasks are mixed, and which are large enough to watch.
+
+    Positions follow the order of the tasks, and then of their examples.
+    """
     lengths = [example.request.input.length for examples in tasks.values() for example in examples]
     if isinstance(settings, EverythingSettings):
         return RoundsByLength(lengths, batch_size=batch_size, seed=seed)
@@ -100,9 +103,7 @@ def build_course(
 
 def _sampler(settings: FixedMixSettings | AdaptiveSettings, tasks: Sequence[TaskExamples], rounds: Rounds) -> Sampler:
     if isinstance(settings, AdaptiveSettings):
-        return AdaptiveSampler(
-            tasks=tasks, rounds=rounds, minimum_share=settings.minimum_share, watch_from=settings.watch_from
-        )
+        return AdaptiveSampler(tasks=tasks, rounds=rounds, minimum_share=settings.minimum_share)
     return (UniformSampler if settings.kind == "uniform" else SizeSampler)(tasks=tasks, rounds=rounds)
 
 
@@ -115,12 +116,12 @@ def build_word_pairs(
     if isinstance(settings, FewWordPairs):
         lexicon, maker = few_words(), PairMaker(build=build, split_of=split_of, others_per_yes=1, seed=0)
     else:
-        lexicon = _real_words(settings, file).lexicon
+        lexicon = _real_words(settings, file)
         maker = PairMaker(build=build, split_of=split_by_name, others_per_yes=1, seed=0, at_most=settings.at_most)
     return {name: maker.examples(lexicon, RELATIONS[name]) for name in settings.tasks}
 
 
-def _real_words(settings: RealWordPairs, file: Callable[[str], Path]) -> Chosen:
+def _real_words(settings: RealWordPairs, file: Callable[[str], Path]) -> Lexicon:
     sources: dict[str, Callable[[], Translate]] = {
         "conceptnet": lambda: by_word(read_translations(file("conceptnet"), source="en", target="nl")),
         "wordnet": lambda: by_concept(read_wordnet(file("wordnet-nl")).words()),

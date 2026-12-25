@@ -33,9 +33,12 @@ class Word:
 class Lexicon:
     """Words, and which concepts are broader than others."""
 
-    def __init__(self, *, words: Sequence[Word], broader: Mapping[str, Sequence[str]]) -> None:
-        """Refuse a text that means two things."""
+    def __init__(
+        self, *, words: Sequence[Word], broader: Mapping[str, Sequence[str]], left_out: Sequence[str] = ()
+    ) -> None:
+        """Refuse a text that means two things. Words that were left out for that reason are only kept to report."""
         self.words = tuple(words)
+        self.left_out = tuple(left_out)
         self._broader = broader
         self._broad = {concept for above in broader.values() for concept in above}
         self._narrower: defaultdict[str, set[str]] = defaultdict(set)
@@ -153,11 +156,13 @@ class PairExamples:
 
     splits: Mapping[str, tuple[Example, ...]]
     left_out: Counter[Reason]
+    words_left_out: int  # before there were any pairs
 
     def report(self) -> str:
         """Count what is there and what is not."""
         counts = [f"{split} {len(examples)}" for split, examples in sorted(self.splits.items())]
-        return ", ".join(counts + [f"left out because {reason}: {count}" for reason, count in self.left_out.items()])
+        counts += [f"left out because {reason}: {count}" for reason, count in self.left_out.items()]
+        return ", ".join([*counts, f"words left out: {self.words_left_out}"])
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -187,7 +192,7 @@ class PairMaker:
             wanted = self.others_per_yes * sum(link in relation.yes for _, _, link in some)
             chosen = sorted([*some, *self._others(lexicon, relation, split, wanted, rng)], key=_texts)
             splits[split] = tuple(self._example(*pair, relation) for pair in chosen)
-        return PairExamples(splits=splits, left_out=left_out)
+        return PairExamples(splits=splits, left_out=left_out, words_left_out=len(lexicon.left_out))
 
     def _split(self, lexicon: Lexicon, first: Word, second: Word) -> str | None:
         """Return the split of a pair, if it has one."""

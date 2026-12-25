@@ -80,3 +80,12 @@ def test_nouns_with_several_meanings_can_be_left_out(asked: list[str]) -> None:
     made = build_word_pairs(settings(meaning="only", tasks=("is a",)), build=SegmentInput(), file=Path)
     assert made["is a"].splits == {}
     assert not asked
+
+
+@pytest.mark.spec("LEXICON-7")
+def test_words_that_were_left_out_are_reported(asked: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Dutch word that is written like another English noun. The report is recorded with the run."""
+    monkeypatch.setattr(module, "read_translations", lambda *_, **__: {"nouna": frozenset({"nounb"})})
+    made = build_word_pairs(settings(tasks=("is a",)), build=SegmentInput(), file=Path)
+    assert made["is a"].report().endswith("words left out: 1")
+    assert not asked

@@ -65,7 +65,7 @@ def test_a_mix_goes_on_where_it_was() -> None:
     """The memory of the adaptive sampler comes along."""
 
     def adaptive() -> MixedTasks:
-        return mixed(AdaptiveSampler(tasks=TASKS, rounds=ROUNDS, minimum_share=0.3, watch_from=1))
+        return mixed(AdaptiveSampler(tasks=TASKS, rounds=ROUNDS, minimum_share=0.3))
 
     first, second = adaptive(), adaptive()
     for number, answers in enumerate(("abc", "abd", "abe")):
