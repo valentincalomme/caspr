@@ -291,9 +291,11 @@ Also: "there is no replacing known values with unknown. This isn't a dropout sit
 
 | Step | Spanish uses | What learns |
 |---|---|---|
-| First training example with Spanish | "unknown language" + its own part | "unknown language" |
+| First training example with Spanish | "unknown language" + its own part | that vector |
 | Right after that step | its own row, which starts with exactly that vector | |
 | Next example with Spanish | its own row | its own row |
+
+**"Unknown language" is the average of the known languages** (chosen by Valentin from three options, 25 December 2026). It is set again after every step, also when Spanish has joined. So it follows everything that is learned about languages. The reason: with only first examples to learn from, it changed by about 1% of its length in the runs below, and rows of known values by 4 to 9%. A value is new only once, and most are new in the first steps, where the learning rate is near zero. Whether the average improves predictions for something new was not measured.
 
 Every experiment starts with an empty table, so all values get their row in this way. Features count all along: Frisian declared as similar to Dutch is nearer to Dutch than a language without features. Checkpoints and saved models keep the added rows.
 
@@ -308,13 +310,9 @@ Every experiment starts with an empty table, so all values get their row in this
 | Own part 0.03 | 3 of 8 | 438 to 672 |
 | Own part 0.1 | 5 of 8 | 237 to 669 |
 | Own part 0.3 | 7 of 8 | 198 to 501 |
-| **Own part 1** | 8 of 8 | 132 to 273 |
+| Own part 1 | 8 of 8 | 132 to 273 |
+| **Own part 1, and "unknown" is the average, as built** | 8 of 8 | 132 to 285 |
 | Every value its own random row before training, as it was | 8 of 8 | 90 to 144 |
-
-**Open: "unknown" hardly learns.** A value is new only once, and most are new in the first steps, where the learning rate is still near zero. In those runs with features the unknown rows changed by about 1% of their length, and rows of known values by 4 to 9%. So "unknown language" stays close to its random start. Options:
-- **Leave it.** What an unknown value means then comes from its key and its features.
-- **The average of the known values.** "Unknown language" is the average of French, Dutch and German. Nothing is hidden and nothing extra is learned, but it is not what a first example taught.
-- **Learn from the first few examples** with a new value instead of only the first one.
 
 ### 8.10 Recursive embedding, and what ends a loop (Open)
 

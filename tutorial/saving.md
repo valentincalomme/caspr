@@ -67,8 +67,8 @@ Training(
 assert vocabulary.knows(spanish)
 ```
 
-1. In the first Spanish example, Spanish is still unknown. What all unknown languages share learns from it.
-2. Right after that step, Spanish gets its own row in the table. It starts with the vector it had.
+1. In the first Spanish example, Spanish is still unknown. It uses the average of all known languages, plus a part of its own.
+2. Right after that step, Spanish gets its own row in the table. It starts with the vector it had, changed by what this example taught.
 3. From the next Spanish example on, that row learns like any other.
 
 A prediction adds nothing to the table.

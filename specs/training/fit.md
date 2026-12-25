@@ -26,13 +26,13 @@ Trains a model on examples until a rule ends it, with a loop in plain PyTorch.
 - **FIT-13** After every round that part gets the answers on the examples it watches, given without dropout.
 - **FIT-14** Breaking off while a checkpoint is being written leaves the one of the round before.
 - **FIT-15** Dropped: a share of the known values was hidden in every step. Valentin: "there is no replacing known values with unknown".
-- **FIT-16** A value in a training example that has no row yet uses the row for what is unknown under its key in that step, which learns from it. Right after the step it gets a row of its own, which starts with the vector it had. From then on it works as any other (Valentin, 25 December 2026). So a model can start with an empty vocabulary. Checking and predicting add nothing.
+- **FIT-16** A value in a training example that has no row yet uses the row for what is unknown under its key in that step, which changes with it. Right after the step it gets a row of its own, which starts with the vector it had. From then on it works as any other (Valentin, 25 December 2026). So a model can start with an empty vocabulary. Checking and predicting add nothing.
+- **FIT-17** After every step, the row for what is unknown under a key is the average of all known values under it (chosen by Valentin, 25 December 2026). A key without known values keeps the row it has.
 
 ## Not included
 - Mixing tasks: `specs/data/mix.md`.
 - Recording runs: `src/caspr/tracking/`.
 
 ## Open questions
-- **The row for what is unknown hardly learns,** because a value is new only once, and mostly in the first steps, where the learning rate is near zero (FIT-9). See `docs/implementation.md`, 8.9.
 - The learning rate (FIT-9) depends on the last round. A run that stops earlier for another reason stops at a higher learning rate. Is that fine for experiment B, where runs stop for different reasons?
 - Never tested on a graphics card. Some operations there can give slightly different sums each time, so FIT-6 and FIT-10 may not hold yet. `torch.use_deterministic_algorithms(True)` forces the same sums or stops with an error, and can be slower. Turn it on? To be tried on the laptop.

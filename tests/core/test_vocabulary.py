@@ -111,6 +111,17 @@ def test_the_same_numbers_after_writing_the_symbols_down() -> None:
     assert list(Vocabulary(vocabulary)) == list(vocabulary)
 
 
+@pytest.mark.spec("VOCABULARY-10")
+def test_every_known_symbol_belongs_to_the_unknown_one_of_its_key() -> None:
+    """Dutch belongs to the unknown language, and the key "language" to the unknown concept."""
+    vocabulary = Vocabulary.of([DUTCH])
+    rows = {symbol: number for number, symbol in enumerate(vocabulary)}
+    assert vocabulary.unknown_rows() == {
+        vocabulary.value(DUTCH): rows[unknown_symbol("language")],
+        vocabulary.key(DUTCH): rows[unknown_symbol("concept")],
+    }
+
+
 def test_an_empty_vocabulary_knows_that_there_are_concepts() -> None:
     """So there is a number for everything, whatever a vocabulary is made from."""
     assert list(Vocabulary()) == [unknown_symbol("concept")] == [Symbol("concept", "<unknown>")]

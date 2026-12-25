@@ -114,3 +114,12 @@ def test_the_table_can_grow() -> None:
     table(torch.tensor([3])).sum().backward()
     assert table.weight.grad is not None
     assert table.weight.grad.any(dim=1).tolist() == [False, False, False, True]
+
+
+@pytest.mark.spec("IDENTITY-7")
+def test_a_row_can_be_the_average_of_others() -> None:
+    """Row 0 becomes the average of 1 and 2. Row 3 is in no group, and stays."""
+    table = symbol_table(symbols=4, size=4)
+    table.weight.data = torch.tensor([[9.0, 9.0], [1.0, 2.0], [3.0, 6.0], [5.0, 5.0]])
+    table.set_averages(torch.tensor([1, 2]), torch.tensor([0, 0]))
+    assert table.weight.tolist() == [[2, 4], [1, 2], [3, 6], [5, 5]]

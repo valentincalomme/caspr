@@ -86,6 +86,11 @@ class Vocabulary:
         """Say whether the value has a row of its own."""
         return value_symbol(token) in self._numbers
 
+    def unknown_rows(self) -> dict[int, int]:
+        """Return for the row of every known symbol which row stands for the unknown ones under the same key."""
+        unknown = {symbol: self._numbers[unknown_symbol(symbol.key)] for symbol in self._numbers}
+        return {self._numbers[symbol]: row for symbol, row in unknown.items() if self._numbers[symbol] != row}
+
     def _number(self, symbol: Symbol) -> int:
         """Look for the symbol, then for what is unknown under its key. A new key is an unknown concept."""
         if symbol in self._numbers:

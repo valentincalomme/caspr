@@ -113,7 +113,7 @@ assert embed(plain).shape == embed(dutch).shape
 assert not torch.allclose(embed(plain), embed(dutch))
 ```
 
-A token that is new to the model works too. Its vector is partly what all unknown languages share, and partly its own. What you declare gives it a better place. Frisian is similar to Dutch, so it ends up nearer to Dutch than Klingon does:
+A token that is new to the model works too. Its vector is partly what all unknown languages share, and partly its own. In a trained model the shared part is the average of the languages it knows. What you declare gives it a better place. Frisian is similar to Dutch, so it ends up nearer to Dutch than Klingon does:
 
 <!-- code: tests/usage/test_vectors.py:new -->
 ```python

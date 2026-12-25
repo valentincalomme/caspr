@@ -20,9 +20,10 @@ Gives every symbol a number. There is one table for all of them, so that a symbo
 - **VOCABULARY-7** A new value keeps its key. A new key is an unknown concept, because keys are concepts (VOCABULARY-2), and so are the values under it.
 - **VOCABULARY-8** New symbols can be added later. They get the next rows, the others keep theirs, and the number that each new one had until then is returned.
 - **VOCABULARY-9** Different unknown symbols have different numbers, and the same one always has the same (Valentin, 25 December 2026). The number says which row is used and which unknown symbol it is. The second part is made from the name with a hash of 32 bits, so that nothing has to be remembered.
+- **VOCABULARY-10** It says for every known symbol which row stands for the unknown ones under the same key.
 
 ## Not included
-- How the unknown symbols are learned, and when something new is added: `specs/training/fit.md`, FIT-16.
+- How the unknown symbols are learned, and when something new is added: `specs/training/fit.md`, FIT-16 and FIT-17.
 - The vectors that belong to the numbers: `specs/model/identity.md`.
 
 ## Open questions

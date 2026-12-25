@@ -105,28 +105,41 @@ def vocabulary_with(*languages: str) -> Vocabulary:
 
 
 @pytest.mark.spec("FIT-16")
-def test_something_new_teaches_the_unknown_value_and_then_has_its_own() -> None:
-    """Spanish is new. The first time the unknown language learns from it, the second time Spanish does."""
+def test_something_new_gets_its_own_row_after_one_example() -> None:
+    """Spanish starts from an unknown language that already learned from this example. After that it learns itself."""
     vocabulary = vocabulary_with("dutch", "french")
     dutch, spanish = Token.of("language:dutch"), Token.of("language:spanish")
-    unknown = list(vocabulary).index(unknown_symbol("language"))
     training = training_on([named("spanish")], vocabulary, rounds=3)
-    embed = TokenEmbedder(merge=training.model.merge, vocabulary=vocabulary)
     start = table_of(training.model)
+    as_unknown = TokenEmbedder(merge=training.model.merge, vocabulary=vocabulary)(spanish).detach()
 
     training.do_round()
     first = table_of(training.model)
-    assert not first[unknown].equal(start[unknown])
+    after = TokenEmbedder(merge=training.model.merge, vocabulary=vocabulary)(spanish)
     assert first[vocabulary.value(dutch)].equal(start[vocabulary.value(dutch)])
     assert vocabulary.value(spanish) == len(start) == len(first) - 1
-    assert embed(spanish).equal(
-        TokenEmbedder(merge=training.model.merge, vocabulary=vocabulary_with("dutch", "french"))(spanish)
-    )
+    assert not after.equal(as_unknown)
+    assert torch.cosine_similarity(after, as_unknown, dim=0) > 0.99
 
     training.do_round()
     second = table_of(training.model)
     assert len(second) == len(first)
     assert not second[vocabulary.value(spanish)].equal(first[vocabulary.value(spanish)])
+
+
+@pytest.mark.spec("FIT-17")
+def test_what_is_unknown_is_the_average_of_what_is_known() -> None:
+    """Also of the languages that were added on the way. A key without any known value keeps the row it had."""
+    vocabulary = vocabulary_with("dutch", "french")
+    vocabulary.add([unknown_symbol("weather")])
+    training = training_on([named("spanish")], vocabulary, rounds=2)
+    rows = {symbol: number for number, symbol in enumerate(vocabulary)}
+    start = table_of(training.model)
+    training.run()
+    table = table_of(training.model)
+    known = [vocabulary.value(Token.of(f"language:{name}")) for name in ("dutch", "french", "spanish")]
+    torch.testing.assert_close(table[rows[unknown_symbol("language")]], table[known].mean(dim=0))
+    assert table[rows[unknown_symbol("weather")]].equal(start[rows[unknown_symbol("weather")]])
 
 
 @pytest.mark.spec("FIT-16")

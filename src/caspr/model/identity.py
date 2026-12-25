@@ -47,6 +47,13 @@ class SymbolTable(nn.Embedding):
         self.weight = nn.Parameter(torch.cat([self.weight.detach(), copies]))
         self.num_embeddings = len(self.weight)
 
+    def set_averages(self, rows: Tensor, targets: Tensor) -> None:
+        """Overwrite each target with the average of the rows that belong to it. Other rows stay as they are."""
+        with torch.no_grad():
+            totals = torch.zeros_like(self.weight).index_add(0, targets, self.weight[rows])
+            counts = torch.bincount(targets, minlength=len(self.weight))[:, None]
+            self.weight.copy_(torch.where(counts > 0, totals / counts.clamp(min=1), self.weight))
+
     def _directions(self, which: Tensor) -> Tensor:
         """Return nothing for a symbol with a row, and always the same step for the same unknown symbol."""
         different, where = which.unique(return_inverse=True)
