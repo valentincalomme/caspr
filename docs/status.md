@@ -30,6 +30,8 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 4. **Write Section 4.** It can start now, next to the pilot.
 5. **Compare our merge with R-GCN.** Everything after it uses the winner.
 
+Next to this: build stages 1 and 2 of the real code (`docs/implementation.md`, section 1), so that it replaces the pilot as soon as possible.
+
 ## Open questions
 
 | Question | Options or proposal | Decides |
@@ -44,7 +46,8 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | SICK or MultiNLI as main training set? | Depends on the pilot | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
-| Lightning or a plain loop, Python version, experiment tracking | At the start of the real code | Implementation |
+| Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
+| Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have
 - The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.

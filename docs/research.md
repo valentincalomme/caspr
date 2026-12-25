@@ -91,7 +91,7 @@ Text: see `paper/2-related-work.md`. It follows the same three gaps as the intro
 | Recommender systems | LightFM (Kula, 2015): users and items as sums of feature embeddings, for new items without data | The same idea applied to text, tasks and labels, with nested and typed features |
 | Templates and redaction | Delexicalised text, entity masking, typed entity markers, template-based data generation | The slot's type is a shared symbol, also used as feature and label |
 | Steering at inference | Prompting, prompt ensembles, test-time augmentation, correction for class priors | Steering through typed features, inside the same formalism |
-| Curriculum and task sampling | Curriculum learning, competence-based curricula | Only needed if adaptive sampling is a contribution. Warning: in decaNLP, easy tasks first was the worst order |
+| Curriculum and task sampling | Curriculum learning, competence-based curricula | Mixing is adaptive, for speed only (3.7). Warning: in decaNLP, easy tasks first was the worst order |
 
 **Missing**
 - Your own reading of the closest papers: Chen et al. (2018), UDapter, UniST, label tuning and GLiNER2. Findings are in `literature/reading-notes.md`.
@@ -396,12 +396,12 @@ Many tasks ask the same thing: how do these two texts relate? The input is a roo
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 
 ### 3.7 Training on many tasks (Settled: adaptive)
-- **Mixing is adaptive and follows how settled a task is.** The same held-out examples go through the model at regular intervals. The more a task still changes, the more often it is drawn, with a minimum share for every task.
+- **Mixing is adaptive and follows how settled a task is.** The same held-out examples go through the model at regular intervals. The more a task still changes, the more often it is drawn, with a minimum share for every task, so that none is forgotten. A task with little data gets that share as a fixed one (Settled, 25 December).
 - **Purpose:** speed only. It should not make any task worse. That is an assumption, and part of experiment B.
 - **What to measure:** in the design check (8.19) the movement of the projections was no use, because solved tasks keep moving along with the shared network. Counting how often the answer changes worked as well as counting errors, and needs no labels.
 - **Settled is not solved.** A task can rest at a low score (Swayamdipta et al., 2020). Monitor the score too.
 - **Which examples:** a separate set, not the validation set that we report or use for choosing models. Otherwise it influences training.
-- Compare with equal sampling and sampling by size.
+- Compare with equal sampling and sampling by size. The three can be exchanged without touching the rest of the code (Settled, 25 December).
 
 ### 3.8 Confidence (Parked)
 Prediction, ranking and confidence are separate outputs. Worth a paragraph. No research question depends on it.
