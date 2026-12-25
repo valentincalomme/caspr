@@ -22,6 +22,7 @@ class FeatureIds:
     group_owners: Tensor
     group_roles: Tensor
     group_keys: Tensor
+    depth: int  # of the longest chain: 2 if a feature has a feature
 
     def to(self, device: torch.device) -> FeatureIds:
         """Copy the tensors to a device."""
@@ -33,6 +34,7 @@ class FeatureIds:
             group_owners=self.group_owners.to(device),
             group_roles=self.group_roles.to(device),
             group_keys=self.group_keys.to(device),
+            depth=self.depth,
         )
 
 
@@ -165,7 +167,13 @@ def _feature_ids(table: Mapping[Token, int], vocabulary: Vocabulary) -> FeatureI
         group_owners=_numbers(table[token] for token, _, _ in groups),
         group_roles=_numbers(role for _, role, _ in groups),
         group_keys=_numbers(key for _, _, key in groups),
+        depth=max(map(_depth, table)),
     )
+
+
+def _depth(token: Token) -> int:
+    """Count how many features one can follow, one after another."""
+    return max((1 + _depth(feature.token) for feature in token.features), default=0)
 
 
 def _numbers(numbers: Iterable[int]) -> Tensor:

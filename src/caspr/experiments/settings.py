@@ -48,6 +48,7 @@ class FeatureSettings:
     """What is declared about tokens: nothing, what CASPr knows by default, or the same facts swapped as a control."""
 
     kind: Literal["none", "default", "shuffled"]
+    levels: int  # how far features of features are followed
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -72,7 +73,6 @@ class GatedSettings:
     """The merge with groups and gates."""
 
     kind: Literal["gated"]
-    levels: int
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -157,6 +157,9 @@ class RunSettings:
         """Refuse features that no part of the model can use."""
         if self.data.features.kind != "none" and isinstance(self.model.merge, IdentitySettings):
             msg = f"data.features is '{self.data.features.kind}', and that needs model.merge of the kind 'gated'"
+            raise ValueError(msg)
+        if self.data.features.levels < 1:
+            msg = f"data.features.levels has to be at least 1, got {self.data.features.levels}"
             raise ValueError(msg)
 
 

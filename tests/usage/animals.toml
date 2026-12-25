@@ -6,6 +6,7 @@ depth = "short"
 language = "en"
 segments = "all"
 word_pairs.kind = "none"
+features.levels = 2     # how far features of features are followed
 
 [model]
 size = 16
@@ -13,7 +14,7 @@ layers = 1
 reader_layers = 1
 heads = 2
 dropout = 0.0
-merge = { kind = "gated", levels = 1 }
+merge = { kind = "gated" }
 
 [sampler]
 kind = "everything"     # every example once per round

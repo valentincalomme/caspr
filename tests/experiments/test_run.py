@@ -163,8 +163,8 @@ def test_a_table_is_exactly_this(experiment: Experiment) -> None:
 
 
 def test_settings_with_several_parts_fit_in_one_cell(tiny: RunSettings) -> None:
-    """A list of tasks, also an empty one, and a merge with its levels."""
-    gated = replace(tiny.model, merge=GatedSettings(kind="gated", levels=2))
+    """A list of tasks, also an empty one, and a merge."""
+    gated = replace(tiny.model, merge=GatedSettings(kind="gated"))
     runs = (
         tiny,
         replace(
@@ -181,7 +181,7 @@ def test_settings_with_several_parts_fit_in_one_cell(tiny: RunSettings) -> None:
     lines = tables(experiment, tracker.finished("test")).splitlines()
     assert [line.split(" | ")[:2] for line in lines[4:]] == [
         ["| none", "identity"],
-        ["| few words, translation, is a", "gated, 2"],
+        ["| few words, translation, is a", "gated"],
     ]
 
 

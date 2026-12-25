@@ -19,7 +19,7 @@ VOCABULARY = Vocabulary.of([DUTCH, LETTER])
 @pytest.fixture
 def merge() -> GatedMerge:
     """A merge with random embeddings."""
-    return GatedMerge(symbols=len(VOCABULARY), size=16, levels=1, gates=LearnedGates(size=16))
+    return GatedMerge(symbols=len(VOCABULARY), size=16, gates=LearnedGates(size=16))
 
 
 @pytest.mark.spec("EMBEDDER-1")

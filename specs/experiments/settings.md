@@ -17,7 +17,7 @@ Reads an experiment from one TOML file in `experiments/`, and gives one set of s
 - **SETTINGS-4** Something that is varied is not given a second time, and no list is empty or has the same value twice.
 - **SETTINGS-5** An experiment says which research question it answers and how deep it goes.
 - **SETTINGS-6** Every file in `experiments/` can be read.
-- **SETTINGS-7** A run says which features it gets: none, the defaults, or the defaults shuffled. Features with a merge that can't use them are an error.
+- **SETTINGS-7** A run says which features it gets: none, the defaults, or the defaults shuffled. Features with a merge that can't use them are an error. It also says how many levels are followed, in that one place.
 
 ## Not included
 - Turning names into parts of the model: `src/caspr/experiments/build.py`, the only place that does so.

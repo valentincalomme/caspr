@@ -27,7 +27,7 @@ def settings(merge: IdentitySettings | GatedSettings) -> ModelSettings:
     return ModelSettings(size=16, layers=1, reader_layers=1, heads=2, dropout=0.1, merge=merge)
 
 
-GATED = settings(GatedSettings(kind="gated", levels=2))
+GATED = settings(GatedSettings(kind="gated"))
 
 
 def random_predictor(of: ModelSettings) -> Predictor:

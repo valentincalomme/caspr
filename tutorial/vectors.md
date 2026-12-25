@@ -55,6 +55,8 @@ A trained model has one ready: `predictor.embedder`.
 vector = normalize(identity + gates A × average A + gates B × average B + ...)
 ```
 
+The features are embedded in the same way, with their own features. So this is recursive: Indo-European becomes part of Germanic, and Germanic part of Dutch.
+
 A worked example with small numbers is in [Section 3.2.5 of the thesis](https://github.com/valentincalomme/caspr/blob/main/paper/3-caspr.md#325-a-worked-example).
 
 ```python

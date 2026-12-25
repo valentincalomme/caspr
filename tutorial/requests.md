@@ -72,7 +72,7 @@ So far the tokens in the request have no features. `Declare` looks them up for t
 --8<-- "tests/usage/test_requests.py:declare"
 ```
 
-`levels` says how far features of features are followed. For your own features, pass `Declare(source=own, levels=1)`. With `None` as the source, the request stays as it was, so a version without features needs no other code:
+`levels` says how far features of features are followed. It also ends loops: Dutch is similar to German, and German to Dutch, so without a limit this would never stop. For your own features, pass `Declare(source=own, levels=1)`. With `None` as the source, the request stays as it was, so a version without features needs no other code:
 
 ```python
 --8<-- "tests/usage/test_requests.py:declare-nothing"

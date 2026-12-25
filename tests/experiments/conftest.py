@@ -47,7 +47,7 @@ def tiny() -> RunSettings:
         data=DataSettings(
             language="en",
             segments="all",
-            features=FeatureSettings(kind="none"),
+            features=FeatureSettings(kind="none", levels=1),
             word_pairs=NoWordPairs(kind="none"),
         ),
         model=ModelSettings(

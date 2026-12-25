@@ -67,7 +67,7 @@ def random_embedder(*tokens: Token) -> TokenEmbedder:
     """Make an embedder for these tokens, before any training."""
     vocabulary = Vocabulary.of(tokens)
     torch.manual_seed(0)
-    merge = GatedMerge(symbols=len(vocabulary), size=1024, levels=1, gates=LearnedGates(size=1024))
+    merge = GatedMerge(symbols=len(vocabulary), size=1024, gates=LearnedGates(size=1024))
     return TokenEmbedder(merge=merge, vocabulary=vocabulary)
 
 

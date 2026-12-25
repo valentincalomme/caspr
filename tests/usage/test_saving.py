@@ -21,7 +21,7 @@ def test_save_and_load_a_model(tmp_path: Path) -> None:
     examples = ten_pairs(build=SegmentInput())
     vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
     settings = ModelSettings(
-        size=64, layers=2, reader_layers=1, heads=4, dropout=0.0, merge=GatedSettings(kind="gated", levels=1)
+        size=64, layers=2, reader_layers=1, heads=4, dropout=0.0, merge=GatedSettings(kind="gated")
     )
     predictor = Predictor(model=build_model(settings, vocabulary, seed=0), vocabulary=vocabulary)
     # --8<-- [end:build]

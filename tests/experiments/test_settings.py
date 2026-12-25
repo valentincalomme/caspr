@@ -42,11 +42,11 @@ def test_every_combination_is_a_run(tmp_path: Path) -> None:
 
 @pytest.mark.spec("SETTINGS-3")
 def test_a_whole_part_can_be_varied(tmp_path: Path) -> None:
-    """A merge with a setting of its own next to one without."""
+    """A model with features next to one without."""
     text = SICK.replace('[model.merge]\nkind = "identity"', "").replace(
-        "seed = [0]", 'seed = [0]\nmodel.merge = [{ kind = "identity" }, { kind = "gated", levels = 2 }]'
+        "seed = [0]", 'seed = [0]\nmodel.merge = [{ kind = "identity" }, { kind = "gated" }]'
     )
-    assert read(tmp_path, text).runs[1].model.merge == GatedSettings(kind="gated", levels=2)
+    assert read(tmp_path, text).runs[1].model.merge == GatedSettings(kind="gated")
 
 
 @pytest.mark.spec("SETTINGS-3")
@@ -72,7 +72,9 @@ def test_word_pairs_and_the_sampler_can_be_varied(tmp_path: Path) -> None:
 @pytest.mark.spec("SETTINGS-3", "SETTINGS-7")
 def test_the_comparison_of_experiment_a_is_one_line(tmp_path: Path) -> None:
     """The same model without, with, and with shuffled features."""
-    text = SICK.replace('[data.features]\nkind = "none"', "").replace('kind = "identity"', 'kind = "gated"\nlevels = 2')
+    text = SICK.replace('[data.features]\nkind = "none" ', "[data.features]\n#").replace(
+        'kind = "identity"', 'kind = "gated"'
+    )
     text = text.replace("seed = [0]", 'seed = [0]\ndata.features.kind = ["none", "default", "shuffled"]')
     assert [run.data.features.kind for run in read(tmp_path, text).runs] == ["none", "default", "shuffled"]
 
@@ -108,6 +110,7 @@ def test_several_rules_can_end_a_run(tmp_path: Path) -> None:
             '[data.features]\nkind = "default"',
             "needs model.merge of the kind 'gated'",
         ),
+        ("levels = 2", "levels = 0", r"data\.features\.levels has to be at least 1, got 0"),
     ],
 )
 def test_a_mistake_in_the_file_is_an_error(tmp_path: Path, old: str, new: str, problem: str) -> None:

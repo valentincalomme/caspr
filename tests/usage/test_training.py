@@ -38,7 +38,7 @@ def small_training(*, rounds: int) -> Training:
     """Prepare to train a small model on the ten pairs."""
     torch.manual_seed(0)
     model = CasprModel(
-        merge=GatedMerge(symbols=len(vocabulary), size=64, levels=1, gates=LearnedGates(size=64)),
+        merge=GatedMerge(symbols=len(vocabulary), size=64, gates=LearnedGates(size=64)),
         encoder=TransformerEncoder(size=64, layers=2, heads=4, dropout=0.0),
         reader=AttentionReader(size=64, layers=1, heads=4, dropout=0.0),
     )

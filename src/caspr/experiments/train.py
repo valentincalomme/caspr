@@ -22,7 +22,7 @@ from caspr.experiments.build import (
     build_rules,
     build_word_pairs,
 )
-from caspr.experiments.settings import GatedSettings, RunSettings
+from caspr.experiments.settings import RunSettings
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
 from caspr.training.fit import FitSettings, Outcome, Training
@@ -81,8 +81,7 @@ def train(dataset: Dataset, settings: RunSettings, *, look: Look, checkpoint: Pa
     build = build_input(settings.data)
     training = settings.training
     source = build_features(settings.data.features, seed=settings.seed)
-    levels = settings.model.merge.levels if isinstance(settings.model.merge, GatedSettings) else 0
-    declare = Declare(source=source, levels=levels)
+    declare = Declare(source=source, levels=settings.data.features.levels)
 
     def examples_of(some: Sequence[Pair]) -> list[Example]:
         return [declare.example(example) for example in pair_examples(some, build=build)]

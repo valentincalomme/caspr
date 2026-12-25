@@ -23,7 +23,7 @@ def small_model(vocabulary: Vocabulary, *, gates: Gates) -> CasprModel:
     """Build a model with random weights."""
     size = 64
     return CasprModel(
-        merge=GatedMerge(symbols=len(vocabulary), size=size, levels=1, gates=gates),
+        merge=GatedMerge(symbols=len(vocabulary), size=size, gates=gates),
         encoder=TransformerEncoder(size=size, layers=2, heads=4, dropout=0.0),
         reader=AttentionReader(size=size, layers=1, heads=4, dropout=0.0),
     )

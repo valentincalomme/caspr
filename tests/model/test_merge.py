@@ -43,17 +43,17 @@ def ids(*tokens: Token, vocabulary: Vocabulary = VOCABULARY) -> TokenIds:
     return make_batch([request], vocabulary).inputs
 
 
-def merge_with(*, levels: int = 1, seed: int = 0) -> GatedMerge:
+def merge_with(*, seed: int = 0) -> GatedMerge:
     """A merge with random weights, also in the gates."""
     torch.manual_seed(seed)
     gates = LearnedGates(size=SIZE)
     torch.nn.init.normal_(gates.linear.weight)
-    return GatedMerge(symbols=len(VOCABULARY), size=SIZE, levels=levels, gates=gates)
+    return GatedMerge(symbols=len(VOCABULARY), size=SIZE, gates=gates)
 
 
-def merged(*tokens: Token, levels: int = 1) -> Tensor:
+def merged(*tokens: Token) -> Tensor:
     """The vectors of these tokens, always from the same random weights."""
-    vectors: Tensor = merge_with(levels=levels)(ids(*tokens))[0].detach()
+    vectors: Tensor = merge_with()(ids(*tokens))[0].detach()
     return vectors
 
 
@@ -86,7 +86,7 @@ def test_the_worked_example_of_the_thesis() -> None:
         rows = [[0.1, 0.5, 0.9, 0.5], [0.1, 0.5, 0.8, 0.1]]
         return torch.tensor(rows if family else rows[::-1])
 
-    merge = GatedMerge(symbols=len(vocabulary), size=4, levels=1, gates=given_gates)
+    merge = GatedMerge(symbols=len(vocabulary), size=4, gates=given_gates)
     for symbol, vector in numbers.items():
         token_of_symbol = Token(key=symbol.key, value=symbol.name)
         number = vocabulary.key(Token(key=symbol.name, value="x")) if symbol.key == "concept" else None
@@ -112,14 +112,13 @@ FEATURES = st.lists(
 @given(features=FEATURES)
 def test_every_vector_has_length_one(features: Sequence[Feature]) -> None:
     """Tokens with many features don't win by being longer."""
-    assert same(merged(dutch(*features), levels=2).norm(dim=-1), torch.ones(1))
+    assert same(merged(dutch(*features)).norm(dim=-1), torch.ones(1))
 
 
 @pytest.mark.spec("MERGE-3")
-@pytest.mark.parametrize("levels", [1, 2])
-def test_without_features_only_the_identity_is_left(levels: int) -> None:
+def test_without_features_only_the_identity_is_left() -> None:
     """The version without features in experiment A is the same model with nothing declared."""
-    merge, identity = merge_with(levels=levels), IdentityMerge(symbols=len(VOCABULARY), size=SIZE)
+    merge, identity = merge_with(), IdentityMerge(symbols=len(VOCABULARY), size=SIZE)
     identity.embedding = merge.embedding
     tokens = ids(dutch(), LATIN, dutch())
     assert torch.equal(merge(tokens), identity(tokens))
@@ -140,7 +139,7 @@ def test_a_polarity_leaves_the_key_half_alone() -> None:
     def open_gates(token_keys: Tensor, _: Tensor, __: Tensor, /) -> Tensor:
         return torch.ones(len(token_keys), SIZE)
 
-    merge = GatedMerge(symbols=len(VOCABULARY), size=SIZE, levels=1, gates=open_gates)
+    merge = GatedMerge(symbols=len(VOCABULARY), size=SIZE, gates=open_gates)
 
     def expected(polarity: float) -> Tensor:
         """The identity plus the feature, of which only the second half gets the polarity."""
@@ -189,7 +188,7 @@ def test_gates_see_kinds_only() -> None:
         seen.append(learned(token_keys, roles, feature_keys))
         return seen[-1]
 
-    merge = GatedMerge(symbols=len(VOCABULARY), size=SIZE, levels=1, gates=watched)
+    merge = GatedMerge(symbols=len(VOCABULARY), size=SIZE, gates=watched)
     for token in (
         dutch(feature("similar_to", GERMAN)),
         Token.of("language:english", feature("similar_to", dutch(), polarity=-1)),
@@ -209,34 +208,66 @@ def test_new_gates_are_half_open() -> None:
     assert torch.equal(LearnedGates(size=SIZE)(*embeddings), torch.full((5, SIZE), 0.5))
 
 
-@pytest.mark.spec("MERGE-10")
-def test_levels_say_how_far_facts_travel() -> None:
-    """That Germanic is Indo-European reaches Dutch in two levels, and what is known about that in three."""
+def by_recursion(merge: GatedMerge, token: Token) -> Tensor:
+    """The equation of 3.2.3, with every feature embedded in the same way as the token itself.
 
-    def token(*, second: bool, third: bool) -> Token:
-        root = Token.of("family:indo_european", *[feature("has_property", LATIN)] * third)
-        family = Token.of("family:germanic", *[feature("part_of", root)] * second)
-        return dutch(feature("has_property", family))
+    It ends at a token without features, which is its plain identity, as in the worked example of 3.2.5.
+    """
 
-    bare, two, three = token(second=False, third=False), token(second=True, third=False), token(second=True, third=True)
-    assert same(merged(bare), merged(two))
-    assert not same(merged(bare, levels=2), merged(two, levels=2))
-    assert same(merged(two, levels=2), merged(three, levels=2))
-    assert not same(merged(two, levels=3), merged(three, levels=3))
+    def symbol(number: int) -> Tensor:
+        embedding: Tensor = merge.embedding.weight[number]
+        return embedding
+
+    key = symbol(VOCABULARY.key(token))
+    total = torch.cat([key, symbol(VOCABULARY.value(token))])
+    groups: dict[tuple[Token, str], list[Feature]] = {}
+    for one in token.features:
+        groups.setdefault((one.role, one.token.key), []).append(one)
+    for (role, _), members in groups.items():
+        average = torch.zeros(SIZE)
+        for one in members:
+            polarity = torch.tensor([1.0, one.polarity]).repeat_interleave(SIZE // 2)
+            average = average + one.weight * polarity * by_recursion(merge, one.token)
+        kind = symbol(VOCABULARY.value(role))[None], symbol(VOCABULARY.key(members[0].token))[None]
+        total = total + merge.gates(key[None], *kind)[0] * average / sum(one.weight for one in members)
+    return total / total.norm() if token.features else total
+
+
+@pytest.mark.spec("MERGE-10", "MERGE-12")
+@given(first=FEATURES, second=FEATURES)
+def test_features_are_embedded_like_the_token_itself(first: Sequence[Feature], second: Sequence[Feature]) -> None:
+    """The merge gives what plain recursion gives, whatever else is in the batch."""
+    family = Token.of("family:germanic", *first)
+    deep, flat = dutch(feature("has_property", family), *second), dutch(*second)
+    vectors = merged(deep, flat, GERMAN)
+    for vector, token in zip(vectors, (deep, flat, GERMAN), strict=True):
+        expected = by_recursion(merge_with(), token).detach()
+        assert same(vector, expected / expected.norm())
+
+
+@pytest.mark.spec("MERGE-12")
+def test_a_deep_fact_reaches_the_token() -> None:
+    """What is known about Indo-European changes the vector of Dutch, three features away."""
+
+    def token(*known: Feature) -> Token:
+        root = Token.of("family:indo_european", *known)
+        return dutch(feature("has_property", Token.of("family:germanic", feature("part_of", root))))
+
+    assert not same(merged(token()), merged(token(feature("has_property", LATIN))))
 
 
 @pytest.mark.spec("MERGE-11")
-def test_a_loop_is_no_problem() -> None:
-    """Dutch is similar to German, which is similar to Dutch. Each level only reads the one before."""
+def test_a_loop_that_was_cut_off_is_no_problem() -> None:
+    """Dutch is similar to German, which is similar to Dutch."""
     german = Token.of("language:german", feature("similar_to", dutch(feature("similar_to", GERMAN))))
-    vectors = merged(dutch(feature("similar_to", german)), german, levels=2)
+    vectors = merged(dutch(feature("similar_to", german)), german)
     assert vectors.isfinite().all()
     assert not same(vectors[0], vectors[1])
 
 
 def test_gradients_reach_everything() -> None:
     """The gates and the embeddings of tokens, features and roles can all be learned."""
-    merge = merge_with(levels=2)
+    merge = merge_with()
     merge(ids(dutch(feature("similar_to", GERMAN), feature("has_property", LATIN))))[0, 0, 0].backward()
     gates = merge.gates
     assert isinstance(gates, LearnedGates)
@@ -246,9 +277,3 @@ def test_gradients_reach_everything() -> None:
     touched = merge.embedding.weight.grad.abs().sum(dim=-1) > 0
     symbols = [VOCABULARY.value(token) for token in (dutch(), GERMAN, LATIN, Token.of("role:similar_to"))]
     assert touched[symbols].all()
-
-
-def test_a_merge_without_levels_is_refused() -> None:
-    """It would ignore every feature."""
-    with pytest.raises(ValueError, match="at least one level"):
-        GatedMerge(symbols=5, size=4, levels=0, gates=LearnedGates(size=4))

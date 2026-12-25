@@ -36,16 +36,16 @@ class LearnedGates(nn.Module):
 
 
 class GatedMerge(nn.Module):
-    """Averages features per group, lets part of each average through, and adds that to the identity."""
+    """Averages features per group, lets part of each average through, and adds that to the identity.
 
-    def __init__(self, *, symbols: int, size: int, levels: int, gates: Gates) -> None:
-        """Take the gates as they are. The levels say how far features of features are followed."""
+    A feature is embedded in the same way as the token itself, with its own features. A token can't contain itself, so
+    this always ends. What is known can run in circles, and `Declare` in `caspr.data.features` cuts those off.
+    """
+
+    def __init__(self, *, symbols: int, size: int, gates: Gates) -> None:
+        """Take the gates as they are."""
         super().__init__()
-        if levels < 1:
-            msg = f"a merge needs at least one level, got {levels}"
-            raise ValueError(msg)
         self.embedding = symbol_table(symbols=symbols, size=size)
-        self.levels = levels
         self.gates = gates
 
     @override
@@ -57,11 +57,16 @@ class GatedMerge(nn.Module):
             self.embedding(features.group_roles),
             self.embedding(features.group_keys),
         )
+        described = torch.zeros(len(identity), 1, dtype=torch.bool, device=identity.device)
+        described[features.group_owners] = True
+        # The vector of a token needs those of its features, and theirs those of their own features. All tokens take a
+        # step at once, so after as many steps as the longest chain has, every vector is what recursion would give
         vectors = identity
-        for _ in range(self.levels):
+        for _ in range(features.depth):
             let_through = gates * _averages(vectors, features)
-            vectors = functional.normalize(identity.index_add(0, features.group_owners, let_through), dim=-1)
-        return vectors[tokens.where]
+            merged = functional.normalize(identity.index_add(0, features.group_owners, let_through), dim=-1)
+            vectors = torch.where(described, merged, identity)
+        return functional.normalize(vectors, dim=-1)[tokens.where]
 
 
 def _averages(vectors: Tensor, features: FeatureIds) -> Tensor:
