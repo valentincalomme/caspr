@@ -20,15 +20,9 @@ A token outside the vocabulary is an error, unless you leave room for unknown va
 --8<-- "tests/usage/test_vectors.py:unknown"
 ```
 
-## A token without features
+## From a token to its vector
 
-We ask in which language a text is written, with three candidates:
-
-```python
---8<-- "tests/usage/test_vectors.py:request"
-```
-
-`make_batch` turns requests into tensors, and a **merge** turns the tokens in them into vectors. The simplest one is `IdentityMerge`, for tokens without features.
+A `TokenEmbedder` takes a token and returns its vector. It looks up the embeddings of the key and the value in one table, and a **merge** combines them with the features. The simplest merge is `IdentityMerge`, for tokens without features.
 
 ```python
 --8<-- "tests/usage/test_vectors.py:identity"
@@ -39,6 +33,14 @@ Half of the vector is the embedding of the key, the other half that of the value
 ```python
 --8<-- "tests/usage/test_vectors.py:halves"
 ```
+
+For many tokens at once:
+
+```python
+--8<-- "tests/usage/test_vectors.py:many"
+```
+
+A trained model has one ready: `predictor.embedder`.
 
 ## A token with features
 
@@ -56,10 +58,14 @@ vector = normalize(identity + gates A × average A + gates B × average B + ...)
 A worked example with small numbers is in [Section 3.2.5 of the thesis](https://github.com/valentincalomme/caspr/blob/main/paper/3-caspr.md#325-a-worked-example).
 
 ```python
---8<-- "tests/usage/test_vectors.py:language-vectors"
+--8<-- "tests/usage/test_vectors.py:random-embedder"
 ```
 
-`levels` appears twice. `Declare` decides which features are on the tokens, and `GatedMerge` how far it follows them. Keep them equal, because nothing checks it.
+Features are optional. The same embedder takes a token with or without them, and gives another vector:
+
+```python
+--8<-- "tests/usage/test_vectors.py:optional"
+```
 
 Dutch and German share a family, and all three languages share a script. This shows in the distances, before any training:
 
@@ -70,12 +76,6 @@ Dutch and German share a family, and all three languages share a script. This sh
 The embeddings are still random here. With short vectors, chance can hide the effect, which is why this example uses 1,024 numbers.
 
 ## Polarity in a vector
-
-This helper puts any tokens in a batch. A batch is made from requests, so the tokens go in as candidates.
-
-```python
---8<-- "tests/usage/test_vectors.py:ask-about"
-```
 
 A feature with polarity 1 pulls a token towards positive. With 0 only the key half counts, and with -1 the value half pushes away.
 

@@ -104,7 +104,7 @@ def make_batch(requests: Sequence[Request], vocabulary: Vocabulary) -> Batch:
         input_places=input_places,
         tasks=tasks,
         task_places=task_places,
-        candidates=_ids([candidates], vocabulary),
+        candidates=token_ids([candidates], vocabulary),
         allowed=torch.tensor(allowed),
         candidate_tokens=candidates,
     )
@@ -119,10 +119,11 @@ def _placed(rows: Sequence[Sequence[PlacedToken]], vocabulary: Vocabulary) -> tu
         ends=torch.tensor([[placed.end for placed in row] for row in full]),
         present=torch.tensor([[position < len(row) for position in range(longest)] for row in rows]),
     )
-    return _ids([[placed.token for placed in row] for row in full], vocabulary), places
+    return token_ids([[placed.token for placed in row] for row in full], vocabulary), places
 
 
-def _ids(rows: Sequence[Sequence[Token]], vocabulary: Vocabulary) -> TokenIds:
+def token_ids(rows: Sequence[Sequence[Token]], vocabulary: Vocabulary) -> TokenIds:
+    """Look up the numbers of tokens and of everything their features point to. All rows are equally long."""
     table = _with_features(token for row in rows for token in row)
     return TokenIds(
         where=torch.tensor([[table[token] for token in row] for row in rows]),

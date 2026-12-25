@@ -78,13 +78,13 @@ def test_a_trained_model_answers(predictor: Predictor) -> None:
     # --8<-- [end:predict]
 
 
-def test_forgetting_the_features_is_not_an_error(predictor: Predictor) -> None:
-    """The model reads other vectors than in training, and nothing warns about it."""
-    # --8<-- [start:forgotten]
+def test_a_request_without_features_works_too(predictor: Predictor) -> None:
+    """The model reads other vectors than in training, so the distances differ."""
+    # --8<-- [start:without-features]
     bare = entailment_request("a dog runs", "an animal runs", build=SegmentInput())
 
     assert predictor.predict(bare).distances != predictor.predict(declare.request(bare)).distances
-    # --8<-- [end:forgotten]
+    # --8<-- [end:without-features]
 
 
 def test_score_a_model(predictor: Predictor) -> None:

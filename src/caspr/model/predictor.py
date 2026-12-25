@@ -14,6 +14,7 @@ from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.model.batch import make_batch
 from caspr.model.caspr import CasprModel
+from caspr.model.embedder import TokenEmbedder
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,8 +34,13 @@ class Predictor:
 
     def __init__(self, *, model: CasprModel, vocabulary: Vocabulary) -> None:
         """Keep both, so that they can't get mixed up later."""
-        self._model = model
-        self._vocabulary = vocabulary
+        self.model = model
+        self.vocabulary = vocabulary
+
+    @property
+    def embedder(self) -> TokenEmbedder:
+        """Gives the vectors that this model uses for tokens."""
+        return TokenEmbedder(merge=self.model.merge, vocabulary=self.vocabulary)
 
     def predict(self, request: Request) -> Prediction:
         """Compare the projection with every candidate, without dropout."""
@@ -44,16 +50,16 @@ class Predictor:
         """Predict many requests, in their order. Those of similar length go together, which is faster."""
         order = sorted(range(len(requests)), key=lambda position: requests[position].input.length)
         predictions: dict[int, Prediction] = {}
-        device = next(self._model.parameters()).device
-        training = self._model.training
-        self._model.eval()
+        device = next(self.model.parameters()).device
+        training = self.model.training
+        self.model.eval()
         with torch.no_grad():
             for start in range(0, len(order), batch_size):
                 positions = order[start : start + batch_size]
-                batch = make_batch([requests[position] for position in positions], self._vocabulary).to(device)
-                for position, distances in zip(positions, self._model(batch).tolist(), strict=True):
+                batch = make_batch([requests[position] for position in positions], self.vocabulary).to(device)
+                for position, distances in zip(positions, self.model(batch).tolist(), strict=True):
                     named = zip(batch.candidate_tokens, distances, strict=True)
                     asked = {token: distance for token, distance in named if distance < math.inf}
                     predictions[position] = Prediction(distances=asked)
-        self._model.train(training)
+        self.model.train(training)
         return [predictions[position] for position in range(len(requests))]

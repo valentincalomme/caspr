@@ -45,6 +45,10 @@ class Vocabulary:
         """Count the symbols."""
         return len(self._numbers)
 
+    def __iter__(self) -> Iterator[Symbol]:
+        """Go through the symbols, in the order of their numbers."""
+        return iter(self._numbers)
+
     def key(self, token: Token) -> int:
         """Return the number of the key of this token."""
         return self._numbers[key_symbol(token)]

@@ -6,10 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from caspr.data.pairs import Dataset
+from caspr.data.pairs import Dataset, pair_examples
+from caspr.data.segments import SegmentInput
+from caspr.evaluation.scores import accuracy
 from caspr.experiments import run as module
 from caspr.experiments import table
 from caspr.experiments.run import run_all
+from caspr.experiments.saved import load_model
 from caspr.experiments.settings import Experiment, FewWordPairs, GatedSettings, RunSettings
 from caspr.experiments.table import tables
 from caspr.experiments.version import Version, current_version, flat, run_name
@@ -96,11 +99,25 @@ def test_a_run_that_was_broken_off_goes_on(
     with pytest.raises(KeyboardInterrupt):
         runner(one)
     assert not runner.tracker.finished("test")
-    assert len(list(tmp_path.glob("*.ckpt"))) == 1
+    assert len(list(tmp_path.glob("unfinished/*.ckpt"))) == 1
     runner.break_off_at = "round 1"
     assert any("round 2" in line for line in runner(one))
     assert runner.tracker.finished("test")[0].scores == unbroken.tracker.finished("test")[0].scores
-    assert not list(tmp_path.glob("*.ckpt"))
+    assert not list(tmp_path.glob("unfinished/*.ckpt"))
+
+
+@pytest.mark.spec("RUN-7")
+@pytest.mark.parametrize("version", [VERSION, TRIAL])
+def test_the_trained_model_is_kept(
+    experiment: Experiment, runner: Runner, tmp_path: Path, dataset: Dataset, version: Version
+) -> None:
+    """Loaded again, it gets the score on the test pairs that was recorded."""
+    runner(replace(experiment, runs=experiment.runs[:1]), version)
+    (record,) = runner.tracker.finished("test")
+    predictor = load_model(tmp_path / "models" / f"{record.run}.pt")
+    test = pair_examples(dataset.split("test"), build=SegmentInput())
+    given = [prediction.answer for prediction in predictor.predict_all([example.request for example in test])]
+    assert accuracy(given, [example.answer for example in test]) == record.scores["test"]
 
 
 @pytest.mark.spec("RUN-4")

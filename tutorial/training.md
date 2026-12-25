@@ -36,12 +36,12 @@ The model is trained in place, and on the graphics card if there is one.
 --8<-- "tests/usage/test_training.py:predict"
 ```
 
-!!! warning "Declare the features again when you ask"
+!!! warning "Features are optional, but they change the distances"
 
-    The model learned with features, so it needs them for every new request too. If you forget, there is no error, only other distances:
+    A request without features works too, but the model then gets other vectors than in training, so the distances differ:
 
 ```python
---8<-- "tests/usage/test_training.py:forgotten"
+--8<-- "tests/usage/test_training.py:without-features"
 ```
 
 ## Score it
@@ -72,4 +72,4 @@ With a checkpoint, everything is saved after every round. Start the same trainin
 
 The third round is done again, and the result is the same as without the break.
 
-Next: [use your own data](data.md).
+Next: [save the model for later](saving.md).

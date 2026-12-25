@@ -269,12 +269,24 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 - **It is built with Zensical** (`zensical.toml`) into `out/tutorial`, and the build is part of the automatic checks. It is not published anywhere. Working notes stay in `docs/`, outside of it.
 - **A change to the interface changes the tutorial** in the same pull request.
 
-**Open: steps that were awkward to explain.** Each is a proposal, and nothing is built.
+**Steps that were awkward to explain, with proposals.** Valentin answered on 25 December 2026.
 
-| What is awkward now | Proposal |
+| Was awkward | State |
 |---|---|
-| A trained model can't be saved for later use. The checkpoint is for continuing, holds no vocabulary, and an experiment deletes it at the end | `predictor.save(path)` and `Predictor.load(path)`. Issue 30 needs loading too |
-| Features have to be declared again for every new request. If that is forgotten there is no error, only other distances | The predictor holds the `Declare` it was trained with, and applies it. Or it refuses a request without features |
-| To see the vector of a token, it has to become a candidate of a made-up request | A function that takes tokens and gives vectors |
-| `Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))` is long, while a TOML file has a short form | `Feature.of("has_property", "family:germanic")` |
-| `levels` is given to `Declare` and to `GatedMerge`, and nothing checks that they agree | One place that sets both, or a check |
+| A trained model couldn't be saved for later use | Asked by Valentin and built: `specs/experiments/saved.md`. Every finished run keeps its model |
+| To see the vector of a token, it had to become a candidate of a made-up request | Asked by Valentin and built: `TokenEmbedder`, `specs/model/embedder.md` |
+| A model trained with features gives other distances if a new request has none, and nothing says so | Open. Whatever is chosen, features stay optional and a prediction always comes out (Valentin) |
+| `Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))` is long, while a TOML file has a short form | Open: `Feature.of("has_property", "family:germanic")` |
+| `levels` is given to `Declare` and to `GatedMerge`, and nothing checks that they agree | Open: one place that sets both, or a check |
+
+**Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
+
+### 8.9 Conflict: the vocabulary is not infinite (Open)
+
+Valentin, 25 December 2026: "We work in an infinite vocabulary world." The code does not do that yet. Embeddings are rows of a table, and the table gets its size when the model is built. A key, value or role that was not in the vocabulary then is an error, also if it has features. There is one exception: an unknown value shares one vector with all other unknown values under its key, if that was declared (VOCABULARY-5). Experiment C, adding something new, needs an answer as well.
+
+| Option | Gain | Cost |
+|---|---|---|
+| Add a row to the table when a new symbol comes up | Every symbol has a vector of its own, which can be trained | The new row is random until it is trained, and the model changes while it is used |
+| Compute the row from the name, for example with a hash | Truly infinite, and the model stays the same | Two names can collide or be similar by chance, and the row means nothing by itself |
+| No row: a new value has a value half of zeros, and only its key and features count | Fits the claim: what is known carries the new token | Two new values with the same features get the same vector |
