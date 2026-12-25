@@ -126,7 +126,7 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 | `Sampler` | When several tasks are trained together | Minimum share per task, and a state that can be saved |
 | Ideas for signal tasks (`docs/tasks.md`, only in the history of `legacy`, commit 2f8acbe) | When choosing signal tasks | Nothing chosen yet |
 
-Not carried over: the documentation site.
+Not carried over: the documentation site, which showed working notes. Valentin asked for a tutorial of the library on 25 December 2026, and that is separate from the notes: section 8.8.
 
 ## 8. Design of the codebase (proposal, 25 December 2026, Settled where marked)
 
@@ -146,7 +146,7 @@ src/caspr/
   experiments/   settings, build.py, train.py, run.py, table.py
 experiments/     one TOML file per experiment
 data/            manifest.toml is committed, the data itself is not
-tests/           same folders as src/caspr
+tests/           same folders as src/caspr, and usage/ for the examples in tutorial/
 ```
 
 - **Imports point one way:** `core` knows nothing of the rest. `data` and `model` know only `core`, and not each other. Only `experiments/` knows them all, and only its `build.py` turns names from a settings file into classes. `tests/test_import_rules.py` checks the imports.
@@ -260,3 +260,21 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 - **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in design check 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
 - **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
 - **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.
+
+### 8.8 The tutorial
+
+**Asked by Valentin, 25 December 2026:** the library should be easy to explain, with a tutorial that shows code from the tests. It is in `tutorial/`, from creating a token to running an experiment.
+
+- **Every example is a test** in `tests/usage/`. The pages include marked parts of those files, and `tests/test_tutorial.py` fails if a page has code of its own, a marked part is not shown, or a command is not explained.
+- **It is built with Zensical** (`zensical.toml`) into `out/tutorial`, and the build is part of the automatic checks. It is not published anywhere. Working notes stay in `docs/`, outside of it.
+- **A change to the interface changes the tutorial** in the same pull request.
+
+**Open: steps that were awkward to explain.** Each is a proposal, and nothing is built.
+
+| What is awkward now | Proposal |
+|---|---|
+| A trained model can't be saved for later use. The checkpoint is for continuing, holds no vocabulary, and an experiment deletes it at the end | `predictor.save(path)` and `Predictor.load(path)`. Issue 30 needs loading too |
+| Features have to be declared again for every new request. If that is forgotten there is no error, only other distances | The predictor holds the `Declare` it was trained with, and applies it. Or it refuses a request without features |
+| To see the vector of a token, it has to become a candidate of a made-up request | A function that takes tokens and gives vectors |
+| `Feature(role=Token.of("role:has_property"), token=Token.of("family:germanic"))` is long, while a TOML file has a short form | `Feature.of("has_property", "family:germanic")` |
+| `levels` is given to `Declare` and to `GatedMerge`, and nothing checks that they agree | One place that sets both, or a check |

@@ -15,6 +15,7 @@
 | `paper/` | The text of the thesis, one file per section, with its figures |
 | `experiments/` | One settings file per experiment |
 | `design_checks/` | Small experiments on made-up data, one per design decision |
+| `tutorial/` | How to use the library, step by step. The code in it comes from `tests/usage/` |
 | `slides/` | The scripts behind the storyline deck and the figures |
 
 ## Commands
@@ -31,6 +32,7 @@ uv run python -m caspr.experiments.table experiments/sick.toml    # only the tab
 uv run mlflow ui --backend-store-uri sqlite:///runs/runs.db       # look at the recorded runs in a browser
 CASPR_SICK=<path of the file> uv run pytest                       # also checks SICK itself. The file is in data/raw after a run
 uv run --with torch design_checks/groups.py                       # one design check
+uvx zensical@0.1.8 serve                                          # the tutorial in a browser, at localhost:8000
 python specs/check_specs.py                                       # specs, and whether tests, code and thesis match them
 python paper/check_citations.py                                   # sources, figures and punctuation of the paper
 paper/build.sh 3-caspr                                            # a PDF of one section
