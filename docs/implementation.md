@@ -117,6 +117,22 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 
 Keep CI to lint, types and tests. The import rules and the thesis links of 8.6 run as tests.
 
+## 7. What we take from the old code (Settled, 25 December 2026)
+
+The old code is on the `legacy` branch. Its structure went in the right direction, but its model code implements an earlier design, so that is not reused.
+
+| What | When | What changes |
+|---|---|---|
+| `LICENSE` | Done | Nothing. Whether it covers the paper text is open |
+| Automatic checks | Citation check: done. Lint, types and tests: with the first real code | One Linux job |
+| Ruff, mypy, pytest, pre-commit, `pyproject.toml` | With the first real code | Trimmed. `design_checks/`, `pilot/` and `slides/` are excluded |
+| Property tests for tokens (`tests/strategies/token.py`, `tests/unit/token.py`) | Stage 1 | Add weight, start and end. The role becomes a token |
+| Import rules (`.importlinter`, only in the history of `legacy`, commit 7d5c7a2) | With `caspr/core` | Rewritten to enforce "no torch in core" |
+| `Sampler` | When several tasks are trained together | Minimum share per task, and a state that can be saved |
+| Ideas for signal tasks (`docs/tasks.md`, only in the history of `legacy`, commit 2f8acbe) | When choosing signal tasks | Nothing chosen yet |
+
+Not carried over: the documentation site.
+
 ## 8. Design of the codebase (proposal, 25 December 2026)
 
 Nothing here is built. Names and skeletons are a starting point for writing the code by hand. They follow the stages of section 1, so a file is only made when its stage needs it.
@@ -140,7 +156,7 @@ tests/           same folders as src/caspr
 
 - **Imports point one way:** `core` knows nothing of the rest. `data` and `model` know only `core`, and not each other. Only `experiments/build.py` knows every concrete class.
 - So Lightning or MLflow can be replaced without touching the model or the data.
-- `data/` is in `.gitignore` now. It needs an exception for the manifest.
+- **`.gitignore` has to change first.** Its line `data/` hides every folder with that name, so also `src/caspr/data/`. It should be `/data/*`, with an exception for the manifest.
 
 ### 8.2 Switches
 

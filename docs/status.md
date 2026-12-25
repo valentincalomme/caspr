@@ -16,7 +16,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Appendix A. Design checks | Results are in `docs/experiments.md`, section 8. Not yet written as an appendix |
 | Literature | 117 sources, 116 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below |
-| Code | Nothing built, apart from the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch |
+| Code | Nothing built, apart from the design checks and a throwaway pilot. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
 
 ## The first real result
@@ -44,6 +44,7 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 | SICK or MultiNLI as main training set? | Depends on the pilot | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
+| Does the MIT license also cover the paper text? | Everything, or only the code. The `LICENSE` file is back as it was and makes no exception | Before the repository goes public |
 | Lightning and MLflow? | Proposal: both, each in one folder. Valentin leans towards them | Implementation |
 | Python version, form of the experiment files, what 100% coverage covers | Proposals in `docs/implementation.md`, section 6 | Implementation |
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
