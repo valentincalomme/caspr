@@ -1,8 +1,0 @@
-[run]
-source =
-    src/caspr
-    tests
-branch = true
-
-[report]
-show_missing = true

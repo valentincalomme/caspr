@@ -1,30 +1,20 @@
-# Ignore everything by default, and then provide exceptions for the files we do want to
-# keep track of. This helps accidentally adding files to source control and keeps the
-# .gitignore file more readable.
+# Made by scripts
+out/
+__pycache__/
+*.pyc
 
-# Ignore everything
-**/*
+# Data and models are downloaded or trained, never committed
+data/
+runs/
+SICK_NL.txt
+*.pt
+*.ckpt
 
-# But don't ignore directories
-!**/
-
-# We never want to ignore .keep or .gitignore files, and the directories they reside in
-!**/.keep
-!**/.gitignore
-
-# Unless it is in the generated /site folder
-/site
-
-# Root folder files
-!/.coveragerc
-!/.editorconfig
-!/.mypy.ini
-!/.pre-commit-config.yaml
-!/.pytest.toml
-!/.ruff.toml
-!/LICENSE
-!/Makefile
-!/zensical.toml
-!/pyproject.toml
-!/README.md
-!/uv.lock
+# Python and editors
+.venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.idea/
+.vscode/
+.DS_Store
