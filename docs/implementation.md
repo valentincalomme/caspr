@@ -24,7 +24,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
-There is no margin (Valentin, 26 December). It stays a setting.
+There is no margin, in general (Valentin, 26 December). The setting still exists, and stays at 0.
 
 **Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight. The result is a weighted average of the token itself and its groups, with gates as weights (one per number), and a tanh at the end. Changed on 26 December 2026. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
@@ -369,7 +369,7 @@ features.merge = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
 seed = [0, 1, 2, 3, 4]
 ```
 
-Two are ready to run: `experiments/margin.toml` and `experiments/projection.toml`, on SICK without features, with three seeds each. Neither has run.
+One is ready to run: `experiments/projection.toml`, on SICK without features, with three seeds. It has not run. The margin is not compared: there shouldn't be any (Valentin, 26 December).
 
 **What it takes (proposal):**
 
@@ -382,7 +382,6 @@ Two are ready to run: `experiments/margin.toml` and `experiments/projection.toml
 |---|---|---|---|
 | Merge | Gated average, added and scaled to length 1, R-GCN, no groups | New | `fusion`, `groups`, `feature_count`, `scale` |
 | Range of the projection | No limit, tanh | Exists, `experiments/projection.toml` | |
-| Margin | 0, 0.2 | Exists, `experiments/margin.toml` | |
 | Levels of features | 0, 1, 2 | Exists | `depth` |
 | Mixing tasks | Adaptive, uniform, by size | Exists | `sampling` |
 | Identity | Half key and half value, added | New | `identity` |
@@ -487,8 +486,8 @@ file = "runs/runs.db"
 An experiment names a file per part, and says what differs:
 
 ```toml
-name = "margin"
-description = "Does a margin help on pairs that were not in training?"
+name = "projection"
+description = "Does it hurt to keep projections in the range of the candidates?"
 features = "none"         # experiments/features/none.toml
 model = "small"
 tasks = "sick"
@@ -498,7 +497,7 @@ training = "until_learned"
 model.dropout = 0.1
 
 [sweep]
-training.margin = [0.0, 0.2]
+model.projection = ["tanh", "no limit"]
 seed = [0, 1, 2]
 ```
 
@@ -539,7 +538,7 @@ frozen = ["encoder", "reader"]
 **A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
 
 - A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, so the projection is limited. It is inaccurate close to those limits, and where the token itself has a small share.
-- Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. On ten made-up pairs, with a tanh and eight seeds each, a projection ended up at 1.3 from its own target without a margin, and at 0.3 with a margin of 0.2, while targets were 0.5 apart. So a warm start may need a margin. **Open,** and a condition for experiment C.
+- Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. On ten made-up pairs, with a tanh and eight seeds each, a projection ended up at 1.3 from its own target without a margin, and at 0.3 with a margin of 0.2, while targets were 0.5 apart. A margin is not an option (Valentin, 26 December), so a warm start has to work without one. **Open:** whether the average is a good enough start. Experiment C has to show it.
 
 The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.
 

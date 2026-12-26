@@ -21,4 +21,4 @@ Says how wrong the distances are. The right answer has to be nearer than all oth
 - Orderings in tiers (3.5.3).
 
 ## Open questions
-- Does a margin help on examples that were not in training? It is a setting, so an experiment can tell.
+- Should the margin leave the code? There shouldn't be any in general (Valentin, 26 December 2026), and no experiment uses one.

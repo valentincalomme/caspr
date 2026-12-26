@@ -278,7 +278,7 @@ Paper: 3.3.3.
 Paper: 3.5.
 
 - **No margin (Valentin, 26 December).** If the correct target is the nearest, loss and gradient are zero, however small the difference. Otherwise the loss is the sum of how much nearer each closer target is. This replaces a small flat margin.
-- **Why:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions to test. The margin stays a setting.
+- **Why:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions. A margin is not compared: there shouldn't be any in general (Valentin, 26 December).
 - **The sum is not divided by the number of wrong candidates (Valentin, 26 December).** Every pair in the wrong order is a signal. More candidates, or tiers, give more signals. The consequence: a task with many labels weighs more while it is still wrong.
 - Precedence extends this to tiers: earlier tiers nearer than later ones, no order inside a tier.
 - Reciprocal distance is for reporting only.

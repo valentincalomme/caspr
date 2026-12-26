@@ -22,4 +22,4 @@ Connects the features with the encoder and the reader, so that both can have the
 - Merging. Polarity changes the value half only, so the two halves can't be mixed before that.
 
 ## Open questions
-- **Can an averaged projection be the start of a new embedding?** The limit makes it possible to undo the tanh. But without a margin a projection can lie far from its own target. See `docs/implementation.md`, 8.13.
+- **Can an averaged projection be the start of a new embedding?** The limit makes it possible to undo the tanh. But there is no margin, so a projection can lie far from its own target. See `docs/implementation.md`, 8.13.

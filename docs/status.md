@@ -28,7 +28,7 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 **Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Specs of the parts are in `specs/`.
 
 **Next to the code:**
-1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/margin.toml` and `experiments/projection.toml`, the first two design decisions as experiments: six runs each.
+1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
 2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
 3. **Write Section 4.** It can start now.
 
@@ -45,8 +45,7 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
-| Does a warm start from averaged projections need a margin? | Without one, projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
-| Does a margin help on new examples? | There is none now. It is a setting, to be compared on real data | Experiment A |
+| Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
