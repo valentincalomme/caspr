@@ -9,6 +9,7 @@ from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.model.batch import Places, TokenIds, make_batch
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.identity import IdentityMerge
 from caspr.model.predictor import Prediction, Predictor
@@ -30,9 +31,11 @@ def request_with(*candidates: Token) -> Request:
 def random_model(*, dropout: float = 0.0) -> CasprModel:
     """A tiny model with random weights."""
     return CasprModel(
-        merge=IdentityMerge(symbols=len(VOCABULARY), size=16),
+        merge=IdentityMerge(symbols=len(VOCABULARY), size=12),
+        connector=Connector(features=12, model=16),
         encoder=TransformerEncoder(size=16, layers=1, heads=2, dropout=dropout),
         reader=AttentionReader(size=16, layers=1, heads=2, dropout=dropout),
+        projector=Projector(model=16, features=12),
     )
 
 
@@ -49,6 +52,11 @@ class CountingMerge:
         return torch.nn.functional.one_hot(tokens.values[tokens.where], len(VOCABULARY)).float()
 
 
+def unchanged(vectors: Tensor, /) -> Tensor:
+    """Keep the size."""
+    return vectors
+
+
 def no_encoder(vectors: Tensor, _: Places, /) -> Tensor:
     """Leave the input as it is."""
     return vectors
@@ -61,12 +69,33 @@ def read_first(_: Tensor, __: Places, encoded: Tensor, ___: Places, /) -> Tensor
 
 @pytest.mark.spec("MODEL-1", "MODEL-3", "MODEL-5")
 def test_all_parts_can_be_replaced() -> None:
-    """Three simple stand-ins work without any change to the model, and one merge serves all tokens."""
+    """Simple stand-ins work without any change to the model, and one merge serves all tokens."""
     merge = CountingMerge()
-    model = CasprModel(merge=merge, encoder=no_encoder, reader=read_first)
+    model = CasprModel(merge=merge, connector=unchanged, encoder=no_encoder, reader=read_first, projector=unchanged)
     batch = make_batch([request_with(CHARACTERS.tokens[0].token, A)], VOCABULARY)
     torch.testing.assert_close(model(batch), torch.tensor([[0.0, (2 / len(VOCABULARY)) ** 0.5]]))
     assert sorted(merge.asked) == [1, 2, 3]
+
+
+@pytest.mark.spec("CONNECT-2")
+def test_input_and_task_go_through_the_same_layer() -> None:
+    """The candidates don't go through it."""
+    model, seen = random_model(), []
+    assert isinstance(model.connector, Connector)
+    model.connector.register_forward_pre_hook(lambda _, given: seen.append(given[0].shape))
+    model(make_batch([request_with(A, B)], VOCABULARY))
+    assert seen == [(1, 3, 12), (1, 1, 12)]
+
+
+@pytest.mark.spec("CONNECT-4")
+def test_candidates_are_compared_as_the_merge_gives_them() -> None:
+    """So a distance can be worked out from the projection and the embedder alone."""
+    model, seen = random_model(), []
+    assert isinstance(model.projector, Projector)
+    model.projector.register_forward_hook(lambda _, __, given: seen.append(given[0, 0]))
+    distances = model(make_batch([request_with(A, B)], VOCABULARY))[0]
+    candidates = Predictor(model=model, vocabulary=VOCABULARY).embedder.embed_all([A, B])
+    torch.testing.assert_close(distances, torch.stack([(seen[0] - one).square().mean().sqrt() for one in candidates]))
 
 
 @pytest.mark.spec("MODEL-2", "MODEL-4")

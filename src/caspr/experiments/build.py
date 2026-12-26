@@ -33,6 +33,7 @@ from caspr.experiments.settings import (
     RealWordPairs,
 )
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.identity import IdentityMerge, Merge
 from caspr.model.merge import GatedMerge, LearnedGates
@@ -65,14 +66,15 @@ def build_model(settings: ModelSettings, vocabulary: Vocabulary, *, seed: int) -
     size, heads, dropout = settings.size, settings.heads, settings.dropout
     return CasprModel(
         merge=_merge(settings, symbols=len(vocabulary)),
+        connector=Connector(features=size, model=size),
         encoder=TransformerEncoder(size=size, layers=settings.layers, heads=heads, dropout=dropout),
         reader=AttentionReader(
             size=size,
             layers=settings.reader_layers,
             heads=heads,
             dropout=dropout,
-            limited=settings.projection == "tanh",
         ),
+        projector=Projector(model=size, features=size, limited=settings.projection == "tanh"),
     )
 
 

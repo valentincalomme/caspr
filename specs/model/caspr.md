@@ -8,7 +8,7 @@ needed for: all
 # Model
 
 ## Purpose
-Puts the merge, the encoder and the reader together, and compares the result with the candidates.
+Puts the merge, the connector, the encoder, the reader and the projector together, and compares the result with the candidates.
 
 ## Promises
 - **MODEL-1** The same merge makes the vectors of the input, the task and the candidates.

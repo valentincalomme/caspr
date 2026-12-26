@@ -10,6 +10,7 @@ from caspr.data.features import Declare
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.merge import GatedMerge, Gates, LearnedGates
 from caspr.model.predictor import Predictor
@@ -23,9 +24,11 @@ def small_model(vocabulary: Vocabulary, *, gates: Gates) -> CasprModel:
     """Build a model with random weights."""
     size = 64
     return CasprModel(
-        merge=GatedMerge(symbols=len(vocabulary), size=size, gates=gates),
+        merge=GatedMerge(symbols=len(vocabulary), size=32, gates=gates),
+        connector=Connector(features=32, model=size),
         encoder=TransformerEncoder(size=size, layers=2, heads=4, dropout=0.0),
         reader=AttentionReader(size=size, layers=1, heads=4, dropout=0.0),
+        projector=Projector(model=size, features=32),
     )
 
 
@@ -43,7 +46,7 @@ def test_an_untrained_model_answers_too() -> None:
     """The answer is a guess, but everything fits together."""
     # --8<-- [start:untrained]
     torch.manual_seed(0)
-    model = small_model(vocabulary, gates=LearnedGates(size=64))
+    model = small_model(vocabulary, gates=LearnedGates(size=32))
     predictor = Predictor(model=model, vocabulary=vocabulary)
 
     request = declare.request(entailment_request("a dog runs", "an animal runs", build=SegmentInput()))

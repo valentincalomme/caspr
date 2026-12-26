@@ -18,6 +18,7 @@ from caspr.data.samplers import AdaptiveSampler, Rounds, TaskExamples
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.embedder import TokenEmbedder
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.identity import IdentityMerge, SymbolTable
@@ -38,8 +39,10 @@ def tiny_model(*, dropout: float = 0.0, symbols: int = len(VOCABULARY)) -> Caspr
     torch.manual_seed(0)
     return CasprModel(
         merge=IdentityMerge(symbols=symbols, size=64),
+        connector=Connector(features=64, model=64),
         encoder=TransformerEncoder(size=64, layers=2, heads=4, dropout=dropout),
         reader=AttentionReader(size=64, layers=1, heads=4, dropout=dropout),
+        projector=Projector(model=64, features=64),
     )
 
 

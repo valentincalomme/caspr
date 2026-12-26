@@ -15,6 +15,7 @@ from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.evaluation.scores import MostCommonAnswer, accuracy
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.merge import GatedMerge, LearnedGates
 from caspr.model.predictor import Predictor
@@ -39,8 +40,10 @@ def small_training(*, rounds: int) -> Training:
     torch.manual_seed(0)
     model = CasprModel(
         merge=GatedMerge(symbols=len(vocabulary), size=64, gates=LearnedGates(size=64)),
+        connector=Connector(features=64, model=64),
         encoder=TransformerEncoder(size=64, layers=2, heads=4, dropout=0.0),
         reader=AttentionReader(size=64, layers=1, heads=4, dropout=0.0),
+        projector=Projector(model=64, features=64),
     )
     return Training(
         model=model,
