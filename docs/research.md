@@ -282,7 +282,7 @@ Paper: 3.5.
 **Revisit**
 - With zero margin, all targets on one point also gives zero loss.
 - Unit length makes Euclidean distance and cosine similarity rank targets the same way. Snell et al. (2017) found Euclidean clearly better than cosine without that normalization (68.2 vs 51.5 with five examples). Test normalizing one side only, or none.
-- **Scale of the merge (26 December, open).** Valentin wants similar but not equal lengths, the whole space in use, every number between -1 and 1, and no change for a token that equals the combined value of its features. Proposal, not decided: `m = (x + sum(g a)) / (1 + sum(g))`, number by number, scaled to the length of x, then `tanh`. It meets all of these, and scores the same as the current design on made-up data. Without the scaling step it is simpler, but tokens with many features drift towards 0 (8.20).
+- **Scale of the merge (26 December, open).** Valentin wants similar but not equal lengths, the whole space in use, every number between -1 and 1, no change for a token that equals the combined value of its features, and gates that pick the important numbers of each feature. Proposal, not decided: `tanh((h x + sum(g a)) / (h + sum(g)))`, number by number, where h is a gate for the token itself. It meets these for labels without a scaling step, and does at least as well as the current design on new labels that are told apart (8.20). **Not solved:** the objective pushes texts to the edges of the space.
 
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 

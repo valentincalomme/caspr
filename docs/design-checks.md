@@ -396,4 +396,35 @@ With training, set up as above. Accuracy in % on new labels, ten seeds. Known la
 - The range alone doesn't stop an average from shrinking, and adding pushes numbers against the edges: with 64 groups, 59% are beyond 0.9.
 - Scaled back, tanh does as well as our current design (41, 18 and 9), and meets all of the requirements.
 - The range also helps the average without scaling: 29 against 1. Why was not tested.
-- The checks spread starting values evenly. In training they can move. With the version in bold, labels ended up 8 to 16% longer than a random point on average.
+- The even spread is only where training starts. A random point says nothing about lengths afterwards, so those were measured below.
+
+**Gates that pick.** Valentin: gates should value some numbers of a feature more than others, so unrelated features need not cancel out. The random gates above did not do that. If every number comes from a single source, an average keeps its length without scaling. Length without training, by number of unrelated groups:
+
+| Gates | 1 | 4 | 64 |
+|---|---|---|---|
+| Random | 3.99 | 3.00 | 0.96 |
+| One group per number, and x always counts for 1 | 3.78 | 3.76 | 3.76 |
+| One source per number, and that can be x | 4.57 | 4.56 | 4.56 |
+
+So x needs a gate as well: `tanh((h x + sum(g a)) / (h + sum(g)))`, number by number. Gates are any positive number here, and only their shares count. A token that equals the gated average of its features still doesn't change. Accuracy in % on new labels, set up as above. Known labels are at 92 to 96:
+
+| Start of the gates | No fixed part, all groups matter | Fixed part, all groups matter | Fixed part, some don't matter |
+|---|---|---|---|
+| All equal | 37 (25-49) | 32 (22-45) | 19 (8-30) |
+| Each favors some numbers | 38 (18-58) | 30 (17-48) | 12 (5-25) |
+
+Lengths in training, six seeds, in the world where some groups don't matter. A random point has length 4.6, the largest possible is 8:
+
+| Merge | Steps | Labels with 0-1 groups | With 4-5 groups | Biggest share of one source per number |
+|---|---|---|---|---|
+| Equal start | 0 | 4.1 | 2.5 | 17% |
+| | 1,500 | 4.6 | 3.8 | 22% |
+| | 4,000 | 4.8 | 4.7 | 25% |
+| Start that favors | 0 | 4.4 | 3.9 | 72% |
+| | 1,500 | 4.8 | 4.9 | 72% |
+| | 4,000 | 5.0 | 5.6 | 72% |
+
+- **With a gate for x, scaling back isn't needed.** Lengths come out similar after training, from either start.
+- **Training hardly learns to pick by itself.** With equal gates the biggest share goes from 17% to 25%. A start that favors some numbers stays that way, at random, and doesn't score better.
+- **New labels with a fixed part of their own do better** than with the weight of x fixed at 1 and scaling back: 32 against 19, and 19 against 11. The ranges overlap. A likely reason, not tested: the gate can turn down a value that is unknown.
+- **Texts do not use the whole space.** After 4,000 steps, 77 to 81% of their numbers are beyond 0.9, with every version. The objective only compares distances, and longer vectors make those differences larger. Without a limit, text lengths kept growing, from 2 to 19. Scaling to length 1 prevents this. Not solved.

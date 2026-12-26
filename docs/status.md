@@ -45,7 +45,7 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
-| Do merged vectors get length 1, or numbers between -1 and 1? | Proposal: a gated average, scaled back to the token's own length, then tanh. `docs/research.md`, 3.6, and check 8.20 | Section 3, the merge |
+| Do merged vectors get length 1, or numbers between -1 and 1? | Proposal: a gated average in which the token has a gate too, then tanh. Texts still pile up at the edges. `docs/research.md`, 3.6, and check 8.20 | Section 3, the merge |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |

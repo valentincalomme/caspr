@@ -12,8 +12,11 @@ Part 2, training. Labels with none to five groups of features, as in groups.py. 
 Labels and texts are compared by distance. "unit" also scales the text vector to length 1, the others leave it free.
 "box" keeps every number between two limits with tanh, for labels and texts, with random points spread evenly over that range:
   box, add; box, average; box, own    merged as above, then squashed.   box, inside    squashed first, then averaged
+  box, pick     like box, average, but the token has a gate too, and only the share of each gate in their sum counts. No scaling
+  box, picky    the same, starting with random gates that each favor a few numbers, instead of equal ones
   average, band   like "average, own", with the length of x kept between 0.5 and 1.5
-Usage: python scale.py [geometry] [equal|unequal ...] [only=...;...] [apart=1]
+Part 3, lengths: how long labels and texts get in training, and how much of a number comes from its biggest source.
+Usage: python scale.py [geometry] [lengths] [equal|unequal ...] [only=...;...] [apart=1]
 """
 import sys, torch, torch.nn as nn, torch.nn.functional as F, statistics as st
 from multiprocessing import Pool
@@ -23,7 +26,8 @@ SIZE = (6, 4, 4, 8, 8); G = len(SIZE); OFF = torch.tensor([0, 6, 10, 14, 22]); N
 APART = float(next((a[6:] for a in sys.argv if a.startswith("apart=")), 1)); SHARE = dict(equal=[.18] * 5, unequal=[.55, .175, 0., .175, 0.])
 B = (3 / D) ** .5                                         # half the width of the box, so that a random point in it has length 1
 squash = lambda u: B * torch.tanh(u / B)
-def merge(how, x, a, g):                                    # x: (tokens, D), a and g: (tokens, groups, D). An absent group has gate 0
+def merge(how, x, a, g, own=1.):                                    # x: (tokens, D), a and g: (tokens, groups, D). An absent group has gate 0
+    if how.startswith("box, pick"): return squash((own * x + (g * a).sum(1)) / (own + g.sum(1)))   # the token has a gate of its own
     if how.startswith("box"):                               # "box, inside" averages points in the box. The others merge first and squash last
         if how == "box, inside": return merge("average", squash(x), squash(a), g)
         return squash(merge({"box, add": "add", "box, average": "average", "box, own": "average, own"}[how], x, a, g))
@@ -48,6 +52,16 @@ def geometry():
         w, a = torch.rand(T, 4, D, generator=g), pt(T, 4); z = squash(a) if how == "box, inside" else a; z = (w * z).sum(1) / w.sum(1)
         if how == "box, inside": z = B * torch.atanh((z / B).clamp(-.999999, .999999))
         print(f"{how:13}| " + " | ".join(row) + f" | explained {((merge(how, z, a, w) - squash(z)) / B).norm(dim=-1).mean():.2f}")
+    print("the same average, by number of groups, with gates that pick: length")
+    for name in ("random gates", "one open group per number, x has weight 1", "one source per number, x can be it"):
+        row = []
+        for n in (1, 4, 16, 64):
+            hot = lambda k: F.one_hot(torch.randint(0, k, (T, D), generator=g), k).transpose(1, 2).float(); own = 1.
+            if name[0] == "r": k = torch.rand(T, n, D, generator=g)
+            elif "weight" in name: k = hot(n)
+            else: k = hot(n + 1); own, k = k[:, 0], k[:, 1:]
+            row.append(f"{n}: {(merge('box, pick', y, pt(T, n), k, own) / B).norm(dim=-1).mean():.2f}")
+        print(f"{name:42}| " + " | ".join(row))
     print("dense graph: 200 tokens, 8 random neighbors each, gates 0.5. length, and (average similarity between two tokens), by level")
     x = u(200); x = x - x.mean(0); nb = torch.randint(0, 200, (200, 8), generator=g); half = torch.full((200, 8, D), .5)
     for keep in (True, False):                             # keep: every level starts from the identity again. Otherwise from the level before
@@ -74,11 +88,12 @@ class Model(nn.Module):
     def __init__(s, how):
         super().__init__(); s.how = how; H = D // 2; box = lambda n, d: B * torch.atanh(1.98 * torch.rand(n, d) - .99)
         e = lambda n, d: nn.Parameter(box(n, d) if how.startswith("box") else torch.randn(n, d) * D ** -.5)
-        s.K, s.V, s.O, s.X = e(G + 1, H), e(NV, H), e(L, H), e((NV + L) * SYM, D); s.gate = nn.Parameter(torch.zeros(G, D)); s.fixed = box(NEW, H) if how.startswith("box") else torch.randn(NEW, H) * D ** -.5; s.read = nn.Sequential(nn.Linear(D, 4 * D), nn.GELU(), nn.Linear(4 * D, D))
+        s.K, s.V, s.O, s.X = e(G + 1, H), e(NV, H), e(L, H), e((NV + L) * SYM, D); spread = 3. if "picky" in how else 0.; s.gate, s.mine = nn.Parameter(spread * torch.randn(G, D)), nn.Parameter(spread * torch.randn(D)); s.fixed = box(NEW, H) if how.startswith("box") else torch.randn(NEW, H) * D ** -.5; s.read = nn.Sequential(nn.Linear(D, 4 * D), nn.GELU(), nn.Linear(4 * D, D))
     def labels(s, v, w):                                   # a new label has the average of the known values, plus a fixed part of its own unless apart=0
         own = torch.cat([s.O[:S], s.O[:S].mean(0, keepdim=True) + APART * s.fixed]); x = torch.cat([s.K[G:].expand(L, -1), own], -1)
         if s.how.endswith("band"): n = x.norm(dim=-1, keepdim=True); x = x * n.clamp(.5, 1.5) / n
         a = torch.cat([s.K[:G][None].expand(L, G, -1), ((w / w.sum(2, keepdim=True).clamp(min=1e-9))[..., None] * s.V[v + OFF[None, :, None]]).sum(2)], -1)
+        if "pick" in s.how: return merge(s.how, x, a, torch.exp(s.gate) * (w.sum(2) > 0)[..., None], torch.exp(s.mine))
         return merge(s.how, x, a, torch.sigmoid(s.gate) * (w.sum(2) > 0)[..., None])
     def text(s, x): t = s.read(s.X[x].mean(1) * x.shape[1] ** .5); return F.normalize(t, dim=-1) if s.how.endswith("unit") else squash(t) if s.how.startswith("box") else t
 def near(t, l): return -.5 * ((t[:, None] - l[None]) ** 2).sum(-1)      # for length 1 this ranks and trains exactly like similarity
@@ -92,10 +107,25 @@ def one(arg, steps=1500):
         T = m.labels(v, w); ln = T.norm(dim=-1)
         def acc(ids): y = ids[torch.randint(0, len(ids), (4000,), generator=ge)]; return 100 * (near(m.text(texts(v, w, y, ge, share)), T).argmax(1) == y).float().mean().item()
         k = torch.arange(S); return acc(k), acc(k[n[:S] <= 1]), acc(torch.arange(S, L)), 100 * ln[:S][n[:S] <= 1].mean().item(), 100 * ln[:S][n[:S] >= 4].mean().item()
+MARKS = (0, 1500, 4000)
+def look(arg):                                             # lengths and gates during training, in units where a box goes from -1 to 1
+    how, share, seed = arg; v, w, g = world(seed); torch.manual_seed(seed); m = Model(how); o = torch.optim.AdamW(m.parameters(), 2e-3); n = (w.sum(2) > 0).sum(1)[:S]; out = []
+    for i in range(MARKS[-1] + 1):
+        if i in MARKS:
+            with torch.no_grad():
+                t = m.labels(v, w)[:S] / B; l = t.norm(dim=-1); x = m.text(texts(v, w, torch.arange(S).repeat(20), torch.Generator().manual_seed(1), share)) / B
+                k = torch.cat([m.mine[None], m.gate]).exp() if "pick" in how else torch.cat([torch.ones(1, D), torch.sigmoid(m.gate)]); far = lambda z: 100 * (z.abs() > .9).float().mean().item()
+                out.append([l.mean().item(), l.std().item(), l[n <= 1].mean().item(), l[n >= 4].mean().item(), far(t), x.norm(dim=-1).mean().item(), far(x), 100 * (k / k.sum(0)).max(0).values.mean().item()])
+        y = torch.randint(0, S, (64,), generator=g); sim = near(m.text(texts(v, w, y, g, share)), m.labels(v, w)[:S]); pos = sim.gather(1, y[:, None])
+        l = (sim - pos + .2).clamp(min=0).scatter(1, y[:, None], 0).sum(1).mean(); o.zero_grad(); l.backward(); o.step()
+    return out
 if __name__ == "__main__":
     A = sys.argv[1:]; only = [a[5:].split(";") for a in A if a.startswith("only=")]; run = [a for a in A if "=" not in a] or ["geometry", *SHARE]
     if "geometry" in run: geometry()
     with Pool() as p:
+        for how in (only[0] if only else ("average, own", "box, average", "box, own", "box, pick", "box, picky")) if "lengths" in run else ():
+            R = p.map(look, [(how, SHARE["unequal"], s) for s in range(6)], 1)
+            for j, k in enumerate(MARKS): print(f"{how:14}step {k:4} | " + " | ".join(f"{a} {st.mean(r[j][q] for r in R):.2f}" for q, a in enumerate(("label length", "spread", "0-1 groups", "4-5 groups", "% beyond .9", "text length", "% beyond .9", "biggest share of one gate, %"))), flush=True)
         for wd in [r for r in run if r in SHARE]:
             for how in only[0] if only else ("add", "add, unit", "average", "average, unit", "average, own", "average, band", "half", "half, unit", "half, own"):
                 R = p.map(one, [(how, SHARE[wd], s) for s in range(10)], 1)
