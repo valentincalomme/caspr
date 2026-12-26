@@ -38,7 +38,8 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 
 | Question | Options or proposal | Decides |
 |---|---|---|
-| Second task for RQ1, next to NLI | Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features | Experiment A |
+| Which datasets for the wider set of tasks? | Question answering, sentiment, translation, named entities, part of speech, toxicity, sarcasm. `docs/experiments.md`, section 4 | Every table with results |
+| Which steps does the data pipeline have, and what does a provider do? | The documents name Source, Adapter, Filter, Annotator, Example, Provider and Sampler, and don't explain Provider. `docs/implementation.md`, section 3 | Every new source |
 | Are the three depths of evidence and the order of experiments right? | `docs/experiments.md`, section 4 | The whole plan |
 | Is "a dog runs" the running example? | It is used everywhere, but not confirmed | Paper, figures and slides |
 | Which graphics card, and how fast? | Run `caspr.experiments.speed` | Size of the models |
@@ -58,7 +59,6 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Which meaning does a noun with several get? | Built with the most common one, and leaving such nouns out as the other setting. `specs/data/lexicon.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
-| Do all seeds of a run train on the same 100 pairs, or each on others? | Built: the same ones. `specs/data/items.md` | Experiment A |
 | What if the same text is in two sources? | Split all sources together, or check for it. `specs/data/items.md` | Adding a second source |
 | How is a checkpoint named? | Built with a path. `specs/experiments/configuration.md` | Experiment C |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |

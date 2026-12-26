@@ -9,7 +9,7 @@ Labels: **Settled**, **Open**, **Revisit** (a reason to look again), **Parked**.
 | 1. Introduction | Yes, draft 13: small changes to the accepted draft 11 | Nothing |
 | 2. Related work | Draft 13, after a wider search | Your comments |
 | 3. CASPr | Draft 6, with twelve figures | Your comments |
-| 4. Experimental setup | Yes, main choices made | A first long run, and the second task for RQ1 |
+| 4. Experimental setup | Yes, main choices made | A first long run |
 | 5. Results | Only the shape | Running experiments |
 | 6. Conclusions | Only the shape | Results |
 | 7. Future work | Yes | Nothing |
@@ -366,7 +366,7 @@ Details in `docs/experiments.md`. The section needs: tasks and data, model sizes
 
 **Direction (Settled):** NLI as the main task, generation (translation, inflection) as a core task as well, cheap word-level tasks as signals. The deadline is loose. Trained on Valentin's own laptop (Dell XPS 15, 32 GB), but compute doesn't decide what the thesis claims: every claim gets the evidence it needs, and shorter ablations are reported as such (experiments doc, section 4).
 
-**Missing:** a long run on a graphics card, the second task for RQ1, two licences, and a protocol per experiment. See `docs/status.md`.
+**Missing:** a long run on a graphics card, two licences, and a protocol per experiment. See `docs/status.md`.
 
 ## 5. Results
 

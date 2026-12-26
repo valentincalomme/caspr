@@ -23,4 +23,4 @@ One form for what every source gives: a text, or several that belong together, w
 
 ## Open questions
 - **The same text in two sources** can still get two different splits. Splitting all sources together would solve that. It matters as soon as a run has two sources.
-- Which training items are used depends on the seed of the split, not on that of the run. So all seeds of a run learn from the same 100 items, and their spread doesn't show how much depends on which 100. Experiment A needs a choice.
+- **To be changed (Valentin, 26 December 2026):** which training items are used depends on the seed of the split, so all seeds of a run learn from the same 100 items. Every seed has to get another part of the training set. Still open: may two parts overlap when there is enough data for separate ones?
