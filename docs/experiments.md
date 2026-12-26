@@ -149,7 +149,7 @@ On the trained model from C, including its new language or task. No weights chan
   - **Words:** the task for meaning with concepts only, and with the signal between inputs in a part of the batches. Same examples, same compute. Measure how often the nearest Dutch word to "dog" is "hond", for concepts that were not in training.
   - **Sentences:** the same measure on translated sentences, for example from Tatoeba or MASSIVE. Compare a model trained on words only with one that also saw pairs of sentences.
   - **Control:** the same signal with shuffled pairs.
-  - **Report the spread of the projections,** to catch that all of them end up on one point.
+  - **No margin,** as everywhere else. Always train the signal together with other tasks, and report the spread of the projections, to catch that all of them end up on one point.
   - Keep all translations of a sentence in the same split.
 
 ## 4. Tasks and data

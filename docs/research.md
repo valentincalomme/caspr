@@ -293,9 +293,7 @@ Paper: 3.5.
 - **Sentences:** only the signal between inputs, from translations or sentences that mean the same. A sentence has no concept as its target.
 - Shown in S7. Learning from pairs of inputs is well known, such as in SetFit (Tunstall et al., 2022). Don't claim it as new. What to show is that it needs no separate mechanism.
 
-**Open: does the signal between sentences need a margin?** Without one, the loss is also zero when all sentences lie on one point. For words, the concepts keep them apart. For sentences nothing does, apart from other tasks.
-1. No margin, as everywhere else, and measure the spread of the projections.
-2. A margin for this signal only.
+**No margin here either (Settled, 26 December).** The loss is then also zero when all sentences lie on one point. For words, the concepts keep them apart. For sentences only the other tasks do, so S7 trains this signal together with other tasks and reports the spread of the projections.
 
 **Watch out**
 - Compare projections of the same task only. The language of "dog" and "hond" differs, so for that task they should not be close.
