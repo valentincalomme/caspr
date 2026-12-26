@@ -1,6 +1,6 @@
 # Status
 
-Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 25 December 2026.
+Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 26 December 2026.
 
 **Deadline:** about three months from now, and loose. **Machine:** Valentin's own laptop, a Dell XPS 15 with 32 GB of memory and a graphics card, probably with 4 GB.
 
@@ -14,7 +14,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | 4. Experimental setup | Not written. The main choices are made, so it can start |
 | 5 to 7. Results, conclusions, future work | Only the shape, in `docs/research.md` |
 | Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
-| Literature | 117 sources, 116 read with a reading tool that can't see figures |
+| Literature | 125 sources, 124 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below |
 | Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
@@ -45,6 +45,7 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
+| Do merged vectors get length 1, or the token's own length? | Proposal: a gated average, scaled back to the token's own length. `docs/research.md`, 3.6, and check 8.20 | Section 3, the merge |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |

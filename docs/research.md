@@ -282,6 +282,7 @@ Paper: 3.5.
 **Revisit**
 - With zero margin, all targets on one point also gives zero loss.
 - Unit length makes Euclidean distance and cosine similarity rank targets the same way. Snell et al. (2017) found Euclidean clearly better than cosine without that normalization (68.2 vs 51.5 with five examples). Test normalizing one side only, or none.
+- **Scale of the merge (26 December, open).** Valentin wants similar but not equal lengths, and a token that its features explain perfectly should not change. Proposal, not decided: `(x + sum(g a)) / (1 + sum(g))`, number by number, scaled back to the length of x. It does both, and scores the same as the current design on made-up data. An average without scaling fails on new labels (8.20). Still to choose: how the lengths of x are kept similar, and whether features should touch the key half at all.
 
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 

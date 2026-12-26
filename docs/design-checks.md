@@ -336,3 +336,37 @@ Twelve made-up tasks share a small network: six easy ones, four hard ones (the l
 - **No task got worse.** The easy tasks stay at 100% with a third of the batches they had.
 - Tasks with bad labels get a large share (31 to 34%), because their answers never settle. Here that did no harm, but it can be wasteful.
 - **Limits:** the ranges of the hard tasks overlap between versions. Easy tasks were solved within 100 steps. A task that is stuck at a wrong but stable answer did not occur, while the literature says it does (Swayamdipta et al., 2020).
+
+## 8.20 Merging without changing the scale (26 December 2026, `scale.py`)
+Valentin's requirements: none or many features give similar lengths, features only adjust the position, the space inside the circle stays usable, and a token that its features explain perfectly doesn't change. x is the token, a the average of a group, g its gate per number.
+
+**Without training.** x and the features are random vectors of length 1, gates random. Length of the result, with its similarity to x in brackets:
+
+| Merge | 1 group | 4 groups | 64 groups | Moves if every feature equals x |
+|---|---|---|---|---|
+| Add: `x + sum(g a)` | 1.15 (0.87) | 1.53 (0.66) | 4.69 (0.21) | 2.08 |
+| Add, scaled to length 1 (our design) | 1.00 (0.87) | 1.00 (0.66) | 1.00 (0.22) | 0.18 |
+| Average: `(x + sum(g a)) / (1 + sum(g))` | 0.78 (0.89) | 0.55 (0.74) | 0.17 (0.38) | 0 |
+| **Average, scaled back to the length of x** | 1.00 (0.89) | 1.00 (0.74) | 1.00 (0.38) | 0 |
+| Half: at most half the way from x to the average | 0.86 (0.98) | 0.73 (0.97) | 0.54 (0.99) | 0 |
+
+- Adding grows with the number of groups. Averaging shrinks, because unrelated features cancel each other out.
+- **Depth,** 200 tokens with eight random neighbors each. After two levels, tokens are hardly more alike (0.03 at most). After eight, both versions that scale at every level give nearly the same vector for all (0.93), and the averages without scaling don't (0.01). That holds if every level starts from x again. If it starts from the level before, all versions end up the same.
+
+**With training.** 48 known labels with none to five groups of features, eight new ones with three to five, 1,500 steps, ten seeds. A new label has the average of the known values. Accuracy in % on new labels, lowest and highest in brackets. Known labels are at 92 to 96 everywhere. Texts are scaled to length 1 only in the version that scales the labels to 1. The last three columns differ in the fixed part of its own that a new label gets (`apart`), and in whether all groups show up in the texts:
+
+| Merge | No fixed part, all groups matter | Fixed part, all groups matter | Fixed part, some don't matter |
+|---|---|---|---|
+| Add | 29 (15-42) | 16 (4-34) | 9 (1-24) |
+| Add, scaled to length 1 (our design) | 41 (22-64) | 18 (6-37) | 9 (0-22) |
+| Average | 1 (0-3) | 4 (0-14) | 2 (0-9) |
+| Average, scaled to length 1 | 40 (21-63) | 18 (6-36) | 9 (0-20) |
+| **Average, scaled back to the length of x** | 39 (26-48) | 20 (7-42) | 12 (3-26) |
+| Half | not run | 0 (0-4) | 0 (0-0) |
+| Half, scaled back to the length of x | not run | 2 (0-8) | 0 (0-3) |
+
+- **An average alone fails on new labels.** Scaling is needed, but to length 1 or to the length of x makes no difference here.
+- **"Only adjust" can't be a fixed limit.** If features can never outweigh the token itself, new labels fail, because features are all they have.
+- **The fixed part costs a lot here:** 41 against 18 with our design. It is there to tell unknown values apart (`docs/implementation.md`, 8.9). In the library a new value gets its own row after one example, which this check doesn't have.
+- **What the test favors:** lengths carry no meaning in the made-up data, so nothing can be gained from using them.
+- **Limits:** ranges overlap widely. In the untrained part a feature can equal x. In CASPr the key half of a feature differs from that of the token unless both have the same key.
