@@ -5,17 +5,21 @@ import sys
 import tomllib
 from dataclasses import replace
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from caspr.data.self_supervised import CHANGES
 from caspr.experiments.settings import (
     AdaptiveSettings,
+    ChangeName,
     Experiment,
     FeatureSettings,
     FewWordSettings,
     FileSettings,
+    LabelSettings,
     LimitSettings,
     ModelSettings,
     RealWordSettings,
@@ -100,7 +104,7 @@ def test_every_part_can_be_written_and_read_back(name: str, text: str, size: int
     sampler = AdaptiveSettings(kind="adaptive", steps=size, watched=1, watch_from=2, minimum_share=share)
     features = replace(run.features, files={name: FileSettings(path=text), "characters": FileSettings(shuffled=True)})
     model = replace(run.model, size=size, dropout=share)
-    tasks = TaskSettings(sampler=sampler, named={name: real, **run.tasks.named})
+    tasks = TaskSettings(sampler=sampler, data=run.tasks.data, named={name: real, **run.tasks.named})
     training = replace(run.training, margin=share, stop={name: LimitSettings(kind="hours", limit=share)})
     changed = RunSettings(seed=size, features=features, model=model, tasks=tasks, training=training)
     assert parse(RunSettings, tomllib.loads(to_toml(changed))) == changed
@@ -243,15 +247,29 @@ def test_a_run_needs_a_task(tiny: RunSettings) -> None:
         replace(tiny.tasks, named={})
 
 
+@pytest.mark.spec("CONFIG-19")
+def test_a_task_needs_data_that_is_described(tiny: RunSettings) -> None:
+    """The error names both."""
+    with pytest.raises(ValueError, match="'entailment' is on data 'pairs', which is not described"):
+        replace(tiny.tasks, data={})
+
+
+def test_every_change_can_be_chosen() -> None:
+    """The names in the settings are those of the changes."""
+    assert get_args(ChangeName.__value__) == tuple(CHANGES)
+
+
 @pytest.mark.spec("CONFIG-3")
 def test_what_may_be_left_out(tiny: RunSettings, tiny_features: FeatureSettings) -> None:
     """Only what marks an exception."""
     text = to_toml(replace(tiny, features=replace(tiny_features, files={"characters": FileSettings()})))
     short = text.replace("shuffled = false\n", "")
-    for split in ("train", "dev", "test"):
-        short = short.replace(f'{split}_items = "all"\n', "")
-    assert len(text.splitlines()) - len(short.splitlines()) == 4
-    assert parse(RunSettings, tomllib.loads(short)) == parse(RunSettings, tomllib.loads(text))
+    optional = ('train_items = "all"', 'dev_items = "all"', 'test_items = "all"', 'segments = "all"')
+    for line in (*optional, 'references = ["word overlap"]'):
+        short = short.replace(f"{line}\n", "")
+    assert len(text.splitlines()) - len(short.splitlines()) == 6
+    task = parse(RunSettings, tomllib.loads(short)).tasks.named["entailment"]
+    assert task == LabelSettings(kind="label", data="pairs", field="entailment", metric="accuracy")
     required = [line for line in short.splitlines() if " = " in line]
     for line in required:
         with pytest.raises(ValueError, match=r"Field required|Unable to extract tag"):

@@ -1,26 +1,34 @@
 """Tests of preparing tasks, training on them and measuring speed, on a few made-up pairs."""
 
+import itertools
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Literal
 
 import pytest
 import torch
+from pydantic import TypeAdapter
 
-from caspr.data.pairs import Dataset, Language
-from caspr.data.splits import SplitPlan
+from caspr.core.tokens import Token
+from caspr.data.entailment import HYPOTHESIS
+from caspr.data.items import Dataset, Language
+from caspr.data.segments import Segment
+from caspr.data.self_supervised import CHANGES
+from caspr.data.splits import Split, SplitPlan
 from caspr.experiments import speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
     AdaptiveSettings,
+    DataSettings,
     FeatureSettings,
     FewWordSettings,
     FileSettings,
     FixedMixSettings,
+    LabelSettings,
     LimitSettings,
     ModelSettings,
+    OneTask,
     RunSettings,
-    SentencePairSettings,
 )
 from caspr.experiments.train import TaskData, Trained, prepare, train
 
@@ -57,13 +65,13 @@ def test_a_run_learns_and_reports_along_the_way(dataset: Dataset, tiny: RunSetti
 def test_the_control_can_not_see_the_premise(dataset: Dataset, tiny: RunSettings) -> None:
     """Pairs with the same second sentence get the same answer."""
     task = tiny.tasks.named["entailment"]
-    assert isinstance(task, SentencePairSettings)
+    assert isinstance(task, LabelSettings)
     named = {"entailment": replace(task, segments="last")}
     trained, tasks = run(dataset, replace(tiny, tasks=replace(tiny.tasks, named=named)))
     same = [
         example
-        for pair, example in zip(dataset.split("test"), tasks["entailment"].splits["test"], strict=True)
-        if pair.hypothesis == "no dog runs"
+        for item, example in zip(dataset.splits["test"], tasks["entailment"].splits["test"], strict=True)
+        if item.segments[1].text == "no dog runs"
     ]
     assert same[0].answer != same[1].answer
     one, other = (trained.predictor.predict(example.request).answer for example in same)
@@ -133,10 +141,10 @@ def test_a_run_gets_the_features_it_asks_for(dataset: Dataset, tiny: RunSettings
 
 def test_a_letter_that_is_new_in_the_test_can_be_read(dataset: Dataset, tiny: RunSettings) -> None:
     """What is known about it helps, although it never occurred in training."""
-    pairs = tuple(
-        replace(pair, hypothesis="\u00e9\u00e9n hond") if pair.split == "test" else pair for pair in dataset.pairs
-    )
-    trained, tasks = run(replace(dataset, pairs=pairs), with_features(tiny, levels=2))
+    new = Segment(token=HYPOTHESIS, text="\u00e9\u00e9n hond")
+    test = tuple(replace(item, segments=(item.segments[0], new)) for item in dataset.splits["test"])
+    changed = replace(dataset, splits={**dataset.splits, "test": test})
+    trained, tasks = run(changed, with_features(tiny, levels=2))
     assert 0 <= trained.score(tasks["entailment"], "test") <= 100
 
 
@@ -188,12 +196,99 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, datas
     monkeypatch.setattr(module, "fetch", lambda source, _: source.address)
     assert str(module.file("conceptnet")).endswith("conceptnet-assertions-5.7.0.csv.gz")
     monkeypatch.setattr(module, "read_sick", read)
+    described = tiny.tasks.data["pairs"]
+    assert module.load(replace(described, source="sick", language="nl")) is dataset
+    assert asked == ["SICK_NL.txt", "nl", described.split]
+    with pytest.raises(ValueError, match="no source 'made up', only sick"):
+        module.load(described)
+
+
+def on_data(kind: str, **own: object) -> OneTask:
+    """A task on the made-up pairs."""
+    return TypeAdapter[OneTask](OneTask).validate_python(
+        {"kind": kind, "data": "pairs", "metric": "accuracy", **own}, strict=False
+    )
+
+
+@pytest.mark.spec("TASKS-1", "ITEMS-2", "CONFIG-19")
+def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings) -> None:
+    """Supervised and self-supervised on the same items, which are read once, and a task about words."""
+    changes = {change: on_data("changed or not", change=change) for change in CHANGES}
+    named = {
+        **tiny.tasks.named,
+        **changes,
+        "hidden": on_data("hidden character", share=0.1),
+        "space": on_data("missing space"),
+        "halves": on_data("same text"),
+        "is a": IS_A,
+    }
+    unused = {"unused": replace(tiny.tasks.data["pairs"], source="nowhere")}
+    settings = replace(tiny, tasks=replace(tiny.tasks, data={**tiny.tasks.data, **unused}, named=named))
+    asked = []
+
+    def read(described: DataSettings) -> Dataset:
+        asked.append(described.source)
+        return dataset
+
+    tasks = prepare(settings, read=read)
+    trained = train(tasks, settings, look=quiet)
+    assert asked == ["made up"]
+    assert set(tasks) == set(named)
+    for name, task in tasks.items():
+        assert 0 <= trained.score(task, "test") <= 100, name
+        assert "most common answer" in task.references
+
+
+@pytest.mark.spec("TASKS-2", "ITEMS-2")
+def test_no_task_sees_a_text_of_another_split(dataset: Dataset, tiny: RunSettings) -> None:
+    """Also not in random words, or as the other half. Every split has its own letters here."""
+    letters: dict[Split, str] = {"train": "abc", "dev": "klm", "test": "xyz"}
+    text = Token(segment="text")
+    splits = {
+        split: tuple(
+            replace(item, segments=(Segment(token=text, text=f"{one}{two}{one} {two}{one}{one} {two}{two}{one}"),))
+            for item, (one, two) in zip(dataset.items(), itertools.permutations(own, 2), strict=False)
+        )
+        for split, own in letters.items()
+    }
+    named = {
+        **{change: on_data("changed or not", change=change) for change in CHANGES},
+        "hidden": on_data("hidden character", share=0.1),
+        "space": on_data("missing space"),
+        "halves": on_data("same text"),
+    }
+    settings = replace(tiny, tasks=replace(tiny.tasks, named=named))
+    for name, task in prepare(settings, read=lambda _: Dataset(splits=splits)).items():
+        for split, own in letters.items():
+            read = {one.token for example in task.splits[split] for one in example.request.input.tokens}
+            assert {token.value for token in read if token.key == "character"} <= {*own, " "}, name
+
+
+@pytest.mark.spec("ITEMS-4")
+def test_a_task_can_use_fewer_items(dataset: Dataset, tiny: RunSettings) -> None:
+    """Only of the split that it is asked for. More than there are is an error."""
     task = tiny.tasks.named["entailment"]
-    assert isinstance(task, SentencePairSettings)
-    assert module.load(replace(task, data="sick", language="nl")) is dataset
-    assert asked == ["SICK_NL.txt", "nl", task.split]
-    with pytest.raises(ValueError, match="no data with the name 'made up'"):
-        module.load(task)
+    assert isinstance(task, LabelSettings)
+
+    def made(**items: int) -> TaskData:
+        named = {"entailment": replace(task, **items)}  # type: ignore[arg-type]
+        return prepare(replace(tiny, tasks=replace(tiny.tasks, named=named)), read=lambda _: dataset)["entailment"]
+
+    everything, few = made(), made(train_items=3)
+    assert [len(few.splits[split]) for split in ("train", "dev", "test")] == [3, 10, 10]
+    assert few.splits["test"] == everything.splits["test"]
+    assert all(example in made(train_items=5).splits["train"] for example in few.splits["train"])
+    with pytest.raises(ValueError, match="'entailment' asks for 11 items in dev, and there are only 10"):
+        made(dev_items=11)
+    with pytest.raises(ValueError, match="train_items has to be at least 1, got 0"):
+        made(train_items=0)
+
+
+def test_a_task_without_examples_is_an_error(dataset: Dataset, tiny: RunSettings) -> None:
+    """Before training, and not when the test is scored."""
+    empty = replace(dataset, splits={**dataset.splits, "test": ()})
+    with pytest.raises(ValueError, match="'entailment' has no examples in test"):
+        prepare(tiny, read=lambda _: empty)
 
 
 def test_speed_is_measured_for_every_size(

@@ -1,17 +1,20 @@
 [sampler]
 kind = "everything"     # every example once per round
 
-[named.entailment]
-kind = "sentence pairs"
-metric = "accuracy"
-data = "animals"
+[data.animals]
+source = "made up"
 language = "en"
-segments = "all"
+split = { train = 50, dev = 25, test = 25, seed = 0 }  # percent. The same for every task on this data
 
-[named.entailment.split]
-kind = "random"         # or "stratified": every label keeps its share
-train = 50              # percent of all pairs
-dev = 25
-test = 25
-seed = 0                # which pairs go where
+[named.entailment]      # supervised: there is a label
+kind = "label"
+data = "animals"
+field = "entailment"
+metric = "accuracy"
 train_items = "all"     # or a number, and the same for dev_items and test_items
+
+[named.shuffled_words]  # self-supervised: the text itself gives the answer
+kind = "changed or not"
+data = "animals"
+change = "shuffled words"
+metric = "accuracy"

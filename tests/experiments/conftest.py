@@ -2,20 +2,23 @@
 
 import pytest
 
-from caspr.data.pairs import Dataset, Origin, Pair
+from caspr.data.entailment import HYPOTHESIS, PREMISE
+from caspr.data.items import Dataset, Item, Label, Origin
+from caspr.data.segments import Segment
 from caspr.data.splits import Split, SplitPlan
 from caspr.data.ten_pairs import PAIRS
 from caspr.experiments.settings import (
     AttentionSettings,
+    DataSettings,
     EverySettings,
     EverythingSettings,
     FeatureSettings,
     GatedSettings,
+    LabelSettings,
     LoggingSettings,
     ModelSettings,
     NothingLeftSettings,
     RunSettings,
-    SentencePairSettings,
     TaskSettings,
     TrainingSettings,
     TransformerSettings,
@@ -27,20 +30,15 @@ SPLITS: tuple[Split, ...] = ("train", "dev", "test")
 @pytest.fixture
 def dataset() -> Dataset:
     """The same ten pairs for training, development and test."""
-    return Dataset(
-        pairs=tuple(
-            Pair(
-                origin=Origin(source="made up", item=str(line), line=line, language="en"),
-                split=split,
-                premise=premise,
-                hypothesis=hypothesis,
-                answer=answer,
-            )
-            for split in SPLITS
-            for line, (premise, hypothesis, answer) in enumerate(PAIRS)
-        ),
-        dropped=(),
+    items = tuple(
+        Item(
+            origin=Origin(source="made up", item=str(line), line=line, language="en"),
+            segments=(Segment(token=PREMISE, text=premise), Segment(token=HYPOTHESIS, text=hypothesis)),
+            labels=(Label(field="entailment", value=answer),),
+        )
+        for line, (premise, hypothesis, answer) in enumerate(PAIRS)
     )
+    return Dataset(splits=dict.fromkeys(SPLITS, items))
 
 
 @pytest.fixture
@@ -70,14 +68,14 @@ def tiny(tiny_features: FeatureSettings, tiny_model: ModelSettings) -> RunSettin
         model=tiny_model,
         tasks=TaskSettings(
             sampler=EverythingSettings(kind="everything"),
+            data={
+                "pairs": DataSettings(
+                    source="made up", language="en", split=SplitPlan(train=60, dev=20, test=20, seed=0)
+                )
+            },
             named={
-                "entailment": SentencePairSettings(
-                    kind="sentence pairs",
-                    metric="accuracy",
-                    data="made up",
-                    language="en",
-                    segments="all",
-                    split=SplitPlan(kind="random", train=60, dev=20, test=20, seed=0),
+                "entailment": LabelSettings(
+                    kind="label", data="pairs", field="entailment", metric="accuracy", references=("word overlap",)
                 )
             },
         ),

@@ -231,7 +231,7 @@ Specs: `specs/data/`.
 - **Every example can be traced** to its source and line. All translations of one sentence are in the same split.
 
 **Not built yet**
-- **The Protocols `Source`, `Adapter`, `Filter` and `Annotator`** of section 3. SICK is read by one function, `read_sick`.
+- **The Protocols `Source`, `Adapter` and `Filter`** of section 3. A source is one function that gives items (8.14). What section 3 calls an annotator is now a `Task`.
 - **Filters,** as functions that return the example or a reason. No experiment leaves out usable pairs so far.
 - **A general cache,** under a hash of input, settings and code version. Only what is read from ConceptNet is kept so far.
 
@@ -452,19 +452,16 @@ watch_from = 640
 minimum_share = 0.33
 
 [tasks.named.entailment]
-kind = "sentence pairs"
+kind = "label"
+data = "sentences"
+field = "entailment"
 metric = "accuracy"
-data = "sick"
-language = "en"
-segments = "all"
-
-[tasks.named.entailment.split]
-kind = "random"           # or "stratified": every label keeps its share
-train = 60                # percent of all pairs
-dev = 20
-test = 20
-seed = 0
 train_items = "all"       # or a number, and the same for dev_items and test_items
+
+[tasks.data.sentences]
+source = "sick"
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0 }  # percent
 
 [training]
 rounds = 100
@@ -537,7 +534,7 @@ frozen = ["encoder", "reader"]
 
 - **An experiment has a name and a description.** The research question and the depth are no settings anymore, and the description can mention them.
 - **Every run has an ID,** a UUID of version 7, so that runs sort by time. Next to it, a fingerprint of settings, code and data says whether a run was already done.
-- **Every item is in training, development or test, by percentages.** Random or stratified. After that, each of the three can be limited to a number of items, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md`.
+- **Every item is in training, development or test, by percentages.** Random, or stratified by a field. After that, each task can limit them to a number of items, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md` and 8.14.
 
 **A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
 
@@ -546,56 +543,59 @@ frozen = ["encoder", "reader"]
 
 The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.
 
-### 8.14 Data and tasks in general (proposal of Claude, 26 December 2026, open)
+### 8.14 Data and tasks in general (26 December 2026)
 
-**Settled by Valentin:** SICK is a task like any other. The design has to work for all tasks, supervised and self-supervised.
+Specs: `specs/data/items.md` and `specs/data/tasks.md`.
 
-**What already works for any task: the model, the loss and training.** Checked on made-up examples in one model, with two seeds: entailment about two sentences (10 examples), the language of a text (4), the kind of a word within a text (8), and a hidden character, for which the text itself is the answer (19 examples, 16 candidates). All were learned by heart, without a change in the library. This says nothing about how well they generalize. Not checked: producing text, and matching with whole texts as candidates.
+**Settled by Valentin:**
 
-**What doesn't: how data is read and configured.**
+- **SICK is a task like any other.** The design has to work for all tasks, supervised and self-supervised.
+- **Every task yields the same type of example,** which goes into CASPr in the same way.
+- **The split is made on the data.** An item is for training, development or test, whatever tasks use it.
+- **Self-supervised tasks:** hidden characters, shuffled or reversed characters and words, missing spaces, random texts, typos, halves of a text and dropped words.
 
-| Now | Problem |
-|---|---|
-| A run can read one dataset of sentences, SICK | Every new dataset needs a change in the code that trains |
-| The split belongs to a task | Two tasks on the same texts could each make their own split. A test text of one is then a training text of the other |
-| A dataset is a list of pairs with one label | No room for one text with a label, words with labels, or a text without labels |
-| Stratified means by the label | Self-supervised tasks have no label, and tagging has many per text |
-| Word overlap is always computed as a reference | It only makes sense for two texts |
-| Examples are made once, before training | For hidden characters, one would like to hide others in every round |
+**How it works, from source to model:**
 
-**Proposal:** data and task apart. Data is a source with one split. A task says what is asked about it, and turns each item into no, one or many examples.
+| Step | Type | Example |
+|---|---|---|
+| A source gives items | `Item`: segments of text, and labels, also none | "wake me at nine", intent: set_alarm |
+| Items get a split | `Dataset` | training |
+| A task turns items into examples | `Task` | was a typo made? |
+| CASPr gets examples | `Example`: input, task token on a stretch of it, candidates, answer | "wkae me at nine", `task:typo`, yes or no, yes |
+
+A new source is a function that gives items. A new change to a text is one function and one name. The model, the loss and training stay as they are.
 
 ```toml
 [data.requests]
-source = "massive"
-languages = ["en", "nl"]
-split = { kind = "random", train = 60, dev = 20, test = 20, seed = 0 }
+source = "massive"              # not built, an example of another source
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0 }
 
 [named.intent]                  # supervised: one label per text
-data = "requests"
 kind = "label"
+data = "requests"
 field = "intent"
+metric = "accuracy"
 train_items = 100
 
-[named.slots]                   # supervised: labels on words within the text
+[named.typo]                    # self-supervised: uses all training texts
+kind = "changed or not"
 data = "requests"
-kind = "spans"
-field = "slots"
-train_items = 100
+change = "typo"
+metric = "accuracy"
 
-[named.hidden_characters]       # self-supervised: uses all training texts, also those without a label for intent
-data = "requests"
+[named.hidden_character]
 kind = "hidden character"
+data = "requests"
 share = 0.15
+metric = "accuracy"
 ```
 
-- The split belongs to the data, so that all tasks on it share the same test texts.
-- The number of items belongs to the task. So a model can learn from 100 labels and all texts, which is the case of little data that the thesis is about.
-- A stratified split names the field that it keeps even.
-- A task names its metric and its references.
+**Checked on made-up data:** one model learns thirteen of these tasks together (design check 8.22), and the library can produce text (8.21).
 
-**Open**
-- May texts in development or test be used by a self-supervised task? Proposal: no.
-- Are self-supervised examples made again in every round? Then "nothing left to learn" can't end training, because there are always new examples.
-- The same text can occur in two sources. Proposal: such texts get the same split everywhere, by splitting all sources together.
-- Which self-supervised tasks do we want? The documents name none so far.
+**Not built yet**
+- **A second source.** Only SICK can be read, next to the word pairs.
+- **Tagging in full.** A label can be about a part of a text, but nothing asks about the words without one.
+- **Producing text in an experiment.** The task exists, and there is no setting for it, because there is no source with texts to produce.
+
+**Open:** see both specs. The largest ones: new examples in every round or not, and the same text in two sources.

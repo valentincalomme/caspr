@@ -16,6 +16,7 @@ nav = [
   { "Training" = "training.md" },
   { "Save and load" = "saving.md" },
   { "Your own data" = "data.md" },
+  { "Let it write" = "producing.md" },
   { "Several tasks at once" = "several-tasks.md" },
   { "Experiments" = "experiments.md" },
 ]

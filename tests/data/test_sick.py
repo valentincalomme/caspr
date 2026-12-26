@@ -1,17 +1,15 @@
 """Tests of reading SICK, on a few made-up lines in its format. The real file is checked separately."""
 
 import os
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from caspr.data.pairs import Dataset, Language, pair_examples
-from caspr.data.segments import SegmentInput
+from caspr.data.items import Dataset, Label, Language
 from caspr.data.sick import read_sick
-from caspr.data.splits import SplitPlan
+from caspr.data.splits import Split, SplitPlan
 
-PLAN = SplitPlan(kind="random", train=60, dev=20, test=20, seed=0)
+PLAN = SplitPlan(train=60, dev=20, test=20, seed=0)
 HEADER = "pair_ID sentence_A sentence_B entailment_label sentence_A_original sentence_B_original SemEval_set"
 ROWS = (
     ("1", "Een hond rent", "Een dier rent", "ENTAILMENT", "A dog runs ", "An animal runs", "TRAIN"),
@@ -29,11 +27,19 @@ def read(folder: Path, language: Language) -> Dataset:
     return read_sick(path, language=language, split=PLAN)
 
 
+def known(dataset: Dataset) -> dict[Split, list[tuple[str, tuple[Label, ...]]]]:
+    """What should be the same in all languages."""
+    return {split: [(item.origin.item, item.labels) for item in items] for split, items in dataset.splits.items()}
+
+
 @pytest.mark.spec("SICK-3")
 def test_pairs_keep_their_origin(tmp_path: Path) -> None:
     """Each pair knows its line, the header being line 1. Quotes are part of the text."""
-    pairs = read(tmp_path, "en").pairs
-    found = [(p.origin.item, p.origin.line, p.premise, p.hypothesis, p.answer.value) for p in pairs]
+    items = read(tmp_path, "en").items()
+    found = [
+        (i.origin.item, i.origin.line, *(segment.text for segment in i.segments), i.labels[0].value.value)
+        for i in items
+    ]
     assert found == [
         ("1", 2, "a dog runs", "an animal runs", "entailment"),
         ("2", 3, "a dog runs", "no dog runs", "contradiction"),
@@ -50,56 +56,24 @@ def test_unusable_lines_are_dropped_and_reported(tmp_path: Path) -> None:
         ("7", 6, "empty text"),
     ]
     assert dataset.report().splitlines() == [
-        "5 lines, 3 pairs, 2 dropped",
-        "en train contradiction: 1",
-        "en train entailment: 1",
-        "en train neutral: 1",
-        "en dropped, empty text: 1",
-        "en dropped, unknown label: 1",
+        "3 items, 2 dropped",
+        "train: 3",
+        "dev: 0",
+        "test: 0",
+        "train entailment relation:contradiction: 1",
+        "train entailment relation:entailment: 1",
+        "train entailment relation:neutral: 1",
+        "dropped, empty text: 1",
+        "dropped, unknown label: 1",
     ]
 
 
-@pytest.mark.spec("SICK-2")
-def test_translations_share_item_split_and_answer(tmp_path: Path) -> None:
-    """So a Dutch pair can't be in training while its English version is in the test."""
-    english, dutch = (
-        {pair.origin.item: (pair.split, pair.answer) for pair in read(tmp_path, language).pairs}
-        for language in ("en", "nl")
-    )
-    assert english.items() <= dutch.items()
-
-
-def test_examples_come_in_the_order_of_their_pairs(tmp_path: Path) -> None:
-    """The text of every example is that of the pair at the same place."""
-    pairs = read(tmp_path, "nl").pairs
-    examples = pair_examples(pairs, build=SegmentInput())
-    texts = [
-        "".join(placed.token.value for placed in example.request.input.tokens if placed.token.key == "character")
-        for example in examples
-    ]
-    assert texts == [pair.premise + pair.hypothesis for pair in pairs]
-    assert [example.answer for example in examples] == [pair.answer for pair in pairs]
-
-
-@pytest.mark.spec("SICK-5")
-def test_a_sentence_in_one_language_connects_pairs_in_all(tmp_path: Path) -> None:
-    """All lines share a Dutch sentence, so the English pairs stay together as well."""
-    assert {pair.split for pair in read(tmp_path, "en").pairs} == {"train"}
-
-
-@pytest.mark.spec("SICK-6")
-def test_only_what_the_plan_uses_is_read(tmp_path: Path) -> None:
-    """The same lines in both languages. A line that isn't used is not in the report either."""
-    path = tmp_path / "sick.txt"
-    read(tmp_path, "en")
-    plan = replace(PLAN, train_items=3)
-    english, dutch = read_sick(path, language="en", split=plan), read_sick(path, language="nl", split=plan)
-    taken = [
-        {pair.origin.item for pair in dataset.pairs} | {line.origin.item for line in dataset.dropped}
-        for dataset in (english, dutch)
-    ]
-    assert taken[0] == taken[1]
-    assert len(taken[0]) == 3
+@pytest.mark.spec("SICK-2", "SICK-5")
+def test_all_languages_have_the_same_items_splits_and_labels(tmp_path: Path) -> None:
+    """A line that can't be used in one language is dropped in all. All lines share a Dutch sentence."""
+    english, dutch = (read(tmp_path, language) for language in ("en", "nl"))
+    assert known(english) == known(dutch)
+    assert [len(items) for items in english.splits.values()] == [3, 0, 0]
 
 
 @pytest.mark.spec("SICK-2", "SICK-5")
@@ -111,10 +85,7 @@ def test_the_real_file_is_split_by_sentence() -> None:
     )
     for dataset in (english, dutch):
         assert not dataset.dropped
-        parts = [dataset.split(name) for name in ("train", "dev", "test")]
-        assert [len(part) for part in parts] == [5907, 1965, 1968]
-        sentences = [{text for pair in part for text in (pair.premise, pair.hypothesis)} for part in parts]
+        assert [len(items) for items in dataset.splits.values()] == [5907, 1965, 1968]
+        sentences = [{segment.text for item in items for segment in item.segments} for items in dataset.splits.values()]
         assert sum(map(len, sentences)) == len(set.union(*sentences))
-    assert [(p.origin.item, p.split, p.answer) for p in english.pairs] == [
-        (p.origin.item, p.split, p.answer) for p in dutch.pairs
-    ]
+    assert known(english) == known(dutch)

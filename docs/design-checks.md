@@ -430,3 +430,35 @@ Lengths in training, six seeds, in the world where some groups don't matter. A r
 - **Training hardly learns to pick by itself.** With equal gates the biggest share goes from 17% to 25%. A start that favors some numbers stays that way, at random, and doesn't score better.
 - **New labels with a fixed part of their own do better** than with the weight of x fixed at 1 and scaling back: 32 against 19, and 19 against 11. The ranges overlap. A likely reason, not tested: the gate can turn down a value that is unknown.
 - **Texts do not use the whole space.** After 4,000 steps, 77 to 81% of their numbers are beyond 0.9, with every version. The objective only compares distances, and longer vectors make those differences larger. Without a limit, text lengths kept growing, from 2 to 19. Scaling to length 1 prevents this. Not solved.
+
+## 8.21 Producing text with the library (26 December 2026, `produce.py`)
+Two made-up tasks in one model of the library, with our own loss, one character at a time: plurals of made-up words (400 to learn from), and two words that each have one translation (100 of the 144 combinations). 64 numbers, 2 layers, about 8,000 steps, three seeds. Whole texts right:
+
+| | Learned texts | New texts |
+|---|---|---|
+| Plural | 40 of 40, all seeds | 56, 46 and 54 of 60 |
+| Two words translated | 40, 40 and 38 of 40 | 23, 13 and 10 of 44 |
+
+- Text fits the same form as every other task: the task stands where the next character will come, and the candidates are all characters and an end.
+- The rule for plurals carries over to new words. It has to copy the word and choose between s, es and ies. Typical mistake: a character too many or too few, "turkks".
+- New combinations of known words go wrong more often than not. Whether more combinations or more training solve that was not tested. Check 8.17 used 40 words, new texts in every step and another loss, and got 100% on three words.
+- **Limit:** made-up words, a tiny model, short texts. The whole model runs again for every character.
+
+## 8.22 All kinds of tasks in one model (26 December 2026, `kinds_of_tasks.py`)
+400 made-up sentences such as "the big dog runs near the house", split 60/10/30. One supervised task (the kind of verb) and twelve self-supervised ones, learned together: 240 texts to learn from, 64 numbers, 2 layers, 40 rounds, two seeds. Accuracy on the test in %:
+
+| Task | Seed 0 | Seed 1 | Always the same answer |
+|---|---|---|---|
+| Kind of verb (labels) | 98 | 84 | 32 |
+| Shuffled characters, reversed characters, random characters | 100 | 100 | 41 to 48 |
+| Reversed in words, random words | 99 to 100 | 98 to 99 | 56 to 58 |
+| Shuffled words, shuffled in words | 98 to 99 | 96 | 43 to 55 |
+| Dropped word | 94 | 83 | 48 |
+| Typo | 67 | 59 | 55 |
+| Missing space | 100 | 100 | 50 |
+| Hidden character | 81 | 73 | 19 |
+| Same text | 72 | 69 | 54 |
+
+- All thirteen are examples of the same type, and training needed no change for any of them.
+- Some are far easier than others. Typos are hard here. "Same text" can't be fully solved, because many halves of these sentences also fit another one.
+- **Limit:** the sentences come from a small pattern. This shows that the tasks can be learned together, not that they help each other. That is experiment B.

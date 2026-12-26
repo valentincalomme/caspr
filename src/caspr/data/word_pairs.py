@@ -12,9 +12,9 @@ from typing import Literal
 from caspr.core.requests import Example, PlacedToken, Request
 from caspr.core.tokens import Token
 from caspr.data.segments import InputBuilder, Segment
+from caspr.data.tasks import NO, YES
 
 FIRST, SECOND = Token(segment="first"), Token(segment="second")
-YES, NO = Token(answer="yes"), Token(answer="no")
 
 # What the second word is to the first. "distant" shares a broader concept, but not directly
 type Link = Literal["same", "broader", "narrower", "sibling", "distant", "none"]

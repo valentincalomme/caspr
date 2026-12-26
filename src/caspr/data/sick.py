@@ -8,9 +8,10 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from caspr.core.tokens import Token
-from caspr.data.entailment import CONTRADICTION, ENTAILMENT, NEUTRAL
-from caspr.data.pairs import Dataset, Dropped, Language, Origin, Pair
-from caspr.data.splits import Split, SplitPlan, split_by_text
+from caspr.data.entailment import CONTRADICTION, ENTAILMENT, HYPOTHESIS, NEUTRAL, PREMISE
+from caspr.data.items import Dataset, Dropped, DropReason, Item, Label, Language, Origin, divide
+from caspr.data.segments import Segment
+from caspr.data.splits import SplitPlan
 
 COLUMNS: Mapping[Language, tuple[str, str]] = {
     "en": ("sentence_A_original", "sentence_B_original"),
@@ -18,26 +19,14 @@ COLUMNS: Mapping[Language, tuple[str, str]] = {
 }
 ANSWERS: Mapping[str, Token] = {"ENTAILMENT": ENTAILMENT, "NEUTRAL": NEUTRAL, "CONTRADICTION": CONTRADICTION}
 
-NEGATIONS: Mapping[Language, frozenset[str]] = {
-    "en": frozenset({"no", "not", "nobody", "nothing", "none", "without", "n't", "isn't"}),
-    "nl": frozenset({"geen", "niet", "niemand", "niets", "zonder"}),
-}
-
 
 def read_sick(path: Path, *, language: Language, split: SplitPlan) -> Dataset:
-    """Read the pairs in one language that the plan takes. They are the same ones in all languages."""
+    """Read the pairs in one language. The items and their splits are the same in all languages."""
     with path.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE))
-    splits = split_by_text([_all_texts(row) for row in rows], [row["entailment_label"] for row in rows], split)
-    read = [
-        _read_row(row, line=line, split=own, language=language)
-        for line, (row, own) in enumerate(zip(rows, splits, strict=True), start=2)
-        if own is not None
-    ]
-    return Dataset(
-        pairs=tuple(item for item in read if isinstance(item, Pair)),
-        dropped=tuple(item for item in read if isinstance(item, Dropped)),
-    )
+    read = [_read_row(row, line=line, language=language) for line, row in enumerate(rows, start=2)]
+    items = [one for one in read if isinstance(one, Item)]
+    return divide(items, split, dropped=[one for one in read if isinstance(one, Dropped)])
 
 
 def _texts(row: Mapping[str, str], language: Language) -> tuple[str, str]:
@@ -45,16 +34,17 @@ def _texts(row: Mapping[str, str], language: Language) -> tuple[str, str]:
     return row[first].strip().lower(), row[second].strip().lower()
 
 
-def _all_texts(row: Mapping[str, str]) -> set[str]:
-    return {text for language in COLUMNS for text in _texts(row, language) if text}
-
-
-def _read_row(row: Mapping[str, str], *, line: int, split: Split, language: Language) -> Pair | Dropped:
+def _read_row(row: Mapping[str, str], *, line: int, language: Language) -> Item | Dropped:
     origin = Origin(source="sick", item=row["pair_ID"], line=line, language=language)
-    premise, hypothesis = _texts(row, language)
+    everywhere = {text for one in COLUMNS for text in _texts(row, one)}
     answer = ANSWERS.get(row["entailment_label"])
-    if answer is None:
-        return Dropped(origin=origin, reason="unknown label")
-    if not premise or not hypothesis:
-        return Dropped(origin=origin, reason="empty text")
-    return Pair(origin=origin, split=split, premise=premise, hypothesis=hypothesis, answer=answer)
+    if answer is None or "" in everywhere:
+        reason: DropReason = "unknown label" if answer is None else "empty text"
+        return Dropped(origin=origin, reason=reason)
+    premise, hypothesis = _texts(row, language)
+    return Item(
+        origin=origin,
+        segments=(Segment(token=PREMISE, text=premise), Segment(token=HYPOTHESIS, text=hypothesis)),
+        labels=(Label(field="entailment", value=answer),),
+        belongs_with=frozenset(everywhere),
+    )

@@ -10,7 +10,7 @@ from torch import Tensor
 
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import Declare
-from caspr.data.pairs import Dataset
+from caspr.data.items import Dataset
 from caspr.data.rounds import RoundsByLength
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs

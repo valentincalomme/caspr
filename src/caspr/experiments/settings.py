@@ -15,8 +15,8 @@ from typing import Annotated, Literal
 from pydantic import Discriminator, Field, Tag, TypeAdapter, ValidationError
 from pydantic_core import ErrorDetails
 
-from caspr.data.pairs import Language
-from caspr.data.splits import SplitPlan
+from caspr.data.items import Language
+from caspr.data.splits import Split, SplitPlan
 
 AS_NEW, AS_SAVED = "as new", "as checkpoint"  # what Pydantic calls the two ways to give a part
 PARTS = ("features", "model", "tasks", "training")
@@ -121,16 +121,89 @@ type OneModel = Annotated[
 ]
 
 
-@dataclass(frozen=True, kw_only=True)
-class SentencePairSettings:
-    """Whether one sentence follows from another."""
+type Items = int | Literal["all"]
+type ChangeName = Literal[
+    "shuffled characters",
+    "shuffled words",
+    "shuffled in words",
+    "reversed characters",
+    "reversed in words",
+    "random characters",
+    "random words",
+    "typo",
+    "dropped word",
+]
 
-    kind: Literal["sentence pairs"]
-    metric: MetricName
-    data: str
+
+@dataclass(frozen=True, kw_only=True)
+class DataSettings:
+    """Where items come from, and which are for training, development and test. That holds for every task on them."""
+
+    source: str
     language: Language
-    segments: Literal["all", "last"]
     split: SplitPlan
+
+
+@dataclass(frozen=True, kw_only=True)
+class OnData:
+    """What every task on data says: on which, how it is scored, and how many items of each split it uses."""
+
+    data: str
+    metric: MetricName
+    train_items: Items = "all"
+    dev_items: Items = "all"
+    test_items: Items = "all"
+
+    def __post_init__(self) -> None:
+        """Refuse to use nothing."""
+        for split, items in self.items().items():
+            if items != "all" and items < 1:
+                msg = f"{split}_items has to be at least 1, got {items}"
+                raise ValueError(msg)
+
+    def items(self) -> Mapping[Split, Items]:
+        """Return how many items of each split are used."""
+        return {"train": self.train_items, "dev": self.dev_items, "test": self.test_items}
+
+
+@dataclass(frozen=True, kw_only=True)
+class LabelSettings(OnData):
+    """Supervised: what is the label in this field? "last" hides every segment but the last, as a control."""
+
+    kind: Literal["label"]
+    field: str
+    segments: Literal["all", "last"] = "all"
+    references: tuple[Literal["word overlap"], ...] = ()  # next to the most common answer. For two segments
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChangedSettings(OnData):
+    """Self-supervised: whether this change was made to the text."""
+
+    kind: Literal["changed or not"]
+    change: ChangeName
+
+
+@dataclass(frozen=True, kw_only=True)
+class HiddenCharacterSettings(OnData):
+    """Self-supervised: which character was here."""
+
+    kind: Literal["hidden character"]
+    share: float  # of the characters of a text
+
+
+@dataclass(frozen=True, kw_only=True)
+class MissingSpaceSettings(OnData):
+    """Self-supervised: whether there was a space after this character."""
+
+    kind: Literal["missing space"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SameTextSettings(OnData):
+    """Self-supervised: whether these are the two halves of one text."""
+
+    kind: Literal["same text"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -183,14 +256,25 @@ class AdaptiveSettings:
     minimum_share: float
 
 
-type OneTask = Annotated[SentencePairSettings | FewWordSettings | RealWordSettings, Field(discriminator="kind")]
+type TaskOnData = LabelSettings | ChangedSettings | HiddenCharacterSettings | MissingSpaceSettings | SameTextSettings
+type OneTask = Annotated[
+    LabelSettings
+    | ChangedSettings
+    | HiddenCharacterSettings
+    | MissingSpaceSettings
+    | SameTextSettings
+    | FewWordSettings
+    | RealWordSettings,
+    Field(discriminator="kind"),
+]
 
 
 @dataclass(frozen=True, kw_only=True)
 class TaskSettings:
-    """The tasks by name, and how they are mixed."""
+    """The data and the tasks on it, by name, and how the tasks are mixed. Tasks about words bring their own data."""
 
     sampler: Annotated[EverythingSettings | FixedMixSettings | AdaptiveSettings, Field(discriminator="kind")]
+    data: Mapping[str, DataSettings]
     named: Mapping[str, OneTask]
 
     def __post_init__(self) -> None:
@@ -198,6 +282,10 @@ class TaskSettings:
         if not self.named:
             msg = "named needs at least one task"
             raise ValueError(msg)
+        for name, task in self.named.items():
+            if isinstance(task, OnData) and task.data not in self.data:
+                msg = f"the task '{name}' is on data '{task.data}', which is not described"
+                raise ValueError(msg)
 
 
 @dataclass(frozen=True, kw_only=True)

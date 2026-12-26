@@ -2,10 +2,17 @@
 
 <!-- code: tests/usage/test_experiments.py:data-imports -->
 ```python
-from caspr.data.entailment import CONTRADICTION, ENTAILMENT, NEUTRAL
-from caspr.data.pairs import Dataset, Origin, Pair, pair_examples
-from caspr.data.segments import SegmentInput
-from caspr.data.splits import SplitPlan, split_by_text
+from random import Random
+
+import pytest
+
+from caspr.core.tokens import Token
+from caspr.data.entailment import CONTRADICTION, ENTAILMENT, HYPOTHESIS, NEUTRAL, PREMISE
+from caspr.data.items import Dataset, Item, Label, Origin, divide
+from caspr.data.segments import Segment, SegmentInput
+from caspr.data.self_supervised import ChangedOrNot, shuffle_words
+from caspr.data.splits import SplitPlan
+from caspr.data.tasks import AskLabel
 ```
 
 These sentences are made up, and stand for whatever you have.
@@ -24,54 +31,82 @@ SENTENCES = (
 )
 ```
 
-A `Pair` holds two sentences and the answer. Its `Origin` says where it comes from, so that every example can be traced back.
+An `Item` holds one or more segments of text, and labels. Its `Origin` says where it comes from, so that every example can be traced back.
 
 <!-- code: tests/usage/test_experiments.py:dataset -->
 ```python
-def read_sentences() -> Dataset:
-    """Turn the sentences into pairs, each with an origin and a split."""
-    texts = [{premise, hypothesis} for premise, hypothesis, _ in SENTENCES]
-    labels = [answer.value for _, _, answer in SENTENCES]
-    plan = SplitPlan(kind="random", train=50, dev=25, test=25, seed=0)
-    splits = split_by_text(texts, labels, plan)
-    pairs = [
-        Pair(
+def read_sentences(plan: SplitPlan) -> Dataset:
+    """Turn the sentences into items, and give each a split."""
+    items = [
+        Item(
             origin=Origin(source="made up", item=str(line), line=line, language="en"),
-            split=split,
-            premise=premise,
-            hypothesis=hypothesis,
-            answer=answer,
+            segments=(Segment(token=PREMISE, text=premise), Segment(token=HYPOTHESIS, text=hypothesis)),
+            labels=(Label(field="entailment", value=answer),),
         )
-        for line, ((premise, hypothesis, answer), split) in enumerate(zip(SENTENCES, splits, strict=True))
-        if split is not None  # None if the plan asks for fewer items than there are
+        for line, (premise, hypothesis, answer) in enumerate(SENTENCES)
     ]
-    return Dataset(pairs=tuple(pairs), dropped=())
+    return divide(items, plan)
 ```
 
-`split_by_text` divides the pairs over training, development and test, by the percentages of the plan. Pairs that share a sentence stay together, so no sentence is in two splits.
+`divide` gives every item a split, by percentage. Items that share a text stay together, so no text is in two splits. This happens before any task sees the items, so it holds for all tasks.
 
 <!-- code: tests/usage/test_experiments.py:splits -->
 ```python
-dataset = read_sentences()
-assert [len(dataset.split(name)) for name in ("train", "dev", "test")] == [4, 2, 2]
+dataset = read_sentences(SplitPlan(train=50, dev=25, test=25, seed=0))
+assert {split: len(items) for split, items in dataset.splits.items()} == {"train": 4, "dev": 2, "test": 2}
 
-texts = {name: {pair.premise for pair in dataset.split(name)} for name in ("train", "dev", "test")}
-assert texts["train"].isdisjoint(texts["test"] | texts["dev"])
+train, _, test = ({text for item in items for text in item.texts()} for items in dataset.splits.values())
+assert train.isdisjoint(test)
 ```
 
-If all pairs are connected through shared sentences, they all go to training. That happens with the ten pairs of the earlier pages.
+If all items are connected through shared sentences, they all go to training. That happens with the ten pairs of the earlier pages.
 
-## From pairs to examples
+## Items without labels
+
+An item doesn't need a label, and a label can be about a part of the text:
+
+<!-- code: tests/usage/test_experiments.py:other-items -->
+```python
+origin = Origin(source="made up", item="1", line=1, language="en")
+segments = (Segment(token=Token(segment="text"), text="wake me at nine"),)
+
+plain = Item(origin=origin, segments=segments)
+labeled = Item(
+    origin=origin,
+    segments=segments,
+    labels=(
+        Label(field="intent", value=Token(intent="set_alarm")),
+        Label(field="slot", value=Token(slot="time"), start=11, end=15),
+    ),
+)
+```
+
+## From items to examples
+
+A **task** turns items into examples. Examples have the same type for every task, so one model can learn from all of them together.
+
+- **Supervised:** `AskLabel` asks for the label of one field.
+- **Self-supervised:** `ChangedOrNot` changes about half of the texts, and asks whether this one was. No labels are needed. The other self-supervised tasks hide characters, remove spaces, or swap the second half of a text.
 
 <!-- code: tests/usage/test_experiments.py:to-examples -->
 ```python
-examples = pair_examples(dataset.split("train"), build=SegmentInput())
+entailment = AskLabel(
+    task=Token(task="entailment"),
+    field="entailment",
+    candidates=dataset.values("entailment"),
+    build=SegmentInput(),
+)
+shuffled = ChangedOrNot(task=Token(task="shuffled_words"), change=shuffle_words)
 
-assert len(examples) == 4
+train_items, rng = dataset.splits["train"], Random(0)  # noqa: S311, not about secrets
+examples = [*entailment.examples(train_items, rng=rng), *shuffled.examples(train_items, rng=rng)]
+
+assert {str(example.request.task.token) for example in examples} == {"task:entailment", "task:shuffled_words"}
+assert {str(example.answer) for example in examples[4:]} == {"answer:yes", "answer:no"}
 ```
 
 From here on it is the same as in [training](training.md): declare features, make a vocabulary, train.
 
-`dataset.report()` counts the pairs per language, split and answer, and what was dropped with the reason.
+`dataset.report()` counts the items per split and label, and what was dropped with the reason.
 
-Next: [train on several tasks at once](several-tasks.md).
+Next: [let the model write](producing.md).

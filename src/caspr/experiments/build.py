@@ -7,30 +7,39 @@ from pathlib import Path
 import torch
 
 from caspr.core.requests import Example
+from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.conceptnet import read_translations
 from caspr.data.features import KNOWN, DeclaredFeatures, read_features, shuffle_features
 from caspr.data.few_words import few_words, split_of
+from caspr.data.items import Dataset
 from caspr.data.lexicon import Translate, by_concept, by_word, choose_words, most_common, only
 from caspr.data.mix import MixedTasks
 from caspr.data.rounds import RoundsByLength
 from caspr.data.samplers import AdaptiveSampler, Rounds, Sampler, SizeSampler, TaskExamples, UniformSampler
-from caspr.data.segments import InputBuilder, LastSegmentInput, SegmentInput
+from caspr.data.segments import LastSegmentInput, SegmentInput
+from caspr.data.self_supervised import CHANGES, ChangedOrNot, HiddenCharacter, MissingSpace, SameText, different_texts
 from caspr.data.splits import split_by_name
+from caspr.data.tasks import AskLabel, Task
 from caspr.data.word_pairs import KIND_OF, SAME_KIND, TRANSLATION, Lexicon, PairExamples, PairMaker
 from caspr.data.wordnet import read_wordnet
 from caspr.experiments.settings import (
     AdaptiveSettings,
+    ChangedSettings,
     EverythingSettings,
     FeatureSettings,
     FewWordSettings,
     FileSettings,
     FixedMixSettings,
+    HiddenCharacterSettings,
+    LabelSettings,
     LimitSettings,
+    MissingSpaceSettings,
     ModelSettings,
     NothingLeftSettings,
     RealWordSettings,
-    SentencePairSettings,
+    SameTextSettings,
+    TaskOnData,
 )
 from caspr.model.caspr import CasprModel
 from caspr.model.connector import Connector, Projector
@@ -43,9 +52,27 @@ from caspr.training.stopping import MaxCompute, MaxExamples, MaxHours, NothingLe
 RELATIONS = {"translation": TRANSLATION, "same kind": SAME_KIND, "is a": KIND_OF}
 
 
-def build_input(settings: SentencePairSettings) -> InputBuilder:
-    """Choose how the texts of an example become one input."""
-    return SegmentInput() if settings.segments == "all" else LastSegmentInput()
+def build_task(settings: TaskOnData, data: Dataset) -> Task:
+    """Build what turns the items of this data into examples."""
+    match settings:
+        case LabelSettings():
+            return AskLabel(
+                task=Token(task=settings.field),
+                field=settings.field,
+                candidates=data.values(settings.field),
+                build=SegmentInput() if settings.segments == "all" else LastSegmentInput(),
+            )
+        case ChangedSettings():
+            name = settings.change.replace(" ", "_")
+            return ChangedOrNot(task=Token(task=name), change=CHANGES[settings.change])
+        case HiddenCharacterSettings():
+            seen = sorted({character for text in different_texts(data.items()) for character in text})
+            candidates = tuple(Token(character=character) for character in seen)
+            return HiddenCharacter(task=Token(task="hidden_character"), candidates=candidates, share=settings.share)
+        case MissingSpaceSettings():
+            return MissingSpace(task=Token(task="missing_space"))
+        case SameTextSettings():  # pragma: no branch, there is no other kind
+            return SameText(task=Token(task="same_text"))
 
 
 def feature_file(name: str, settings: FileSettings) -> Path:

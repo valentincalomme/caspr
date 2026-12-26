@@ -4,13 +4,18 @@ import shutil
 import tomllib
 from pathlib import Path
 
+# --8<-- [start:data-imports]
+from random import Random
+
 import pytest
 
-# --8<-- [start:data-imports]
-from caspr.data.entailment import CONTRADICTION, ENTAILMENT, NEUTRAL
-from caspr.data.pairs import Dataset, Origin, Pair, pair_examples
-from caspr.data.segments import SegmentInput
-from caspr.data.splits import SplitPlan, split_by_text
+from caspr.core.tokens import Token
+from caspr.data.entailment import CONTRADICTION, ENTAILMENT, HYPOTHESIS, NEUTRAL, PREMISE
+from caspr.data.items import Dataset, Item, Label, Origin, divide
+from caspr.data.segments import Segment, SegmentInput
+from caspr.data.self_supervised import ChangedOrNot, shuffle_words
+from caspr.data.splits import SplitPlan
+from caspr.data.tasks import AskLabel
 
 # --8<-- [end:data-imports]
 # --8<-- [start:run-imports]
@@ -38,43 +43,66 @@ SENTENCES = (
 
 
 # --8<-- [start:dataset]
-def read_sentences() -> Dataset:
-    """Turn the sentences into pairs, each with an origin and a split."""
-    texts = [{premise, hypothesis} for premise, hypothesis, _ in SENTENCES]
-    labels = [answer.value for _, _, answer in SENTENCES]
-    plan = SplitPlan(kind="random", train=50, dev=25, test=25, seed=0)
-    splits = split_by_text(texts, labels, plan)
-    pairs = [
-        Pair(
+def read_sentences(plan: SplitPlan) -> Dataset:
+    """Turn the sentences into items, and give each a split."""
+    items = [
+        Item(
             origin=Origin(source="made up", item=str(line), line=line, language="en"),
-            split=split,
-            premise=premise,
-            hypothesis=hypothesis,
-            answer=answer,
+            segments=(Segment(token=PREMISE, text=premise), Segment(token=HYPOTHESIS, text=hypothesis)),
+            labels=(Label(field="entailment", value=answer),),
         )
-        for line, ((premise, hypothesis, answer), split) in enumerate(zip(SENTENCES, splits, strict=True))
-        if split is not None  # None if the plan asks for fewer items than there are
+        for line, (premise, hypothesis, answer) in enumerate(SENTENCES)
     ]
-    return Dataset(pairs=tuple(pairs), dropped=())
+    return divide(items, plan)
 
 
 # --8<-- [end:dataset]
 
 
 def test_bring_your_own_data() -> None:
-    """Pairs that share a text end up in the same split."""
+    """Items that share a text end up in the same split."""
     # --8<-- [start:splits]
-    dataset = read_sentences()
-    assert [len(dataset.split(name)) for name in ("train", "dev", "test")] == [4, 2, 2]
+    dataset = read_sentences(SplitPlan(train=50, dev=25, test=25, seed=0))
+    assert {split: len(items) for split, items in dataset.splits.items()} == {"train": 4, "dev": 2, "test": 2}
 
-    texts = {name: {pair.premise for pair in dataset.split(name)} for name in ("train", "dev", "test")}
-    assert texts["train"].isdisjoint(texts["test"] | texts["dev"])
+    train, _, test = ({text for item in items for text in item.texts()} for items in dataset.splits.values())
+    assert train.isdisjoint(test)
     # --8<-- [end:splits]
     # --8<-- [start:to-examples]
-    examples = pair_examples(dataset.split("train"), build=SegmentInput())
+    entailment = AskLabel(
+        task=Token(task="entailment"),
+        field="entailment",
+        candidates=dataset.values("entailment"),
+        build=SegmentInput(),
+    )
+    shuffled = ChangedOrNot(task=Token(task="shuffled_words"), change=shuffle_words)
 
-    assert len(examples) == 4
+    train_items, rng = dataset.splits["train"], Random(0)  # noqa: S311, not about secrets
+    examples = [*entailment.examples(train_items, rng=rng), *shuffled.examples(train_items, rng=rng)]
+
+    assert {str(example.request.task.token) for example in examples} == {"task:entailment", "task:shuffled_words"}
+    assert {str(example.answer) for example in examples[4:]} == {"answer:yes", "answer:no"}
     # --8<-- [end:to-examples]
+
+
+def test_a_text_without_any_label() -> None:
+    """And one with a label on one of its words."""
+    # --8<-- [start:other-items]
+    origin = Origin(source="made up", item="1", line=1, language="en")
+    segments = (Segment(token=Token(segment="text"), text="wake me at nine"),)
+
+    plain = Item(origin=origin, segments=segments)
+    labeled = Item(
+        origin=origin,
+        segments=segments,
+        labels=(
+            Label(field="intent", value=Token(intent="set_alarm")),
+            Label(field="slot", value=Token(slot="time"), start=11, end=15),
+        ),
+    )
+    # --8<-- [end:other-items]
+    assert plain.labels == ()
+    assert labeled.about("slot")[0].value == Token(slot="time")
 
 
 def test_read_an_experiment() -> None:
@@ -123,7 +151,7 @@ def test_do_all_runs(tmp_path: Path) -> None:
         version=Version(commit="none", code="tutorial", trial=False),
         tracker=tracker,
         folder=tmp_path,
-        read=lambda settings: read_sentences(),  # noqa: ARG005, there is only one dataset
+        read=lambda data: read_sentences(data.split),
     )
     table = tables(experiment, tracker.finished(experiment.name))
 

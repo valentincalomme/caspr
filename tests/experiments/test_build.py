@@ -7,7 +7,7 @@ import pytest
 
 from caspr.core.requests import Example
 from caspr.core.tokens import Token
-from caspr.data.word_pairs import YES
+from caspr.data.tasks import YES
 from caspr.data.wordnet import Meaning, Wordnet
 from caspr.experiments import build as module
 from caspr.experiments.build import build_features, build_word_pairs

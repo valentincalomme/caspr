@@ -1,5 +1,6 @@
 """Prepares the tasks of a run, and trains one model on them, as the settings say."""
 
+import random
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -7,20 +8,30 @@ from pathlib import Path
 from caspr.core.requests import Example
 from caspr.core.tokens import Token
 from caspr.data.features import Declare
-from caspr.data.pairs import Dataset, Pair, pair_examples
-from caspr.data.sick import NEGATIONS, read_sick
+from caspr.data.items import Dataset, Item, take
+from caspr.data.sick import read_sick
 from caspr.data.sources import fetch, read_manifest
-from caspr.evaluation.scores import MostCommonAnswer, Reference, WordOverlap, accuracy
+from caspr.evaluation.scores import NEGATIONS, MostCommonAnswer, WordOverlap, accuracy
 from caspr.experiments.build import (
     RELATIONS,
     build_course,
     build_features,
-    build_input,
     build_rules,
+    build_task,
     build_word_pairs,
 )
 from caspr.experiments.saved import Start, features_of, start_model
-from caspr.experiments.settings import RunSettings, SavedFeatureSettings, SentencePairSettings
+from caspr.experiments.settings import (
+    DataSettings,
+    FewWordSettings,
+    LabelSettings,
+    MetricName,
+    OnData,
+    RealWordSettings,
+    RunSettings,
+    SavedFeatureSettings,
+    TaskOnData,
+)
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
 from caspr.training.fit import FitSettings, Outcome, Symbols, Training
@@ -30,7 +41,7 @@ METRICS = {"accuracy": accuracy}
 LEARNING: Mapping[str, Symbols] = {"no": "all", "known": "new", "all": "none"}  # which symbols, by what is frozen
 
 type Look = Callable[[int, Mapping[str, float]], None]
-type Read = Callable[[SentencePairSettings], Dataset]
+type Read = Callable[[DataSettings], Dataset]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -66,58 +77,95 @@ def file(name: str) -> Path:
     return fetch(read_manifest(DATA / "manifest.toml")[name], DATA / "raw")
 
 
-def load(settings: SentencePairSettings) -> Dataset:
-    """Read the pairs of sentences that are asked for."""
-    if settings.data != "sick":
-        msg = f"there is no data with the name '{settings.data}', only 'sick'"
+def load(settings: DataSettings) -> Dataset:
+    """Read the items from the source that is asked for."""
+    if settings.source not in SOURCES:
+        msg = f"there is no source '{settings.source}', only {', '.join(SOURCES)}"
         raise ValueError(msg)
-    return read_sick(file("sick"), language=settings.language, split=settings.split)
+    return SOURCES[settings.source](settings)
+
+
+# A new source is one more line here
+SOURCES: Mapping[str, Read] = {
+    "sick": lambda settings: read_sick(file("sick"), language=settings.language, split=settings.split),
+}
 
 
 def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
-    """Read the data of every task, and declare what is known."""
+    """Read the data, make the examples of every task, and declare what is known."""
     features = features_of(settings.features)
     declare = Declare(source=build_features(features, seed=settings.seed), levels=features.levels)
-    named = settings.tasks.named
-    words = {name: task for name, task in named.items() if not isinstance(task, SentencePairSettings)}
-    word_pairs = build_word_pairs(words, file=file)
+    named, described = settings.tasks.named, settings.tasks.data
+    word_pairs = build_word_pairs(
+        {name: task for name, task in named.items() if isinstance(task, FewWordSettings | RealWordSettings)}, file=file
+    )
+    used = {task.data for task in named.values() if isinstance(task, OnData)}
+    data = {name: read(one) for name, one in described.items() if name in used}  # once, whatever number of tasks
     tasks = {}
     for name, task in named.items():
-        metric = METRICS[task.metric]
-        if isinstance(task, SentencePairSettings):
-            tasks[name] = _sentences(read(task), task, declare)
-            continue
-        # What gives the answer away is not declared
-        hidden = replace(declare, hidden_roles=RELATIONS[task.relation].given_away_by)
-        made = word_pairs[name]
-        splits = {split: [hidden.example(one) for one in examples] for split, examples in made.splits.items()}
-        tasks[name] = TaskData(splits=splits, metric=metric, report=made.report(), references={})
+        if isinstance(task, FewWordSettings | RealWordSettings):
+            # What gives the answer away is not declared
+            hidden = replace(declare, hidden_roles=RELATIONS[task.relation].given_away_by)
+            made = word_pairs[name]
+            tasks[name] = _task_data(made.splits, task.metric, made.report(), hidden)
+        else:
+            tasks[name] = _on_data(name, task, data[task.data], described[task.data], declare)
     return tasks
 
 
-def _sentences(dataset: Dataset, settings: SentencePairSettings, declare: Declare) -> TaskData:
-    build = build_input(settings)
+def _on_data(name: str, task: TaskOnData, data: Dataset, described: DataSettings, declare: Declare) -> TaskData:
+    """Make the examples of one task. Which items it may train on follows from the data only."""
+    maker, plan = build_task(task, data), described.split
+    used: dict[str, Sequence[Item]] = {}
+    for split, count in task.items().items():
+        items = [item for item in data.splits[split] if not isinstance(task, LabelSettings) or item.about(task.field)]
+        if count != "all" and count > len(items):
+            msg = f"the task '{name}' asks for {count} items in {split}, and there are only {len(items)}"
+            raise ValueError(msg)
+        used[split] = items if count == "all" else take(items, count, plan=plan)
+    rng = {split: random.Random(f"{plan.seed}, {name}, {split}") for split in used}  # noqa: S311, not about secrets
+    splits = {split: maker.examples(items, rng=rng[split]) for split, items in used.items()}
+    for split in ("train", "test"):
+        if not splits[split]:
+            msg = f"the task '{name}' has no examples in {split}"
+            raise ValueError(msg)
+    made = _task_data(splits, task.metric, data.report(), declare)
+    if isinstance(task, LabelSettings) and "word overlap" in task.references:
+        known, test = ([_labeled(item, task.field) for item in used[split]] for split in ("train", "test"))
+        overlap = WordOverlap.learn(
+            [texts for texts, _ in known],
+            [answer for _, answer in known],
+            negations=NEGATIONS[described.language],
+        )
+        score = made.metric(overlap.answer([texts for texts, _ in test]), [answer for _, answer in test])
+        made = replace(made, references={**made.references, "word overlap": score})
+    return made
+
+
+def _task_data(splits: Mapping[str, Sequence[Example]], metric: MetricName, report: str, declare: Declare) -> TaskData:
+    """Declare what is known, and score always giving the most common answer."""
+    counts = ", ".join(f"{split} {len(examples)}" for split, examples in splits.items())
+    known, test = (
+        [example.answer for example in splits.get("train", ())],
+        [example.answer for example in splits.get("test", ())],
+    )
+    references = (
+        {"most common answer": METRICS[metric]([MostCommonAnswer.learn(known).token] * len(test), test)}
+        if known and test
+        else {}
+    )
     return TaskData(
-        splits={
-            split: [declare.example(example) for example in pair_examples(dataset.split(split), build=build)]
-            for split in ("train", "dev", "test")
-        },
-        metric=METRICS[settings.metric],
-        report=dataset.report(),
-        references=_references(dataset, settings),
+        splits={split: [declare.example(example) for example in examples] for split, examples in splits.items()},
+        metric=METRICS[metric],
+        report=f"examples: {counts}\n{report}",
+        references=references,
     )
 
 
-def _references(dataset: Dataset, settings: SentencePairSettings) -> dict[str, float]:
-    known, test = dataset.split("train"), dataset.split("test")
-    answers = [pair.answer for pair in known]
-    learned: dict[str, Reference] = {
-        "most common answer": MostCommonAnswer.learn(answers),
-        "word overlap": WordOverlap.learn(_texts(known), answers, negations=NEGATIONS[settings.language]),
-    }
-    right = [pair.answer for pair in test]
-    metric = METRICS[settings.metric]
-    return {name: metric(reference.answer(_texts(test)), right) for name, reference in learned.items()}
+def _labeled(item: Item, field: str) -> tuple[tuple[str, str], Token]:
+    first, second = item.segments
+    (label,) = item.about(field)
+    return (first.text, second.text), label.value
 
 
 def train(
@@ -165,7 +213,3 @@ def train(
 def _score(predictor: Predictor, task: TaskData, examples: Sequence[Example]) -> float:
     given = predictor.predict_all([example.request for example in examples])
     return task.metric([prediction.answer for prediction in given], [example.answer for example in examples])
-
-
-def _texts(pairs: Sequence[Pair]) -> list[tuple[str, str]]:
-    return [(pair.premise, pair.hypothesis) for pair in pairs]

@@ -7,8 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from caspr.data.pairs import Dataset, pair_examples
-from caspr.data.segments import SegmentInput
+from caspr.data.items import Dataset
 from caspr.evaluation.scores import accuracy
 from caspr.experiments import run as module
 from caspr.experiments import table
@@ -24,6 +23,7 @@ from caspr.experiments.settings import (
     parse,
 )
 from caspr.experiments.table import tables
+from caspr.experiments.train import prepare
 from caspr.experiments.version import Version, current_version, fingerprint, flat
 from caspr.tracking.tracker import MemoryTracker, RunLog, Tracker
 
@@ -100,6 +100,7 @@ def test_everything_about_a_run_is_recorded(experiment: Experiment, runner: Runn
         *(f"{task}/{kind}" for task in ("entailment", "is a") for kind in kinds),
         "entailment/most common answer",
         "entailment/word overlap",
+        "is a/most common answer",
     }
     assert "test 36" in record.facts["data is a"]
     written = (runner.folder / "models" / f"{record.run_id}.toml").read_text(encoding="utf-8")
@@ -134,7 +135,7 @@ def test_the_trained_model_is_kept(
     runner(replace(experiment, runs=experiment.runs[:1]), version)
     (record,) = runner.tracker.finished("test")
     predictor = load_model(tmp_path / "models" / f"{record.run_id}.pt")
-    test = pair_examples(dataset.split("test"), build=SegmentInput())
+    test = prepare(experiment.runs[0], read=lambda _: dataset)["entailment"].splits["test"]
     given = [prediction.answer for prediction in predictor.predict_all([example.request for example in test])]
     assert accuracy(given, [example.answer for example in test]) == record.scores["entailment/test"]
 

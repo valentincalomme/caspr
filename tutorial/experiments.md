@@ -102,23 +102,28 @@ heads = 2
 [sampler]
 kind = "everything"     # every example once per round
 
-[named.entailment]
-kind = "sentence pairs"
-metric = "accuracy"
-data = "animals"
+[data.animals]
+source = "made up"
 language = "en"
-segments = "all"
+split = { train = 50, dev = 25, test = 25, seed = 0 }  # percent. The same for every task on this data
 
-[named.entailment.split]
-kind = "random"         # or "stratified": every label keeps its share
-train = 50              # percent of all pairs
-dev = 25
-test = 25
-seed = 0                # which pairs go where
+[named.entailment]      # supervised: there is a label
+kind = "label"
+data = "animals"
+field = "entailment"
+metric = "accuracy"
 train_items = "all"     # or a number, and the same for dev_items and test_items
+
+[named.shuffled_words]  # self-supervised: the text itself gives the answer
+kind = "changed or not"
+data = "animals"
+change = "shuffled words"
+metric = "accuracy"
 ```
 
-Every pair belongs to one split, by percentage. Pairs that share a text stay together, so the parts can be slightly off. With `kind = "stratified"` every label keeps its share, and with `"random"` that is left to chance. With `train_items = 100` the model learns from only 100 of the training pairs, and the test stays the same.
+Data and tasks are apart. The split belongs to the data, so both tasks here train on the same texts, and neither sees a text of the test. Texts that belong together stay together, so the parts can be slightly off. With `stratified_by = "entailment"` in the split, every label of that field keeps its share.
+
+With `train_items = 3`, a task learns from only three of the training items. The other tasks and the test stay the same.
 
 **Training.** The first rule under `stop` that applies ends the run.
 
@@ -183,7 +188,7 @@ uv run python -m caspr.experiments.speed
 
 ## Run it on your own data
 
-The command always reads SICK. From Python you can pass another function that reads the data, such as the one from [your own data](data.md). This one keeps the records in memory:
+The command knows one source of data so far. From Python you can pass another function that reads the data, such as the one from [your own data](data.md). This one keeps the records in memory:
 
 <!-- code: tests/usage/test_experiments.py:run -->
 ```python
@@ -193,7 +198,7 @@ run_all(
     version=Version(commit="none", code="tutorial", trial=False),
     tracker=tracker,
     folder=tmp_path,
-    read=lambda settings: read_sentences(),  # noqa: ARG005, there is only one dataset
+    read=lambda data: read_sentences(data.split),
 )
 table = tables(experiment, tracker.finished(experiment.name))
 

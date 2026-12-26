@@ -54,6 +54,6 @@ uv run python -m caspr.experiments.first_prediction
 | 5 | Lets the task read the text, and picks the nearest answer | [The model](model.md) |
 | 6 | Learns from examples | [Training](training.md) |
 
-After that come [saving a model](saving.md), [your own data](data.md), [several tasks at once](several-tasks.md) and [experiments](experiments.md) that can be repeated.
+After that come [saving a model](saving.md), [your own data](data.md), [letting the model write](producing.md), [several tasks at once](several-tasks.md) and [experiments](experiments.md) that can be repeated.
 
 Every example in these pages is part of a test in `tests/usage`, so it runs. An `assert` shows what a line gives, and `pytest.raises` shows the error you get after a mistake.
