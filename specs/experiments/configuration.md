@@ -15,7 +15,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 **The parts**
 - **CONFIG-1** A run is its features, its model, its tasks, its training and a seed. Every setting belongs to exactly one of them.
 - **CONFIG-2** Every part can be written to TOML and read back, and is then equal to what it was.
-- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `frozen`, and for a file with features `path` and `shuffled`.
+- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `frozen`, for a file with features `path` and `shuffled`, and for a split the numbers of items.
 - **CONFIG-4** What describes a part has no torch in it. One place turns it into the part itself.
 
 **Files, overrides and sweeps**
@@ -46,5 +46,4 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 
 ## Open questions
 - How is a checkpoint named: by a path, or by the name of an experiment and a seed? A path is simpler. A name can be found again on another machine.
-- The amount of training data with the same test: see `specs/data/splits.md`.
 - "Doesn't change which run it is" also holds for how often a run is measured. That is right as long as no rule for stopping looks at those scores.

@@ -248,8 +248,10 @@ def test_what_may_be_left_out(tiny: RunSettings, tiny_features: FeatureSettings)
     """Only what marks an exception."""
     text = to_toml(replace(tiny, features=replace(tiny_features, files={"characters": FileSettings()})))
     short = text.replace("shuffled = false\n", "")
-    assert short != text
-    assert parse(RunSettings, tomllib.loads(short)).features.files == {"characters": FileSettings()}
+    for split in ("train", "dev", "test"):
+        short = short.replace(f'{split}_items = "all"\n', "")
+    assert len(text.splitlines()) - len(short.splitlines()) == 4
+    assert parse(RunSettings, tomllib.loads(short)) == parse(RunSettings, tomllib.loads(text))
     required = [line for line in short.splitlines() if " = " in line]
     for line in required:
         with pytest.raises(ValueError, match=r"Field required|Unable to extract tag"):

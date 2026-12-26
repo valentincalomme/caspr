@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.data.splits import SplitPlan, split_by_name, split_by_text
+from caspr.data.splits import Items, Split, SplitPlan, split_by_name, split_by_text
 
 LETTERS = "abcdefghijklmnop"
 EXAMPLES = st.lists(
@@ -16,7 +16,7 @@ EXAMPLES = st.lists(
     min_size=1,
     max_size=30,
 )
-PLAN = SplitPlan(kind="random", items="all", train=70, dev=10, test=20, seed=0)
+PLAN = SplitPlan(kind="random", train=70, dev=10, test=20, seed=0)
 KINDS = pytest.mark.parametrize("kind", ["random", "stratified"])
 # A hundred examples that share nothing. One in five is a yes
 APART, LABELS = [{str(number)} for number in range(100)], ["no", "no", "yes", "no", "no"] * 20
@@ -36,7 +36,7 @@ def test_no_text_is_in_two_splits(
     """Whatever the examples share, and whatever percentages are asked for."""
     texts, labels = [own for own, _ in examples], [label for _, label in examples]
     train, dev, test = shares(dev, test)
-    splits = split_by_text(texts, labels, SplitPlan(kind=kind, items="all", train=train, dev=dev, test=test, seed=seed))
+    splits = split_by_text(texts, labels, SplitPlan(kind=kind, train=train, dev=dev, test=test, seed=seed))
     assert len(splits) == len(texts)
     assert None not in splits
     assert splits.count("test") <= len(texts) * test / 100
@@ -70,15 +70,17 @@ def test_separate_examples_fill_the_percentages_exactly(kind: Literal["random", 
 def test_the_largest_group_is_in_training(kind: Literal["random", "stratified"], seed: int) -> None:
     """In the test, one group would decide much of the score."""
     texts = [{"a"}, {"b"}, {"same"}, {"same"}, {"same"}]
-    plan = SplitPlan(kind=kind, items="all", train=20, dev=0, test=80, seed=seed)
+    plan = SplitPlan(kind=kind, train=20, dev=0, test=80, seed=seed)
     assert split_by_text(texts, ["yes"] * 5, plan)[2:] == ["train"] * 3
 
 
 @pytest.mark.spec("SPLITS-7", "SPLITS-8")
 @pytest.mark.parametrize("seed", range(5))
 def test_a_stratified_split_keeps_the_share_of_every_label(seed: int) -> None:
-    """One in five is a yes, in every split and also when only half of the items are taken."""
-    splits = split_by_text(APART, LABELS, replace(PLAN, kind="stratified", items=50, seed=seed))
+    """One in five is a yes, in every split and also when only half of each is used."""
+    splits = split_by_text(
+        APART, LABELS, replace(PLAN, kind="stratified", train_items=35, dev_items=5, test_items=10, seed=seed)
+    )
     found = Counter(zip(splits, LABELS, strict=True))
     assert {split: (found[split, "yes"], found[split, "no"]) for split in ("train", "dev", "test")} == {
         "train": (7, 28),
@@ -96,16 +98,18 @@ def test_a_random_split_leaves_the_labels_to_chance() -> None:
 
 @pytest.mark.spec("SPLITS-8")
 @KINDS
-def test_fewer_items_are_a_part_of_more_items(kind: Literal["random", "stratified"]) -> None:
-    """The rest gets no split. Which items are taken depends on the seed."""
+def test_fewer_training_items_change_nothing_else(kind: Literal["random", "stratified"]) -> None:
+    """The smaller part lies within the larger one, and development and test stay as they are."""
 
-    def taken(items: int, seed: int = 0) -> set[int]:
-        splits = split_by_text(APART, LABELS, replace(PLAN, kind=kind, items=items, seed=seed))
-        return {place for place, split in enumerate(splits) if split is not None}
+    def split(items: Items) -> dict[Split | None, set[int]]:
+        splits = split_by_text(APART, LABELS, replace(PLAN, kind=kind, train_items=items))
+        return {name: {place for place, own in enumerate(splits) if own == name} for name in ("train", "dev", "test")}
 
-    assert (len(taken(20)), len(taken(50))) == (20, 50)
-    assert taken(20) < taken(50)
-    assert taken(20) != taken(20, seed=1)
+    few, more, everything = split(10), split(30), split("all")
+    assert [len(own["train"]) for own in (few, more, everything)] == [10, 30, 70]
+    assert few["train"] < more["train"] < everything["train"]
+    assert few["dev"] == more["dev"] == everything["dev"]
+    assert few["test"] == more["test"] == everything["test"]
 
 
 @pytest.mark.spec("SPLITS-9")
@@ -115,10 +119,10 @@ def test_a_plan_that_can_not_be_carried_out_is_refused() -> None:
         replace(PLAN, test=30)
     with pytest.raises(ValueError, match="at least 1 percent"):
         replace(PLAN, train=90, test=0)
-    with pytest.raises(ValueError, match="at least 1, got 0"):
-        replace(PLAN, items=0)
-    with pytest.raises(ValueError, match="101 items are asked for, and there are only 100"):
-        split_by_text(APART, LABELS, replace(PLAN, items=101))
+    with pytest.raises(ValueError, match="dev_items has to be at least 1, got 0"):
+        replace(PLAN, dev_items=0)
+    with pytest.raises(ValueError, match="train_items asks for 71 items, and train has only 70"):
+        split_by_text(APART, LABELS, replace(PLAN, train_items=71))
 
 
 @pytest.mark.spec("SPLITS-6")

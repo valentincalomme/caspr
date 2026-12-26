@@ -12,19 +12,24 @@ from typing import Literal
 type Split = Literal["train", "dev", "test"]
 
 
+type Items = int | Literal["all"]
+
+
 @dataclass(frozen=True, kw_only=True)
 class SplitPlan:
-    """How many items are taken, and which percentage of them goes where.
+    """Which percentage of the data goes where, and how many items of each part are used.
 
-    A stratified draw keeps the share of every label the same, a random one leaves that to chance.
+    A stratified plan keeps the share of every label the same, a random one leaves that to chance.
     """
 
     kind: Literal["random", "stratified"]
-    items: int | Literal["all"]
     train: int
     dev: int
     test: int
     seed: int
+    train_items: Items = "all"
+    dev_items: Items = "all"
+    test_items: Items = "all"
 
     def __post_init__(self) -> None:
         """Refuse percentages that leave something over, and a run without anything to train or test on."""
@@ -35,35 +40,26 @@ class SplitPlan:
         if self.train < 1 or self.dev < 0 or self.test < 1:
             msg = "train and test need at least 1 percent, and dev can't be below 0"
             raise ValueError(msg)
-        if self.items != "all" and self.items < 1:
-            msg = f"items has to be at least 1, got {self.items}"
-            raise ValueError(msg)
+        for split, items in self.items().items():
+            if items != "all" and items < 1:
+                msg = f"{split}_items has to be at least 1, got {items}"
+                raise ValueError(msg)
+
+    def items(self) -> Mapping[Split, Items]:
+        """Return how many items of each part are used."""
+        return {"train": self.train_items, "dev": self.dev_items, "test": self.test_items}
 
 
 def split_by_text(texts: Sequence[Collection[str]], labels: Sequence[str], plan: SplitPlan) -> list[Split | None]:
-    """Return the split of every example, given all texts that belong to it. None: it is not taken."""
+    """Return the split of every example, given all texts that belong to it. None: its split has enough without it."""
     if plan.kind == "random":
         labels = [""] * len(labels)  # one label for all, so there is nothing to keep even
-    taken = _draw(labels, plan)
-    *others, largest = sorted(_connected([texts[example] for example in taken]), key=len)
-    random.Random(f"split {plan.seed}").shuffle(others)  # noqa: S311, this is not about secrets
-    if plan.kind == "stratified":
-        others.sort(key=len, reverse=True)  # the small ones fill what is left between the large ones
-    splits: list[Split | None] = [None] * len(texts)
-    for example in largest:
-        splits[taken[example]] = "train"
-    total = Counter(labels[example] for example in taken)
-    shares: Mapping[Split, int] = {"test": plan.test, "dev": plan.dev}
-    room = {split: {label: count * share // 100 for label, count in total.items()} for split, share in shares.items()}
-    for group in others:
-        own = Counter(labels[taken[example]] for example in group)
-        fits = (split for split, left in room.items() if all(count <= left[label] for label, count in own.items()))
-        chosen: Split = next(fits, "train")
-        for example in group:
-            splits[taken[example]] = chosen
-            if chosen != "train":
-                room[chosen][labels[taken[example]]] -= 1
-    return splits
+    splits = _divide(texts, labels, plan)
+    used: set[int] = set()
+    for split, items in plan.items().items():
+        own = [example for example, chosen in enumerate(splits) if chosen == split]
+        used.update(own if items == "all" else _draw(own, labels, items, split=split, seed=plan.seed))
+    return [split if example in used else None for example, split in enumerate(splits)]
 
 
 def split_by_name(name: str) -> Split:
@@ -72,16 +68,35 @@ def split_by_name(name: str) -> Split:
     return "test" if place < 1 / 10 else "dev" if place < 2 / 10 else "train"
 
 
-def _draw(labels: Sequence[str], plan: SplitPlan) -> list[int]:
-    """Return the places of the items to take. A smaller number gives a part of what a larger one gives."""
-    if plan.items == "all":
-        return list(range(len(labels)))
-    if plan.items > len(labels):
-        msg = f"{plan.items} items are asked for, and there are only {len(labels)}"
+def _divide(texts: Sequence[Collection[str]], labels: Sequence[str], plan: SplitPlan) -> list[Split]:
+    """Give every example a split."""
+    others = sorted(_connected(texts), key=len)[:-1]
+    random.Random(f"split {plan.seed}").shuffle(others)  # noqa: S311, this is not about secrets
+    if plan.kind == "stratified":
+        others.sort(key=len, reverse=True)  # the small ones fill what is left between the large ones
+    splits: list[Split] = ["train"] * len(texts)  # the largest group stays there
+    shares: Mapping[Split, int] = {"test": plan.test, "dev": plan.dev}
+    total = Counter(labels)
+    room = {split: {label: count * share // 100 for label, count in total.items()} for split, share in shares.items()}
+    for group in others:
+        own = Counter(labels[example] for example in group)
+        chosen = next(
+            (split for split, left in room.items() if all(count <= left[label] for label, count in own.items())), None
+        )
+        if chosen is not None:
+            for example in group:
+                splits[example] = chosen
+                room[chosen][labels[example]] -= 1
+    return splits
+
+
+def _draw(own: list[int], labels: Sequence[str], items: int, *, split: Split, seed: int) -> list[int]:
+    """Take some examples of one split. A smaller number gives a part of what a larger one gives."""
+    if items > len(own):
+        msg = f"{split}_items asks for {items} items, and {split} has only {len(own)}"
         raise ValueError(msg)
-    order = list(range(len(labels)))
-    random.Random(f"items {plan.seed}").shuffle(order)  # noqa: S311, this is not about secrets
-    return sorted(_evenly(order, labels)[: plan.items])
+    random.Random(f"{split} items {seed}").shuffle(own)  # noqa: S311, this is not about secrets
+    return _evenly(own, [labels[example] for example in own])[:items]
 
 
 def _evenly(order: Sequence[int], labels: Sequence[str]) -> list[int]:
@@ -89,8 +104,7 @@ def _evenly(order: Sequence[int], labels: Sequence[str]) -> list[int]:
     total = Counter(labels)
     seen: Counter[str] = Counter()
     places = {}
-    for example in order:
-        label = labels[example]
+    for example, label in zip(order, labels, strict=True):
         places[example] = (seen[label] + 0.5) / total[label]
         seen[label] += 1
     return sorted(order, key=places.__getitem__)

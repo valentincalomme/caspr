@@ -217,7 +217,7 @@ Specs: `specs/experiments/` and `specs/training/`. An experiment is a file that 
 - **What "reproducible" means here:** the same result on the same machine with the same versions. On another machine, a result within the spread between seeds. The thesis should say it that way.
 
 **Not built yet**
-- Varying the amount of training data with the same test, and the tasks of an experiment beyond the word pairs.
+- The tasks of an experiment beyond the word pairs.
 - Recording the plan of the sampler, and with it files that belong to a run.
 - **Repeating a run up to a given step.** Hours differ per machine and per day, so a run that stopped on time has to be repeated up to its last step.
 
@@ -460,11 +460,11 @@ segments = "all"
 
 [tasks.named.entailment.split]
 kind = "random"           # or "stratified": every label keeps its share
-items = "all"             # or a number of pairs to take
-train = 60                # percent
+train = 60                # percent of all pairs
 dev = 20
 test = 20
 seed = 0
+train_items = "all"       # or a number, and the same for dev_items and test_items
 
 [training]
 rounds = 100
@@ -537,7 +537,7 @@ frozen = ["encoder", "reader"]
 
 - **An experiment has a name and a description.** The research question and the depth are no settings anymore, and the description can mention them.
 - **Every run has an ID,** a UUID of version 7, so that runs sort by time. Next to it, a fingerprint of settings, code and data says whether a run was already done.
-- **A split has percentages, a number of items, and is random or stratified.** See `specs/data/splits.md`, also for the open question about amounts of training data.
+- **Every item is in training, development or test, by percentages.** Random or stratified. After that, each of the three can be limited to a number of items, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md`.
 
 **A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
 

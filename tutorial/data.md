@@ -32,7 +32,7 @@ def read_sentences() -> Dataset:
     """Turn the sentences into pairs, each with an origin and a split."""
     texts = [{premise, hypothesis} for premise, hypothesis, _ in SENTENCES]
     labels = [answer.value for _, _, answer in SENTENCES]
-    plan = SplitPlan(kind="random", items="all", train=50, dev=25, test=25, seed=0)
+    plan = SplitPlan(kind="random", train=50, dev=25, test=25, seed=0)
     splits = split_by_text(texts, labels, plan)
     pairs = [
         Pair(
@@ -43,7 +43,7 @@ def read_sentences() -> Dataset:
             answer=answer,
         )
         for line, ((premise, hypothesis, answer), split) in enumerate(zip(SENTENCES, splits, strict=True))
-        if split is not None  # not taken, if the plan asks for fewer items
+        if split is not None  # None if the plan asks for fewer items than there are
     ]
     return Dataset(pairs=tuple(pairs), dropped=())
 ```

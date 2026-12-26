@@ -58,7 +58,7 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Which meaning does a noun with several get? | Built with the most common one, and leaving such nouns out as the other setting. `specs/data/lexicon.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
-| How do we vary the amount of training data without changing the test? | Fewer items also shrink the test. Proposal: a setting for how much of the training part is used. `specs/data/splits.md` | Experiment A |
+| Do all seeds of a run train on the same 100 pairs, or each on others? | Built: the same ones. `specs/data/splits.md` | Experiment A |
 | How is a checkpoint named? | Built with a path. `specs/experiments/configuration.md` | Experiment C |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Which real data is quick enough to compare versions of a part? | SICK needs a graphics card. Word pairs may do for a first look. `docs/implementation.md`, 8.12 | Every design decision |

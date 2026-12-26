@@ -77,7 +77,7 @@ def tiny(tiny_features: FeatureSettings, tiny_model: ModelSettings) -> RunSettin
                     data="made up",
                     language="en",
                     segments="all",
-                    split=SplitPlan(kind="random", items="all", train=60, dev=20, test=20, seed=0),
+                    split=SplitPlan(kind="random", train=60, dev=20, test=20, seed=0),
                 )
             },
         ),

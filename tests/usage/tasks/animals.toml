@@ -10,8 +10,8 @@ segments = "all"
 
 [named.entailment.split]
 kind = "random"         # or "stratified": every label keeps its share
-items = "all"           # or a number of pairs to take
-train = 50              # percent
+train = 50              # percent of all pairs
 dev = 25
 test = 25
-seed = 0                # which pairs are taken, and where they go
+seed = 0                # which pairs go where
+train_items = "all"     # or a number, and the same for dev_items and test_items

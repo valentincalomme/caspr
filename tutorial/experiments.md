@@ -111,14 +111,14 @@ segments = "all"
 
 [named.entailment.split]
 kind = "random"         # or "stratified": every label keeps its share
-items = "all"           # or a number of pairs to take
-train = 50              # percent
+train = 50              # percent of all pairs
 dev = 25
 test = 25
-seed = 0                # which pairs are taken, and where they go
+seed = 0                # which pairs go where
+train_items = "all"     # or a number, and the same for dev_items and test_items
 ```
 
-The split first takes a number of items, and then divides them by percentage. Texts that belong together stay together, so the parts can be slightly off. With `kind = "stratified"` every label keeps its share, and with `"random"` that is left to chance.
+Every pair belongs to one split, by percentage. Pairs that share a text stay together, so the parts can be slightly off. With `kind = "stratified"` every label keeps its share, and with `"random"` that is left to chance. With `train_items = 100` the model learns from only 100 of the training pairs, and the test stays the same.
 
 **Training.** The first rule under `stop` that applies ends the run.
 

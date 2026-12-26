@@ -63,7 +63,7 @@ def test_word_overlap_is_the_same_every_time() -> None:
 @pytest.mark.parametrize(("known", "expected"), [("en", 74.8), ("nl", 73.1)])
 def test_the_references_on_sick_are_those_of_the_thesis(known: Language, expected: float) -> None:
     """If one of these changes, the bar in the thesis is wrong."""
-    plan = SplitPlan(kind="random", items="all", train=60, dev=20, test=20, seed=0)
+    plan = SplitPlan(kind="random", train=60, dev=20, test=20, seed=0)
     data = read_sick(Path(os.environ["CASPR_SICK"]), language=known, split=plan)
     train, test = data.split("train"), data.split("test")
     texts, answers = [(p.premise, p.hypothesis) for p in test], [p.answer for p in test]

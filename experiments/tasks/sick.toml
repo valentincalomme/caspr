@@ -11,8 +11,8 @@ segments = "all"        # "last" hides the first sentence, as a control
 
 [named.entailment.split]
 kind = "random"         # or "stratified": every label keeps its share
-items = "all"           # or a number of pairs to take
-train = 60              # percent
+train = 60              # percent of all pairs
 dev = 20
 test = 20
-seed = 0                # which pairs are taken, and where they go
+seed = 0                # which pairs go where
+train_items = "all"     # or a number, and the same for dev_items and test_items
