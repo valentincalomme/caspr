@@ -108,7 +108,9 @@ Paper: 3.1 and 3.2, with the equations in 3.2.1 to 3.2.3 and the worked example 
 **Settled**
 - A token is a node: key, value, features, optional start and end. A feature is an edge: a role, a polarity, a weight, and a token.
 - **Identity:** half key, half value. It has to work without any features. A value is looked up under its key, a key under the reserved key `concept`, so `language:dutch` and `concept:language` share the symbol "language".
-- **Merge:** group features by role and key, average each group by weight, multiply by a gate per number, add to the identity, normalize.
+- **Merge (changed by Valentin on 26 December):** group features by role and key, average each group by weight. Then take a weighted average of the token itself and its groups, with a gate per number as the weight, and apply a tanh. `t = tanh((h x + sum(g a)) / (h + sum(g)))`, where h is the gate of the token itself.
+- **Why, in Valentin's words turned into requirements:** none or many features should give vectors of a similar length, every number lies between -1 and 1 so that the whole space is used, a token that equals the combined value of its features doesn't change, and gates pick the important parts of each feature. Before, gated groups were added to the token and the sum was scaled to length 1. See 8.20.
+- **The price, accepted with it:** shares compete, which was the reason to reject attention. It happens per number and per group, so many similar features still count as one group.
 - **The gate sees only the kinds:** the token's key, the role and the feature's key.
 - **Polarity (-1 to 1) and weight (0 or more) are separate.** With one number, a lone 0.2 would equal 1.0, and +0.8 with -0.8 would divide by zero.
 - **Polarity only multiplies the value half.** Otherwise -1 also flips the key half. It also separates "known to be neutral" (0) from "nothing declared". A layer that changes the size must therefore come after the merge.
@@ -122,6 +124,7 @@ Paper: 3.1 and 3.2, with the equations in 3.2.1 to 3.2.3 and the worked example 
 
 | Choice | Result on made-up data | Check |
 |---|---|---|
+| An average with a gate for the token, instead of adding and scaling to length 1 | New labels that are told apart: 32 against 18 when all groups matter, 19 against 9 when some don't. Ranges overlap | 8.20 |
 | Groups and gates instead of a plain sum | New labels: 84 against 70 when all groups matter, 58 against 30 when some don't. One gate over all features did no better than the sum | 8.7 |
 | A gate per number instead of per group | Equal at filtering useless groups (53 against 57, and 86 against 82, ranges overlap). Better at telling roles apart (88 against 71) | 8.7, 8.11, 8.4 |
 | Gates that see kinds only | Seeing the values too makes no difference (59 against 58). A separate table per kind does worse (43 against 53) | 8.7, 8.11 |
@@ -129,10 +132,10 @@ Paper: 3.1 and 3.2, with the equations in 3.2.1 to 3.2.3 and the worked example 
 | Two levels | A new language in a new family: 20 with one level, 86 with two, 87 to 88 with more | 8.9 |
 | Polarity on the value half | 83 against 71 with 30 texts per label, no difference with many | 8.14 |
 
-R-GCN was equal with hidden values, and slightly better without: 85 against 77, and 52 against 47 (8.15).
+R-GCN was equal with hidden values, and slightly better without: 85 against 77, and 52 against 47 (8.15). That was against the earlier merge, as are all rows above except the first.
 
 **Rejected**
-- **Adding everything:** some features drown out the rest. **Averaging without gates:** no filter. **Attention:** each feature gets weaker as more are added. **A network:** too opaque.
+- **Adding everything:** some features drown out the rest. **Averaging without gates:** no filter. **Attention:** one weight per feature for its whole vector, and each feature gets weaker as more are added. **A network:** too opaque.
 - **A group gate:** it makes the whole average stronger or weaker, and can't let one part through and hold back another. What it had going for it: it can be read as "how much does family count", and a gate per number can't.
 - **Rotation per role.** Slightly better at telling roles apart (93 against 88, 8.4), but it is a second mechanism to explain, `similar_to` would need an exception, and leaving it out made no difference in 8.11.
 
@@ -253,7 +256,7 @@ Paper: 3.6, with the ways to steer.
 - **It has to be trained for.** Hints must vary in training: often absent, sometimes wrong. The same goes for the candidate set.
 - **Settled:** several answers are combined by averaging their distances.
 
-**Open:** whether averaging and normalization preserve the declared weights well enough to act as probabilities.
+**Open:** whether averaging and the tanh preserve the declared weights well enough to act as probabilities.
 
 ### 3.5 Placeholders and templates (Settled as a feature to show)
 Paper: 3.3.3.
@@ -281,8 +284,8 @@ Paper: 3.5.
 
 **Revisit**
 - With zero margin, all targets on one point also gives zero loss.
-- Unit length makes Euclidean distance and cosine similarity rank targets the same way. Snell et al. (2017) found Euclidean clearly better than cosine without that normalization (68.2 vs 51.5 with five examples). Test normalizing one side only, or none.
-- **Scale of the merge (26 December, open).** Valentin wants similar but not equal lengths, the whole space in use, every number between -1 and 1, no change for a token that equals the combined value of its features, and gates that pick the important numbers of each feature. Proposal, not decided: `tanh((h x + sum(g a)) / (h + sum(g)))`, number by number, where h is a gate for the token itself. It meets these for labels without a scaling step, and does at least as well as the current design on new labels that are told apart (8.20). **Tension:** attention was rejected (3.1) because features weaken each other as more are added. Shares do that too, though per number and per group. **Not solved:** the objective pushes texts to the edges of the space.
+- Vectors no longer have length 1 (26 December, 3.1), so length counts in the distance as well. That fits Snell et al. (2017), who found Euclidean distance clearly better than cosine (68.2 vs 51.5 with five examples).
+- **Projections are not limited (26 December, built, open).** Labels lie between -1 and 1, but the projection can lie outside that. With a tanh on the projection, 2 of 8 runs got stuck on ten made-up pairs, and in the simplified check 77 to 81% of its numbers ended up at the edges. Without a limit nothing stops it from growing. Options: leave it, a small penalty, or a tanh. See `docs/implementation.md`, 8.11.
 
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 

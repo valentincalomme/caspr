@@ -338,6 +338,8 @@ Twelve made-up tasks share a small network: six easy ones, four hard ones (the l
 - **Limits:** the ranges of the hard tasks overlap between versions. Easy tasks were solved within 100 steps. A task that is stuck at a wrong but stable answer did not occur, while the literature says it does (Swayamdipta et al., 2020).
 
 ## 8.20 Merging without changing the scale (26 December 2026, `scale.py`)
+**Outcome:** Valentin chose the version under "Gates that pick". "Our design" in the first tables is the earlier one: add, then scale to length 1.
+
 Valentin's requirements: none or many features give similar lengths, features only adjust the position, the space inside the circle stays usable, and a token that its features explain perfectly doesn't change. x is the token, a the average of a group, g its gate per number.
 
 **Without training.** x and the features are random vectors of length 1, gates random. Length of the result, with its similarity to x in brackets:

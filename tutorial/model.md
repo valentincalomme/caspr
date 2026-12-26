@@ -75,18 +75,18 @@ A prediction has the distance to every candidate, and the answer is the smallest
 
 Every part has a protocol: a class that says how the part is called, and nothing else. Anything that can be called in the same way fits, and doesn't have to inherit from something.
 
-For example: do gates help at all? Compare them with gates that are always open.
+For example: do gates help at all? Compare them with gates that are always equal, so that every group counts as much as the token itself.
 
 <!-- code: tests/usage/test_model.py:own-gates -->
 ```python
-class OpenGates:
-    """Lets everything through."""
+class EqualGates:
+    """Counts everything equally."""
 
     def __call__(self, _: Tensor, roles: Tensor, __: Tensor, /) -> Tensor:
-        """Return a 1 for every number of every group."""
+        """Return a 1 for every number of every source."""
         return roles.new_ones(len(roles), 2 * roles.shape[-1])
 
-model = small_model(vocabulary, gates=OpenGates())
+model = small_model(vocabulary, gates=EqualGates())
 ```
 
 The same works for these:

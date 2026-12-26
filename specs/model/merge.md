@@ -13,10 +13,12 @@ Turns a token and what is declared about it into one vector. The same merge make
 ## Promises
 
 **The vector**
-- **MERGE-1** With the numbers and gates of the table in 3.2.5, the result is that of the table: 0.50, 0.23, 0.81, 0.20.
-- **MERGE-2** Every vector has length 1.
+- **MERGE-1** With the numbers and gates of the table in 3.2.5, the result is that of the table: 0.72, 0.32, 0.60, 0.31.
+- **MERGE-2** Every number of a vector lies between -1 and 1.
 - **MERGE-3** A token without features gets exactly the vector that `specs/model/identity.md` gives it.
 - **MERGE-4** The order in which features are declared makes no difference.
+- **MERGE-13** A token that is equal to the combined value of its features, their average weighted by the gates, keeps the vector it has without them. That holds for the key half and the value half.
+- **MERGE-14** Before the tanh, every number lies between the lowest and the highest of its sources: the token itself and the averages of its groups. More features don't make a vector longer.
 
 **Polarity and weight**
 - **MERGE-5** A polarity only touches the value half of a feature.
@@ -25,7 +27,9 @@ Turns a token and what is declared about it into one vector. The same merge make
 
 **Gates**
 - **MERGE-8** The gates of a group depend on the key of the token, the role and the key of the feature, and not on any value.
-- **MERGE-9** Before training, every gate is half open.
+- **MERGE-9** Before training, all gates are equal.
+- **MERGE-15** The token itself has gates too. They are computed like those of a group, with a role that stands for "itself", so they depend on its key only.
+- **MERGE-16** Only the share of a gate in the sum of all gates of a token counts, separately for every number.
 
 **Features of features**
 - **MERGE-10** A feature is embedded in the same way as the token itself, so with its own features. The recursion ends at a token without features, which is its plain identity, and the result doesn't depend on what else is in the batch.

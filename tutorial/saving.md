@@ -73,7 +73,7 @@ assert vocabulary.knows(spanish)
 
 A prediction adds nothing to the table.
 
-A model with a part of your own, such as the open gates in [the model](model.md), can't be saved like this, because no settings describe that part.
+A model with a part of your own, such as the equal gates in [the model](model.md), can't be saved like this, because no settings describe that part.
 
 ## A checkpoint is something else
 

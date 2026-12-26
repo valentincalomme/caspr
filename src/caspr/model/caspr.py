@@ -29,5 +29,7 @@ class CasprModel(nn.Module):
         """Return distances of shape (requests, candidates), with infinity where a candidate was not asked for."""
         encoded = self.encoder(self.merge(batch.inputs), batch.input_places)
         projections = self.reader(self.merge(batch.tasks), batch.task_places, encoded, batch.input_places)
-        distances = torch.cdist(projections[:, 0], self.merge(batch.candidates)[0])
+        candidates = self.merge(batch.candidates)[0]
+        # Per number, so that the same margin means the same for a small and a large model
+        distances: Tensor = torch.cdist(projections[:, 0], candidates) / candidates.shape[-1] ** 0.5
         return distances.masked_fill(~batch.allowed, torch.inf)

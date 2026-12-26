@@ -610,7 +610,7 @@ What the cited papers say, and what it means for CASPr. Last updated 26 December
 - **What:** a node's new vector is the sum of its neighbors, each through a matrix for its relation, plus the node itself through its own matrix. The sum is divided by the number of neighbors.
 - **Numbers:** link prediction on FB15k-237 0.248 against 0.191 for the decoder alone (MRR). Entity classification: best on two of four datasets, worse than simple baselines on the other two.
 - **Limits:** one matrix per relation means many parameters and overfitting on rare relations, so they share parts between relations. The fixed division hurts nodes with many neighbors, and they suggest attention.
-- **For CASPr:** closest precedent for features as edges with roles. We have few roles, so the parameter problem is small. We normalize the length instead of dividing by the count.
+- **For CASPr:** closest precedent for features as edges with roles. We have few roles, so the parameter problem is small. We take an average weighted by gates, in which the node takes part.
 
 ### Volkovs et al. (2017), DropoutNet (new items in recommendation)
 - **What:** in training, the learned vector of a random share of users and items is set to zero, so that content features have to carry the prediction.
@@ -680,13 +680,13 @@ Eight papers, read with the reading tool. Not cited in the paper yet. The last 5
 - **For CASPr:** support for a gated weighted average, for keeping a share of the token itself, and for similar rather than equal lengths. They work with 16 to 64 layers. We use two levels.
 
 ### Weights per number that share a total (26 December 2026)
-Four papers, read with the reading tool, after a short search. Not cited in the paper yet. The last sixth of Dwivedi et al. (2020) was not read.
+Four papers, read with the reading tool, after a short search. All but Dwivedi et al. are cited in 3.2.6. The last sixth of Dwivedi et al. (2020) was not read.
 
 - **Shen et al. (2018), DiSAN:** softmax over the words, separately for every number. 83.1 on SNLI against 79.8 with one weight per word, but the kind of attention changes too. The closest match for our shares per number.
 - **Veličković et al. (2018), GAT:** softmax over the neighbors, and the node itself is one of them. One weight per neighbor, for the whole vector. No types of edges. On one dataset (PPI) 0.973, against 0.934 with equal weights.
 - **Dwivedi et al. (2020), GatedGCN:** sigmoid gates divided by their sum over the neighbors, multiplied number by number. The node itself is added separately.
 - **Xu et al. (2016):** `g * structure + (1 - g) * text` for an entity in a knowledge graph, number by number. The gate is learned per entity, so a new entity has none.
-- **For CASPr:** the proposed merge combines known parts: shares per number (DiSAN) and the token as one of the sources (GAT). What differs is that gates depend only on the kinds of token, role and feature, so they work for new tokens. This was not found in a short search, which does not show that it doesn't exist.
+- **For CASPr:** our merge combines known parts: shares per number (DiSAN) and the token as one of the sources (GAT). What differs is that gates depend only on the kinds of token, role and feature, so they work for new tokens. This was not found in a short search, which does not show that it doesn't exist.
 
 ### What the endings of long papers added
 - **BabyLM (Warstadt et al.):** several submissions with built-in linguistic structure or ordered training saw little or no gain. Evidence against us, and now in 2.2.

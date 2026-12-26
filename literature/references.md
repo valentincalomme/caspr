@@ -104,7 +104,7 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Sclar et al. (2024) | Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design | ICLR 2024 | [2310.11324](https://arxiv.org/abs/2310.11324) | Read | 1.4 |
 | Sennrich and Haddow (2016) | Linguistic Input Features Improve Neural Machine Translation | WMT 2016 | [W16-2209](https://aclanthology.org/W16-2209) | Read | 2.1, 2.2, 2.9 |
 | Sennrich et al. (2016) | Neural Machine Translation of Rare Words with Subword Units | ACL 2016 | [P16-1162](https://aclanthology.org/P16-1162) | Read | 2.1, 2.2, 2.9 |
-| Shen et al. (2018) | DiSAN: Directional Self-Attention Network for RNN/CNN-Free Language Understanding | AAAI 2018, unconfirmed | [1709.04696](https://arxiv.org/abs/1709.04696) | Read | Design of the merge, not in the paper |
+| Shen et al. (2018) | DiSAN: Directional Self-Attention Network for RNN/CNN-Free Language Understanding | AAAI 2018, unconfirmed | [1709.04696](https://arxiv.org/abs/1709.04696) | Read | 3 |
 | Shumailov et al. (2024) | AI Models Collapse When Trained on Recursively Generated Data | Nature 631, 755-759 | [link](https://doi.org/10.1038/s41586-024-07566-y) | Read | 1.3 |
 | Snell et al. (2017) | Prototypical Networks for Few-shot Learning | NeurIPS 2017 | [1703.05175](https://arxiv.org/abs/1703.05175) | Read | 1.7, 2.5, 2.9 |
 | Speer et al. (2017) | ConceptNet 5.5: An Open Multilingual Graph of General Knowledge | AAAI 2017 | [1612.03975](https://arxiv.org/abs/1612.03975) | Read | 2.2 |
@@ -115,8 +115,8 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Swayamdipta et al. (2020) | Dataset Cartography: Mapping and Diagnosing Datasets with Training Dynamics | EMNLP 2020 | [2009.10795](https://arxiv.org/abs/2009.10795) | Read | 3.7 |
 | Tay et al. (2022) | Charformer | ICLR 2022 | [2106.12672](https://arxiv.org/abs/2106.12672) | Read | 2.1 |
 | Tunstall et al. (2022) | Efficient Few-Shot Learning Without Prompts (SetFit) | Preprint | [2209.11055](https://arxiv.org/abs/2209.11055) | Read | 2.5 |
-| Veličković et al. (2018) | Graph Attention Networks | ICLR 2018, unconfirmed | [1710.10903](https://arxiv.org/abs/1710.10903) | Read | Design of the merge, not in the paper |
-| Xu et al. (2016) | Knowledge Graph Representation with Jointly Structural and Textual Encoding | Preprint | [1611.08661](https://arxiv.org/abs/1611.08661) | Read | Design of the merge, not in the paper |
+| Veličković et al. (2018) | Graph Attention Networks | ICLR 2018, unconfirmed | [1710.10903](https://arxiv.org/abs/1710.10903) | Read | 3 |
+| Xu et al. (2016) | Knowledge Graph Representation with Jointly Structural and Textual Encoding | Preprint | [1611.08661](https://arxiv.org/abs/1611.08661) | Read | 3 |
 | Zhang et al. (2020) | Deep Metric Learning with Spherical Embedding | NeurIPS 2020, unconfirmed | [2011.02785](https://arxiv.org/abs/2011.02785) | Read | Design of the merge, not in the paper |
 | Zhao and Akoglu (2020) | PairNorm: Tackling Oversmoothing in GNNs | ICLR 2020 | [1909.12223](https://arxiv.org/abs/1909.12223) | Read | Design of the merge, not in the paper |
 | Zhou et al. (2021) | Understanding and Resolving Performance Degradation in Graph Convolutional Networks | CIKM 2021, unconfirmed | [2006.07107](https://arxiv.org/abs/2006.07107) | Read | Design of the merge, not in the paper |

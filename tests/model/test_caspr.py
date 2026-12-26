@@ -59,13 +59,13 @@ def read_first(_: Tensor, __: Places, encoded: Tensor, ___: Places, /) -> Tensor
     return encoded[:, :1]
 
 
-@pytest.mark.spec("MODEL-1", "MODEL-3")
+@pytest.mark.spec("MODEL-1", "MODEL-3", "MODEL-5")
 def test_all_parts_can_be_replaced() -> None:
     """Three simple stand-ins work without any change to the model, and one merge serves all tokens."""
     merge = CountingMerge()
     model = CasprModel(merge=merge, encoder=no_encoder, reader=read_first)
     batch = make_batch([request_with(CHARACTERS.tokens[0].token, A)], VOCABULARY)
-    torch.testing.assert_close(model(batch), torch.tensor([[0.0, 2**0.5]]))
+    torch.testing.assert_close(model(batch), torch.tensor([[0.0, (2 / len(VOCABULARY)) ** 0.5]]))
     assert sorted(merge.asked) == [1, 2, 3]
 
 

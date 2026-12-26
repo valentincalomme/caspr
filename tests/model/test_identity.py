@@ -32,18 +32,20 @@ def ids(*pairs: tuple[int, int]) -> TokenIds:
 
 @pytest.mark.spec("IDENTITY-1", "IDENTITY-2")
 def test_a_worked_example() -> None:
-    """The first line of the table in 3.2.5: [1, 0, 0.6, 0.2], here scaled to length 1."""
+    """The first line of the table in 3.2.5: [1, 0, 0.6, 0.2], here with a tanh for every number."""
     merge = IdentityMerge(symbols=2, size=4)
     merge.embedding.weight.data = torch.tensor([[1.0, 0.0], [0.6, 0.2]])
-    expected = torch.tensor([1.0, 0.0, 0.6, 0.2]) / 1.4**0.5
+    expected = torch.tensor([1.0, 0.0, 0.6, 0.2]).tanh()
     torch.testing.assert_close(merge(ids((0, 1)))[0, 0], expected)
 
 
 @pytest.mark.spec("IDENTITY-2")
-def test_every_vector_has_length_one() -> None:
-    """So distances only depend on direction. Thesis: 3.5.1."""
-    lengths = IdentityMerge(symbols=5, size=16)(ids((0, 1), (0, 2), (3, 4))).norm(dim=-1)
-    torch.testing.assert_close(lengths, torch.ones(1, 3))
+def test_the_whole_space_is_used() -> None:
+    """Every fifth of the range from -1 to 1 gets about a fifth of the numbers, and none lies outside."""
+    torch.manual_seed(0)
+    vectors = IdentityMerge(symbols=2, size=20_000)(ids((0, 1)))
+    assert vectors.abs().max() < 1
+    assert (torch.histc(vectors, bins=5, min=-1, max=1) / 20_000).tolist() == pytest.approx([0.2] * 5, abs=0.02)
 
 
 @pytest.mark.spec("IDENTITY-3")
@@ -89,7 +91,9 @@ def test_unknown_symbols_share_a_part_and_have_a_part_of_their_own() -> None:
     table = symbol_table(symbols=3, size=2048)
     known, shared, one, again, other = table(torch.tensor([0, 1, unknown(5), unknown(5), unknown(6)]))
     assert torch.equal(one, again)
-    assert torch.linalg.vector_norm(one - shared).item() == pytest.approx(0.5**0.5)
+    assert torch.linalg.vector_norm(one - shared).item() == pytest.approx(
+        torch.linalg.vector_norm(known).item(), rel=0.05
+    )
     alike = torch.cosine_similarity(torch.stack([one, one, one]), torch.stack([shared, other, known]))
     assert alike.tolist() == pytest.approx([0.5**0.5, 0.5, 0], abs=0.1)
 

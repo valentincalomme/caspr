@@ -1,6 +1,6 @@
 # 3. CASPr
 
-*Draft 6. Based on the settled decisions in `docs/research.md`. Results of design checks refer to Appendix A, which will hold the tables from `docs/design-checks.md` (A.1 is 8.1, and so on).*
+*Draft 7. Based on the settled decisions in `docs/research.md`. Results of design checks refer to Appendix A, which will hold the tables from `docs/design-checks.md` (A.1 is 8.1, and so on).*
 
 *Changed since draft 5: twelve figures, and "a dog runs" as the example throughout. The figures are in the folder `figures`, as PNG and as PDF.*
 
@@ -108,7 +108,7 @@ We set four requirements. The result must not depend on the order of the feature
 
 Figure 3.3 gives an overview of the merge that meets them. The following sections explain it step by step.
 
-![**Figure 3.3.** From token to vector, for Dutch with three features. Features are grouped by role and key, each group is averaged, and gates decide how much of every number is passed on. The result is added to the identity and scaled to length 1. The numbers are those of Section 3.2.5.](figures/fig_3_3_merge.png)
+![**Figure 3.3.** From token to vector, for Dutch with three features. Features are grouped by role and key, and each group is averaged. Gates decide, for every number, which share comes from each group and which from the token itself. The numbers are those of Section 3.2.5.](figures/fig_3_3_merge.png)
 
 ### 3.2.1 The Identity of a Token
 
@@ -134,31 +134,43 @@ $$a_g = \frac{\sum_{i \in g} w_i\, x_i}{\sum_{i \in g} w_i}$$
 
 Without groups, a token with ten similar languages and one family would mostly be a mixture of languages. With groups, both count once. The weights compare features within a group, and never across groups.
 
-### 3.2.3 Gates
+### 3.2.3 Gates and Shares
 
-Not everything a group contains is useful. That Dutch is similar to German suggests that they share grammar, but not that they have the same number of speakers. The model therefore needs a way to let some of the information through and hold the rest back.
+Not everything a group contains is useful. That Dutch is similar to German suggests that they share grammar, but not that they have the same number of speakers. The model therefore needs a way to use the important parts of a group and leave the rest.
 
-This is the task of the **gates**. Every group has a gate $\gamma_g$ for each number in its vector, with a value between 0 (closed) and 1 (open). The average of the group is multiplied by its gates, position by position, and the result is added to the identity:
+This is the task of the **gates**. Every group has a gate $\gamma_g$ for each number in its vector, which is always above 0. The token itself has gates as well, written $\gamma_0$. The result is a weighted average of the token and its groups, in which the gates are the weights:
 
-$$t = \text{normalize}\Big(x + \sum_g \gamma_g \odot a_g\Big)$$
+$$m = \frac{\gamma_0 \odot x + \sum_g \gamma_g \odot a_g}{\gamma_0 + \sum_g \gamma_g}$$
 
-Here $\odot$ multiplies two vectors number by number, and *normalize* scales the result to length 1, so that tokens with many features do not win by being longer.
+Here $\odot$ multiplies two vectors number by number, and the division is done number by number as well. Each number of the result is thus an average of its own. One may come almost entirely from the family of Dutch, another from its similar languages, and a third from Dutch itself. Only the share of a gate in the total matters.
+
+The final vector follows from a last step that brings every number between -1 and 1:
+
+$$t = \tanh(m)$$
+
+Taking an average, instead of adding features to the token, has three consequences.
+
+- **The scale does not depend on the number of features.** Every number of $m$ lies between the lowest and the highest of its sources. A token with twenty features takes up the same space as a token with none.
+- **What is already known changes nothing.** If the combined value of the features, weighted by their gates, equals the identity of the token, the token keeps its vector.
+- **Features can take over where a token has little to say.** Because the token has gates too, its share is not fixed. For a label that never occurred in training, the features are all there is.
+
+An average does have a risk. If unrelated features all count equally, they cancel out, and the result drifts toward zero. In a check with random vectors, the length dropped from 4.0 with one group to 1.0 with 64. When each number came from a single source, the length did not change (Appendix A.20). It is therefore the gates that keep a vector from fading.
 
 The gates are not stored but computed, from the embeddings of the token's key, the role, and the key of the feature:
 
-$$\gamma_g = \sigma\big(W\,[\,E(\text{token key})\,;\,E(\text{role})\,;\,E(\text{feature key})\,] + b\big)$$
+$$\gamma_g = \exp\big(W\,[\,E(\text{token key})\,;\,E(\text{role})\,;\,E(\text{feature key})\,] + b\big)$$
 
-The weights $W$ and $b$ are learned and shared by all groups, and $\sigma$ squashes each number to between 0 and 1. The gates thus depend on the *kind* of relation, "a language that is similar to a language", and not on Dutch or German. A new language can use them from the start (Figure 3.4).
+The weights $W$ and $b$ are learned and shared by all groups, and the exponential makes every gate positive. The gates of the token itself come from the same equation. Its own key takes the place of the feature key, and a learned vector that stands for "itself" takes the place of the role. The gates thus depend on the *kind* of relation, "a language that is similar to a language", and not on Dutch or German. A new language can use them from the start (Figure 3.4).
 
 ![**Figure 3.4.** Where gates come from. They are computed from the kind of token, the role, and the kind of feature. The values, such as Dutch or German, play no part, so the same gates serve every pair of similar languages. Numbers are invented.](figures/fig_3_4_gates.png)
 
-Gates also keep roles apart. If features were simply added up, something that is similar to hot and the opposite of cold would get the same vector as something that is similar to cold and the opposite of hot. Because each role has its own gates, the two differ.
+Gates also keep roles apart. If all features counted equally, something that is similar to hot and the opposite of cold would get the same vector as something that is similar to cold and the opposite of hot. Because each role has its own gates, the two differ.
 
 ### 3.2.4 Features of Features
 
 Since features are tokens, they can have features of their own. Dutch belongs to the Germanic family, and that family is part of the Indo-European languages.
 
-Followed without limit, such links can run in circles: Dutch is similar to German, and German is similar to Dutch. We avoid this by working in levels. At level 0, every token is its plain identity. At level 1, each token is merged with the level 0 vectors of its features, at level 2 with their level 1 vectors, and so on. As each level only reads the previous one, circles do no harm. Figure 3.5 follows one fact through the levels.
+Followed without limit, such links can run in circles: Dutch is similar to German, and German is similar to Dutch. We avoid this by working in levels. At level 0, every token is its plain identity. At level 1, each token is merged with the level 0 vectors of its features, at level 2 with their level 1 vectors, and so on. As each level only reads the previous one, circles do no harm. The levels pass on the averages, and the tanh is applied once, at the end. Figure 3.5 follows one fact through the levels.
 
 ![**Figure 3.5.** Features of features. The thick arrows show how the fact that Germanic is part of Indo-European reaches Dutch in two levels.](figures/fig_3_5_levels.png)
 
@@ -166,37 +178,42 @@ In theory, there is no limit to the number of levels. In practice, one or two ar
 
 ### 3.2.5 A Worked Example
 
-The table shows the merge for Dutch with vectors of four numbers, one level, and all polarities equal to 1. The first two numbers come from the key, the last two from the value. All numbers are invented.
+The table shows the merge for Dutch with vectors of four numbers, one level, and all polarities equal to 1. The first two numbers come from the key, the last two from the value. A share is a gate divided by the sum of the three gates in its column. All numbers are invented.
 
 | Step | | | | |
 |------------------------------|-----|-----|-----|-----|
-| **Identity:** `language:dutch` | 1.00 | 0.00 | 0.60 | 0.20 |
+| **Token itself:** `language:dutch` | 1.00 | 0.00 | 0.60 | 0.20 |
+| Its gates | 0.80 | 0.50 | 0.10 | 0.40 |
+| Its shares | 0.80 | 0.33 | 0.06 | 0.40 |
 | **Group A:** has_property `family:germanic` | 0.00 | 1.00 | 0.80 | 0.40 |
 | Gates of A | 0.10 | 0.50 | 0.90 | 0.50 |
-| What gets through | 0.00 | 0.50 | 0.72 | 0.20 |
+| Shares of A | 0.10 | 0.33 | 0.50 | 0.50 |
 | **Group B:** similar_to `language:german` (weight 0.8) | 1.00 | 0.00 | 0.90 | 0.10 |
 | similar_to `language:english` (weight 0.5) | 1.00 | 0.00 | 0.10 | 0.90 |
 | Average of B | 1.00 | 0.00 | 0.59 | 0.41 |
 | Gates of B | 0.10 | 0.50 | 0.80 | 0.10 |
-| What gets through | 0.10 | 0.00 | 0.47 | 0.04 |
-| **Sum:** identity + A + B | 1.10 | 0.50 | 1.79 | 0.44 |
-| **Final vector,** scaled to length 1 | 0.50 | 0.23 | 0.81 | 0.20 |
+| Shares of B | 0.10 | 0.33 | 0.44 | 0.10 |
+| **Weighted average** of the token, A, and B | 0.90 | 0.33 | 0.70 | 0.32 |
+| **Final vector,** after tanh | 0.72 | 0.32 | 0.60 | 0.31 |
+
+The first number says that Dutch is a language, and comes mostly from the token itself. The third comes almost entirely from the features.
 
 ### 3.2.6 Alternatives
 
 There are other ways to combine features. We compared them in small checks on made-up data (Appendix A). Such checks show whether a mechanism works, and say nothing about language.
 
 - **Adding everything up** lets large groups drown out small ones. In our checks it did clearly worse than grouping on labels that were described by features only.
-- **Attention over the features** makes them compete, so that every added feature weakens the others.
+- **Adding the gated groups to the token,** and scaling the result to length 1, was our earlier design. It keeps the scale, but it moves a token even if its features say nothing new, and it leaves only the direction of a vector to carry meaning. On made-up labels, the average did at least as well (Appendix A.20).
+- **Attention over the features** gives each feature one weight for its whole vector, and lets all features compete. Our shares compete as well, but per number and per group, so that ten similar languages still count as one group.
 - **A small network** can learn any combination, but declared polarities and weights lose their meaning in it.
 - **Rotating by role,** as in RotatE (Sun et al., 2019), kept roles apart slightly better than gates (93% against 88%). It would be a second mechanism next to the gates, however, and it made no difference in the merge as a whole.
-- **A standard graph network,** R-GCN (Schlichtkrull et al., 2018), performed at least as well as our merge, and in one setting better (85% against 77% on new labels, although the ranges over five runs overlap). It uses a full matrix for every type of relation. That costs more parameters, and because a matrix mixes all numbers, it can no longer be followed what happens to a declared polarity or weight.
+- **A standard graph network,** R-GCN (Schlichtkrull et al., 2018), performed at least as well as our earlier design, and in one setting better (85% against 77% on new labels, although the ranges over five runs overlap). It has not been compared with the average yet. It uses a full matrix for every type of relation. That costs more parameters, and because a matrix mixes all numbers, it can no longer be followed what happens to a declared polarity or weight.
 
 Made-up data cannot decide between the last option and ours. We therefore compare the two on real tasks in Section 4. At equal performance, we prefer the merge described here, because it is simpler. If R-GCN is clearly more accurate, it should take its place. Nothing else in the design depends on this choice.
 
-The merge itself is closely related to graph networks, and to CompGCN in particular (Vashishth et al., 2020), which also combines each neighbor with its relation before adding it to the node. What differs is what it is used for. In CASPr, the same merge produces the input, the task, and the answer.
+The parts of the merge are known. Graph attention networks (Veličković et al., 2018) also take a weighted average in which the node itself takes part, with one weight per neighbor. DiSAN (Shen et al., 2018) uses separate weights for every number, to average the words of a sentence. Xu et al. (2016) mix two descriptions of an entity with a gate per number, but learn that gate for every entity, so that a new one has none. CompGCN (Vashishth et al., 2020) combines each neighbor with its relation before adding it to the node. In our merge, the weights depend on the kind of relation only, which is what lets a new token use them. The second difference is what it is used for. In CASPr, the same merge produces the input, the task, and the answer.
 
-It also has a limitation. Features in different groups are added, so within a token they cannot change each other's meaning. For the input, the encoder can still combine them. For labels, nothing does.
+It also has a limitation. Features in different groups are averaged, so within a token they cannot change each other's meaning. For the input, the encoder can still combine them. For labels, nothing does.
 
 ## 3.3 Describing the Input
 
@@ -329,7 +346,7 @@ This mirrors what features do for tokens. Tokens are connected through what is d
 
 ### 3.5.1 The Nearest Candidate
 
-An answer is chosen by comparing the projection with every candidate, and taking the nearest. Candidates are tokens too, so their vectors are computed from their features in the same way as those of the input. Because all vectors have length 1, distance depends only on their direction.
+An answer is chosen by comparing the projection with every candidate, and taking the nearest. Candidates are tokens too, so their vectors are computed from their features in the same way as those of the input. The distance is divided by the square root of the size of a vector, so that it means the same in a small and a large model. Vectors are not scaled to a fixed length, so both their direction and their length count.
 
 There is no output layer with a fixed number of classes. The candidates are declared with the task, which can be used with all labels, a selection of them, or labels that did not exist during training.
 

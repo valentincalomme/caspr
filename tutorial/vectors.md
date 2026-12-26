@@ -53,7 +53,7 @@ torch.manual_seed(0)
 embed = TokenEmbedder(merge=IdentityMerge(symbols=len(vocabulary), size=64), vocabulary=vocabulary)
 
 assert embed(dutch).shape == (64,)
-assert torch.isclose(embed(dutch).norm(), torch.tensor(1.0))
+assert embed(dutch).abs().max() < 1
 ```
 
 Half of the vector is the embedding of the key, the other half that of the value. Dutch and German are both languages, so they share the first half and differ in the second.
@@ -80,12 +80,16 @@ A trained model has one ready: `predictor.embedder`.
 
 1. Group the features by role and key.
 2. Average every group by weight, with the polarity applied to the value half.
-3. Multiply every average by its **gates**, numbers between 0 and 1 that say how much gets through. Before training they are all 0.5.
-4. Add the results to the identity, and scale the sum to length 1.
+3. Take a weighted average of the token itself and its groups. The weights are **gates**, one for every number, and the token has gates too. Before training they are all equal.
+4. Apply a tanh, so that every number lies between -1 and 1.
 
 ```text
-vector = normalize(identity + gates A × average A + gates B × average B + ...)
+average = (own gates × identity + gates A × average A + gates B × average B + ...)
+          / (own gates + gates A + gates B + ...)
+vector  = tanh(average)
 ```
+
+Because it is an average, a token with many features doesn't get a longer vector than a token with few.
 
 The features are embedded in the same way, with their own features. So this is recursive: Indo-European becomes part of Germanic, and Germanic part of Dutch.
 

@@ -19,12 +19,11 @@ def two_tasks() -> Places:
     return Places(starts=torch.tensor([[0, 0]]), ends=torch.tensor([[1, 3]]), present=torch.tensor([[True, True]]))
 
 
-@pytest.mark.spec("READER-1", "READER-3")
+@pytest.mark.spec("READER-3")
 def test_one_task_on_two_places(reader: AttentionReader, two_tasks: Places, places: Places) -> None:
     """The position says what the task is about, so it changes the projection."""
     task = torch.randn(1, 1, 16).expand(1, 2, 16)
     projections = reader(task, two_tasks, torch.randn(1, 4, 16), places)
-    torch.testing.assert_close(projections.norm(dim=-1), torch.ones(1, 2))
     assert not torch.allclose(projections[:, 0], projections[:, 1])
 
 
@@ -49,11 +48,11 @@ def test_tasks_do_not_influence_each_other(reader: AttentionReader, two_tasks: P
     assert not torch.allclose(before[:, 1], after[:, 1])
 
 
-@pytest.mark.spec("READER-5")
-def test_the_layers_get_numbers_of_about_one(reader: AttentionReader, two_tasks: Places, places: Places) -> None:
-    """A vector of length 1 and size 16 has length 4 when it reaches the first layer."""
-    seen: list[torch.Tensor] = []
-    reader.layers[0].register_forward_pre_hook(lambda _, inputs: seen.append(inputs[0]))
-    vectors = torch.nn.functional.normalize(torch.randn(1, 2, 16), dim=-1)
-    reader(vectors, two_tasks, torch.randn(1, 4, 16), places)
-    torch.testing.assert_close(seen[0].norm(dim=-1), torch.full((1, 2), 4.0))
+@pytest.mark.spec("READER-1")
+def test_a_projection_is_not_limited(reader: AttentionReader, two_tasks: Places, places: Places) -> None:
+    """Making the last weights ten times as large makes the projection ten times as large."""
+    tasks, encoded = torch.randn(1, 2, 16), torch.randn(1, 4, 16)
+    before = reader(tasks, two_tasks, encoded, places)
+    for weights in reader.out[1].parameters():
+        weights.data *= 10
+    torch.testing.assert_close(reader(tasks, two_tasks, encoded, places), 10 * before)

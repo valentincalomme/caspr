@@ -58,14 +58,14 @@ def test_use_your_own_gates() -> None:
     """Any part can be replaced by one with the same protocol."""
 
     # --8<-- [start:own-gates]
-    class OpenGates:
-        """Lets everything through."""
+    class EqualGates:
+        """Counts everything equally."""
 
         def __call__(self, _: Tensor, roles: Tensor, __: Tensor, /) -> Tensor:
-            """Return a 1 for every number of every group."""
+            """Return a 1 for every number of every source."""
             return roles.new_ones(len(roles), 2 * roles.shape[-1])
 
-    model = small_model(vocabulary, gates=OpenGates())
+    model = small_model(vocabulary, gates=EqualGates())
     # --8<-- [end:own-gates]
     prediction = Predictor(model=model, vocabulary=vocabulary).predict(examples[0].request)
     assert len(prediction.distances) == 3

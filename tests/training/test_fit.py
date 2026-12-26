@@ -148,7 +148,7 @@ def test_a_model_can_start_without_any_symbol() -> None:
     vocabulary = Vocabulary()
     model = tiny_model(symbols=len(vocabulary))
     training = training_on(EXAMPLES, vocabulary, model=model, rounds=300, batch_size=4)
-    training.rules = [NothingLeftToLearn()]
+    training.rules, training.objective = [NothingLeftToLearn()], HINGE
     assert training.run().reason == "nothing left to learn"
     assert set(vocabulary) == set(VOCABULARY)
 

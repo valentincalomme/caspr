@@ -38,7 +38,7 @@ def test_a_new_value_is_never_an_error() -> None:
 
 
 def test_the_vector_of_a_token() -> None:
-    """One token in, one vector of length 1 out."""
+    """One token in, one vector out."""
     # --8<-- [start:identity]
     dutch, german = Token(language="dutch"), Token(language="german")
     vocabulary = Vocabulary.of([dutch, german])
@@ -47,7 +47,7 @@ def test_the_vector_of_a_token() -> None:
     embed = TokenEmbedder(merge=IdentityMerge(symbols=len(vocabulary), size=64), vocabulary=vocabulary)
 
     assert embed(dutch).shape == (64,)
-    assert torch.isclose(embed(dutch).norm(), torch.tensor(1.0))
+    assert embed(dutch).abs().max() < 1
     # --8<-- [end:identity]
     # --8<-- [start:halves]
     key, value = slice(0, 32), slice(32, 64)

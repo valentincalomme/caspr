@@ -10,7 +10,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 |---|---|
 | 1. Introduction | Draft 13. Draft 11 was accepted, changes since are small |
 | 2. Related work | Draft 13, after a wider search. Waits for comments |
-| 3. CASPr | Draft 6, with twelve figures. Waits for comments |
+| 3. CASPr | Draft 7, with a new merge in 3.2 and twelve figures. Waits for comments |
 | 4. Experimental setup | Not written. The main choices are made, so it can start |
 | 5 to 7. Results, conclusions, future work | Only the shape, in `docs/research.md` |
 | Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
@@ -18,7 +18,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Design | Settled, apart from the open points below |
 | Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
-| Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private) |
+| Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private). The merge on it is the earlier one, until it is published again |
 
 ## The first real result
 On SICK, a neural network is not needed to get 74.5%: counting shared words and negations is enough. Always guessing the most common label gets 56.5%. **The bar is 74.5%.** Our model got 60.3% after 12 rounds without a graphics card, which is too short to say where it ends. These numbers are on our own split, in which no sentence is in both training and test. Details in `docs/experiments.md`, section 4.
@@ -45,7 +45,8 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
-| Do merged vectors get length 1, or numbers between -1 and 1? | Proposal: a gated average in which the token has a gate too, then tanh. Texts still pile up at the edges. `docs/research.md`, 3.6, and check 8.20 | Section 3, the merge |
+| Should the projection stay between -1 and 1, like the labels? | Built without a limit, because runs got stuck with a tanh. `docs/research.md`, 3.6 | Section 3, the objective |
+| How large is the margin now? | Still 0.2. Distances are now per number, which makes the same margin about 1.7 times as strict for random vectors | Experiment A |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
@@ -61,7 +62,7 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have
-- The merge with features ran on SICK for twenty steps only. The samplers and the word pairs ran on real data for three rounds.
+- The merge was changed on 26 December. The new one ran on ten made-up pairs only. The earlier one ran on SICK for twenty steps. The samplers and the word pairs ran on real data for three rounds.
 - The design checks use made-up data and few seeds. They decide between options, and prove nothing about language.
 - `design_checks/generate.py` ran with one seed. In `combine.py` one variant was never finished.
 - The code ran without a graphics card only. It is not tested on one.

@@ -26,7 +26,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 
 Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was never tuned.
 
-**Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight, multiply each average by its gates (one per number), add to the identity, normalize. The identity is half key, half value. Details and open points in the research doc, section 3.1.
+**Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight. The result is a weighted average of the token itself and its groups, with gates as weights (one per number), and a tanh at the end. Changed on 26 December 2026. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
 **Queries (Settled).** A query is an embedded task token with a start and an end. The cross-attention uses the same rotary code as the encoder. There is no combine function.
 
@@ -318,7 +318,7 @@ Every experiment starts with an empty table, so all values get their row in this
 
 Valentin, 25 December 2026: tokens are recursive, so embedding them with their features should be recursive too, with a fallback against infinite loops.
 
-**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. With one level the vectors are those of the paper. **With two there is a small difference:** in the paper, a feature without features of its own is scaled to length 1 once there is a second level, and with one level it is not. In the recursion it never is, so its length no longer depends on what else was declared or is in the batch. Section 3.2.4 of the paper needs a sentence about that, once Valentin agrees. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up: a **maximum depth** (`levels`).
+**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. The vectors are those of the paper: the levels pass on plain averages, and the tanh comes once, at the end. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up: a **maximum depth** (`levels`).
 
 **Valentin chose the maximum depth** from three options, 25 December 2026. The count is the number of features that one language pulls in, if 10 languages are all similar to each other.
 
@@ -327,3 +327,24 @@ Valentin, 25 December 2026: tokens are recursive, so embedding them with their f
 | **Maximum depth of two, chosen** | 90 | A loop is followed once and then cut off: Dutch, German, Dutch |
 | Stop at a token that was already passed on the way | 986,409 | Every fact counts, but the number explodes, and "leave out levels" is no longer an ablation of experiment A |
 | Both | 81 | No token comes back to itself, and the size stays limited. The vectors differ slightly from those in the design check (8.9 of `docs/design-checks.md`) |
+
+### 8.11 A merge that keeps the scale (26 December 2026)
+
+**Settled by Valentin:** the merge of 3.1 in `docs/research.md`. **Built with it, as consequences that he has not decided on separately:**
+
+- **The table of embeddings starts evenly spread.** Its numbers are drawn so that they lie evenly between -1 and 1 after the tanh (IDENTITY-2). Before, an identity had a length of about 1.
+- **The token has gates from the same equation.** It counts as one more source, with a learned vector where a group has its role (MERGE-15). No second set of weights.
+- **Vectors are no longer multiplied before the encoder and the reader.** That was there because a vector of length 1 has very small numbers. They now have a normal size.
+- **Distances are divided by the square root of the size** (MODEL-5). Two random vectors are about 0.8 apart, at any size. Before, that was 1.4. So a margin of 0.2 is about 1.7 times as strict as it was.
+- **The projection has no limit** (READER-1). See the table.
+
+Ten made-up pairs with their features, two levels, a table that starts empty, at most 900 steps, eight seeds. "Learned" means that no pair gives any loss:
+
+| Projection | Learned, with a step size of 0.001 | With 0.003 |
+|---|---|---|
+| Earlier merge, everything at length 1 | 8 of 8 (183 to 372 steps) | 6 of 8 |
+| New merge, tanh on the projection | 6 of 8 | 1 of 4 |
+| New merge, projection at a fixed length | 8 of 8 (219 to 678 steps) | 3 of 8 |
+| **New merge, projection without a limit, as built** | 8 of 8 (192 to 675 steps) | 5 of 8 |
+
+So the new merge learns the ten pairs, but not faster. With the larger step size all versions become unreliable. This says nothing about language or about new labels.

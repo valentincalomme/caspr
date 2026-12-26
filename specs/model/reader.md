@@ -11,14 +11,13 @@ needed for: all
 Lets a task read the encoded input, which gives one vector: the projection.
 
 ## Promises
-- **READER-1** Every projection has length 1.
+- **READER-1** A projection is not limited, in length or per number.
 - **READER-2** What was filled up in a batch has no influence.
 - **READER-3** The same task on another place gives another projection.
 - **READER-4** Tasks that are asked together don't influence each other.
-- **READER-5** Task vectors are first multiplied by the square root of their size, for the same reason as in the encoder (ENCODER-5).
 
 ## Not included
 - Attention between tasks (3.4.5). That is a showcase, in its own class.
 
 ## Open questions
-- None.
+- **Should a projection be limited to the space of the candidates?** With a tanh, 2 of 8 runs got stuck on ten made-up pairs. Without a limit none did, but nothing stops a projection from growing. See `docs/implementation.md`, 8.11.

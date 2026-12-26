@@ -12,7 +12,7 @@ The merge for tokens without features. It makes the same kind of vector for char
 
 ## Promises
 - **IDENTITY-1** The first half of a vector comes from the key and the second half from the value.
-- **IDENTITY-2** Every vector has length 1.
+- **IDENTITY-2** Every number of a vector lies between -1 and 1. Before training they are spread evenly over that range, so the whole space is used.
 - **IDENTITY-3** A symbol has the same embedding as a key and as a value.
 - **IDENTITY-4** A token with features is refused, so that they are never ignored silently.
 - **IDENTITY-5** The table can grow. The old rows stay as they are. A new row starts with the vector that its symbol had as an unknown one, and learns on its own from then on.

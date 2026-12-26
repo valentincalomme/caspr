@@ -49,13 +49,3 @@ def test_layers_do_not_share_weights() -> None:
         return sum(weights.numel() for weights in encoder.parameters())
 
     assert count(3) - count(2) == count(2) - count(1) > 0
-
-
-@pytest.mark.spec("ENCODER-5")
-def test_the_layers_get_numbers_of_about_one(encoder: TransformerEncoder, places: Places) -> None:
-    """A vector of length 1 and size 16 has length 4 when it reaches the first layer."""
-    seen: list[torch.Tensor] = []
-    encoder.layers[0].register_forward_pre_hook(lambda _, inputs: seen.append(inputs[0]))
-    vectors = torch.nn.functional.normalize(torch.randn(1, 4, 16), dim=-1)
-    encoder(vectors, places)
-    torch.testing.assert_close(seen[0].norm(dim=-1), torch.full((1, 4), 4.0))
