@@ -8,17 +8,17 @@ needed for: all
 # Ranking hinge
 
 ## Purpose
-Says how wrong the distances are. The right answer has to be nearer than all others, by a margin.
+Says how wrong the distances are. The right answer has to be nearer than all others.
 
 ## Promises
-- **HINGE-1** The loss is that of the equation in 3.5.2: summed over the wrong candidates, and divided by their number.
-- **HINGE-2** The loss and its gradient are zero once the right answer is nearest by the margin.
-- **HINGE-3** A candidate that was not asked for doesn't count, in the sum or in the number.
+- **HINGE-1** The loss is that of the equation in 3.5.2: how much nearer each wrong candidate is than the right one, summed. Every pair in the wrong order is a signal, so a task with many candidates gives more of them.
+- **HINGE-2** The loss and its gradient are zero once the right answer is nearest, however small the difference.
+- **HINGE-3** A candidate that was not asked for doesn't count.
 - **HINGE-4** There is one loss per example, so that averaging is left to whoever trains.
-- **HINGE-5** The margin is more than 0, and has to be chosen: there is no default.
+- **HINGE-5** There is no margin unless one is passed. With a margin, the right answer has to be nearer by that distance.
 
 ## Not included
 - Orderings in tiers (3.5.3).
 
 ## Open questions
-- How large is the margin? The first prediction uses 0.2, which was never tuned.
+- Should the margin leave the code? There shouldn't be any in general (Valentin, 26 December 2026), and no experiment uses one.

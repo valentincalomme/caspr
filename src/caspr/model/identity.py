@@ -3,6 +3,7 @@
 Spec: specs/model/identity.md
 """
 
+import math
 from collections.abc import Sequence
 from functools import cache
 from hashlib import shake_256
@@ -10,20 +11,22 @@ from typing import Protocol, override
 
 import torch
 from torch import Tensor, nn
-from torch.nn import functional
 
 from caspr.core.vocabulary import ROWS
 from caspr.model.batch import TokenIds
 
 
 class Merge(Protocol):
-    """Turns tokens into one vector each, of length 1."""
+    """Turns tokens into one vector each, with every number between -1 and 1."""
 
     def __call__(self, tokens: TokenIds, /) -> Tensor:
         """Return vectors of shape (rows, tokens, size)."""
 
 
 APART = 1.0  # how much an unknown symbol has of its own: 1 is as much as what it shares, 0 is nothing
+
+
+SPREAD = math.pi / 12**0.5  # the standard deviation of a number in a random row
 
 
 class SymbolTable(nn.Embedding):
@@ -59,8 +62,7 @@ class SymbolTable(nn.Embedding):
         different, where = which.unique(return_inverse=True)
         steps = [_signs(one, self.embedding_dim) if one else [0] * self.embedding_dim for one in different.tolist()]
         directions = torch.tensor(steps, dtype=self.weight.dtype, device=self.weight.device)
-        step: float = APART * (2 * self.embedding_dim) ** -0.5  # so that it is as long as a random row
-        return step * directions[where]
+        return APART * SPREAD * directions[where]  # with 1 it is as long as a random row
 
 
 @cache
@@ -71,31 +73,20 @@ def _signs(which: int, count: int) -> list[int]:
 
 
 def symbol_table(*, symbols: int, size: int) -> SymbolTable:
-    """Give every symbol an embedding of half the size, such that an identity has a length of about 1."""
+    """Give every symbol a random embedding of half the size."""
     if size % 2:
         msg = f"the size has to be even, got {size}"
         raise ValueError(msg)
     embedding = SymbolTable(symbols, size // 2)
-    nn.init.normal_(embedding.weight, std=size**-0.5)
+    embedding.weight = nn.Parameter(spread_evenly(symbols, size // 2))
     return embedding
+
+
+def spread_evenly(*shape: int) -> Tensor:
+    """Return random numbers that lie evenly between -1 and 1 after a tanh, so that the whole space is used."""
+    return torch.logit(torch.rand(shape), eps=1e-3) / 2
 
 
 def identities(embedding: nn.Embedding, tokens: TokenIds) -> Tensor:
     """Return one vector per distinct token: half of it is the key, the other half the value."""
     return torch.cat([embedding(tokens.keys), embedding(tokens.values)], dim=-1)
-
-
-class IdentityMerge(nn.Module):
-    """The identity, scaled to length 1. For tokens without features."""
-
-    def __init__(self, *, symbols: int, size: int) -> None:
-        """Only needs the embeddings of the symbols."""
-        super().__init__()
-        self.embedding = symbol_table(symbols=symbols, size=size)
-
-    @override
-    def forward(self, tokens: TokenIds) -> Tensor:
-        if len(tokens.features.tokens):
-            msg = "there are tokens with features, and this merge can't use them"
-            raise ValueError(msg)
-        return functional.normalize(identities(self.embedding, tokens), dim=-1)[tokens.where]

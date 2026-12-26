@@ -1,0 +1,16 @@
+# English SICK, and nothing else
+[sampler]
+kind = "everything"     # every example once per round, or "uniform", "by size", "adaptive"
+
+[data.sentences]
+source = "sick"
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0 }  # percent. The same for every task on this data
+
+[named.entailment]      # supervised: there is a label
+kind = "label"
+data = "sentences"
+field = "entailment"
+metric = "accuracy"
+train_items = "all"     # or a number, and the same for dev_items and test_items
+references = ["word overlap"]

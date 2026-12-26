@@ -1,12 +1,14 @@
 # The model
 
-A model has three parts, and each can be replaced.
+A model has five parts, and each can be replaced.
 
 | Part | What it does |
 |---|---|
 | **Merge** | Turns every token and its features into one vector |
+| **Connector** | Takes these vectors from the size of the features to the size of the model |
 | **Encoder** | Reads the text, without knowing the task |
-| **Reader** | Lets the task read the encoded text. The result is the **projection** |
+| **Reader** | Lets the task read the encoded text |
+| **Projector** | Takes the result back to the size of the features. This is the **projection** |
 
 The answer is the candidate that is nearest to the projection.
 
@@ -21,6 +23,7 @@ from caspr.data.features import Declare
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.merge import GatedMerge, Gates, LearnedGates
 from caspr.model.predictor import Predictor
@@ -33,13 +36,15 @@ def small_model(vocabulary: Vocabulary, *, gates: Gates) -> CasprModel:
     """Build a model with random weights."""
     size = 64
     return CasprModel(
-        merge=GatedMerge(symbols=len(vocabulary), size=size, gates=gates),
+        merge=GatedMerge(symbols=len(vocabulary), size=32, gates=gates),
+        connector=Connector(features=32, model=size),
         encoder=TransformerEncoder(size=size, layers=2, heads=4, dropout=0.0),
         reader=AttentionReader(size=size, layers=1, heads=4, dropout=0.0),
+        projector=Projector(model=size, features=32),
     )
 ```
 
-All parts need the same size.
+Here the features have size 32, and the model has size 64. The projection is compared with the candidates at the size of the features, so tokens can also be compared with each other without the model.
 
 ## Prepare the examples
 
@@ -59,7 +64,7 @@ A `Predictor` holds a model and its vocabulary. This model has random weights, s
 <!-- code: tests/usage/test_model.py:untrained -->
 ```python
 torch.manual_seed(0)
-model = small_model(vocabulary, gates=LearnedGates(size=64))
+model = small_model(vocabulary, gates=LearnedGates(size=32))
 predictor = Predictor(model=model, vocabulary=vocabulary)
 
 request = declare.request(entailment_request("a dog runs", "an animal runs", build=SegmentInput()))
@@ -75,18 +80,18 @@ A prediction has the distance to every candidate, and the answer is the smallest
 
 Every part has a protocol: a class that says how the part is called, and nothing else. Anything that can be called in the same way fits, and doesn't have to inherit from something.
 
-For example: do gates help at all? Compare them with gates that are always open.
+For example: do gates help at all? Compare them with gates that are always equal, so that every group counts as much as the token itself.
 
 <!-- code: tests/usage/test_model.py:own-gates -->
 ```python
-class OpenGates:
-    """Lets everything through."""
+class EqualGates:
+    """Counts everything equally."""
 
     def __call__(self, _: Tensor, roles: Tensor, __: Tensor, /) -> Tensor:
-        """Return a 1 for every number of every group."""
+        """Return a 1 for every number of every source."""
         return roles.new_ones(len(roles), 2 * roles.shape[-1])
 
-model = small_model(vocabulary, gates=OpenGates())
+model = small_model(vocabulary, gates=EqualGates())
 ```
 
 The same works for these:
@@ -95,8 +100,9 @@ The same works for these:
 |---|---|---|
 | `InputBuilder` | `caspr.data.segments` | `SegmentInput`, `LastSegmentInput` |
 | `FeatureSource` | `caspr.data.features` | `DeclaredFeatures` |
-| `Merge` | `caspr.model.identity` | `IdentityMerge`, `GatedMerge` |
+| `Merge` | `caspr.model.identity` | `GatedMerge` |
 | `Gates` | `caspr.model.merge` | `LearnedGates` |
+| `Resize` | `caspr.model.connector` | `Connector`, `Projector` |
 | `Encoder` | `caspr.model.encoder` | `TransformerEncoder` |
 | `Reader` | `caspr.model.reader` | `AttentionReader` |
 | `Objective` | `caspr.objective.hinge` | `RankingHinge` |

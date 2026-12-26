@@ -9,12 +9,12 @@ from caspr.core.tokens import Feature, Token
 from caspr.data.features import Declare, DeclaredFeatures
 from caspr.data.few_words import few_words
 from caspr.data.segments import SegmentInput
+from caspr.data.tasks import YES
 from caspr.data.word_pairs import (
     FIRST,
     KIND_OF,
     SAME_KIND,
     TRANSLATION,
-    YES,
     Lexicon,
     Link,
     PairExamples,

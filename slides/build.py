@@ -113,9 +113,9 @@ for i,(n,c,k,v,s,r) in enumerate([("Input","input","segment","text","This text i
 b+=chip(610,756,700,140,"language","dutch","ink",34,id="dutch")
 slide("form",2,"Input, task, and answer share one form",b,"magic")
 slide("features",2,"Features link a token to other tokens",d_features())
-slide("steps",2,"Features are averaged, filtered, and added",d_merge(),"push")
+slide("steps",2,"A token and its features are averaged",d_merge(),"push")
 b=P(128,196,700,"Example with invented numbers","small")+P(924,190,424,"From the key","","text-align:center;font-weight:700")+P(1368,190,424,"From the value","","text-align:center;font-weight:700")
-for i,(t,s,v,c) in enumerate([("Identity","language:dutch",(1,0,.6,.2),"ink"),("+ Family","has_property family:germanic, filtered",(0,.5,.72,.2),"f"),("+ Similar languages","similar_to german and english, filtered",(.1,0,.47,.04),"f"),("= Dutch","Added up and scaled to length 1",(.5,.23,.81,.2),"ink")]):
+for i,(t,s,v,c) in enumerate([("Dutch itself","language:dutch, times its shares",(.8,0,.03,.08),"ink"),("+ Family","has_property family:germanic, times its shares",(0,.33,.4,.2),"f"),("+ Similar languages","similar_to german and english, times their shares",(.1,0,.26,.04),"f"),("= Dutch","Added up, after a tanh",(.72,.32,.6,.31),"ink")]):
     y=244+i*166; last=i==3; fr="fragment" if i else ""
     b+=f'<div class="{fr}" style="position:absolute;left:128px;top:{y}px;width:1664px;height:148px">'+f'<div class="card {"lead" if last else ""}" style="left:0px;top:0px;width:756px;height:148px;padding:20px 32px"><h3>{t}</h3><p class="sub">{s}</p></div>'
     for j,n in enumerate(v):

@@ -1,0 +1,20 @@
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.animals]
+source = "made up"
+language = "en"
+split = { train = 50, dev = 25, test = 25, seed = 0 }  # percent. The same for every task on this data
+
+[named.entailment]      # supervised: there is a label
+kind = "label"
+data = "animals"
+field = "entailment"
+metric = "accuracy"
+train_items = "all"     # or a number, and the same for dev_items and test_items
+
+[named.shuffled_words]  # self-supervised: the text itself gives the answer
+kind = "changed or not"
+data = "animals"
+change = "shuffled words"
+metric = "accuracy"

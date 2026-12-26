@@ -39,14 +39,14 @@ def d_features():
     return o+chip(610,500,700,140,"language","dutch","ink",34,id="dutch")
 def d_merge():
     X=[500,766,1032,1298,1598]; o=""
-    for x,w,t in ((128,340,"Token and features"),(X[0]-33,260,"Vectors"),(X[1]-33,260,"Average"),(X[2]-33,260,"Gates"),(X[3]-33,260,"Passed on"),(X[4]-33,227,"Final vector")): o+=(P(x,232,w,t,"","font-weight:700") if x==128 else ctr(x,232,w,t,"font-weight:700"))
+    for x,w,t in ((128,340,"Token and features"),(X[0]-33,260,"Vectors"),(X[1]-33,260,"Average"),(X[2]-33,260,"Shares"),(X[3]-33,260,"Used"),(X[4]-33,227,"Final vector")): o+=(P(x,232,w,t,"","font-weight:700") if x==128 else ctr(x,232,w,t,"font-weight:700"))
     for y,h in ((404,154),(582,250)): o+=f'<div style="position:absolute;left:128px;top:{y}px;width:1384px;height:{h}px;border-radius:16px;background:#FCEFF5"></div>'
-    o+=chip(148,292,320,70,"language","dutch","ink")+cells(X[0],305,(1,0,.6,.2),c="ink")+line(702,327,1548,327,"none")+line(1548,325,1548,556)
-    o+=P(148,414,300,"has_property","role")+chip(148,460,320,70,"family","germanic")+cells(X[0],473,(0,1,.8,.4))+line(702,495,756,495)+cells(X[1],473,(0,1,.8,.4))+cells(X[2],473,(.1,.5,.9,.5),c="ink")+cells(X[3],473,(0,.5,.72,.2))
-    o+=P(148,592,300,"similar_to","role")+chip(148,638,320,70,"language","german")+chip(148,734,320,70,"language","english")+cells(X[0],651,(1,0,.9,.1))+cells(X[0],747,(1,0,.1,.9))+line(702,673,756,712)+line(702,769,756,730)+cells(X[1],699,(1,0,.59,.41))+cells(X[2],699,(.1,.5,.8,.1),c="ink")+cells(X[3],699,(.1,0,.47,.04))
-    for y in (495,721): o+=ctr(964,y-24,64,"×","font-size:34px;font-weight:700")+ctr(1230,y-24,64,"=","font-size:34px;font-weight:700")
-    o+=line(1500,503,1532,564)+line(1500,713,1532,612)+fill(1520,560,56,56,"+","ink",st="border-radius:28px;padding:0")+line(1580,588,1594,588,"none")+cells(X[4],566,(.5,.23,.81,.2),c="ink")
-    return o+ctr(1565,626,227,"Scaled to<br>length 1","color:var(--grey)")+P(128,850,1000,"Darker means a higher number. A gate of 0 is closed, a gate of 1 is open.","","color:var(--grey)")
+    o+=chip(148,292,320,70,"language","dutch","ink")+cells(X[0],305,(1,0,.6,.2),c="ink")+line(702,327,952,327,"none")+cells(X[2],305,(.8,.33,.06,.4),c="ink")+cells(X[3],305,(.8,0,.03,.08),c="ink")
+    o+=P(148,414,300,"has_property","role")+chip(148,460,320,70,"family","germanic")+cells(X[0],473,(0,1,.8,.4))+line(702,495,756,495)+cells(X[1],473,(0,1,.8,.4))+cells(X[2],473,(.1,.33,.5,.5),c="ink")+cells(X[3],473,(0,.33,.4,.2))
+    o+=P(148,592,300,"similar_to","role")+chip(148,638,320,70,"language","german")+chip(148,734,320,70,"language","english")+cells(X[0],651,(1,0,.9,.1))+cells(X[0],747,(1,0,.1,.9))+line(702,673,756,712)+line(702,769,756,730)+cells(X[1],699,(1,0,.59,.41))+cells(X[2],699,(.1,.33,.44,.1),c="ink")+cells(X[3],699,(.1,0,.26,.04))
+    for y in (327,495,721): o+=ctr(964,y-24,64,"×","font-size:34px;font-weight:700")+ctr(1230,y-24,64,"=","font-size:34px;font-weight:700")
+    o+=line(1500,327,1548,556)+line(1500,503,1532,564)+line(1500,713,1532,612)+fill(1520,560,56,56,"+","ink",st="border-radius:28px;padding:0")+line(1580,588,1594,588,"none")+cells(X[4],566,(.72,.32,.6,.31),c="ink")
+    return o+ctr(1565,626,227,"After a tanh","color:var(--grey)")+P(128,850,1300,"Darker means a higher number. The three shares of a number, from top to bottom, add up to 1.","","color:var(--grey)")
 def d_gates():
     o=""
     for y,l,v,c in ((240,"Kind of token","language","ink"),(468,"Role","similar_to","f"),(696,"Kind of feature","language","f")):

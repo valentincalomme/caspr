@@ -1,0 +1,9 @@
+size = 16
+levels = 2              # how far features of features are followed
+merge.kind = "gated"
+
+[files.characters]
+shuffled = true
+
+[files.languages]
+shuffled = true

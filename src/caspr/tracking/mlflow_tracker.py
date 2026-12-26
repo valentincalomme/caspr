@@ -7,13 +7,14 @@ from pathlib import Path
 from mlflow import MlflowClient
 from mlflow.entities import Run
 
-from caspr.tracking.tracker import Record, RunLog
+from caspr.tracking.tracker import Record, RunLog, new_run_id
 
-NAME = "caspr.run"  # the tag that holds our own name of a run
+RUN_ID, FINGERPRINT = "caspr.run_id", "caspr.fingerprint"  # tags of a run
 
 
 class _MlflowLog:
-    def __init__(self, client: MlflowClient, number: str) -> None:
+    def __init__(self, client: MlflowClient, number: str, run_id: str) -> None:
+        self.run_id = run_id
         self._client = client
         self._number = number
 
@@ -38,7 +39,7 @@ class MlflowTracker:
         self._files = file.parent / "files"
         self._client = MlflowClient(tracking_uri=f"sqlite:///{file.resolve()}")
 
-    def start(self, experiment: str, run: str, facts: Mapping[str, str]) -> RunLog:
+    def start(self, experiment: str, fingerprint: str, facts: Mapping[str, str]) -> RunLog:
         """Open a record, or go on with the open one of this run."""
         known = self._client.get_experiment_by_name(experiment)
         number = (
@@ -46,17 +47,26 @@ class MlflowTracker:
             if known is None
             else known.experiment_id
         )
-        same = [found for found in self._runs(experiment) if found.data.tags[NAME] == run]
-        record = same[0] if same else self._client.create_run(number, tags={NAME: run}, run_name=run)
+        same = [found for found in self._runs(experiment) if found.data.tags[FINGERPRINT] == fingerprint]
+        if same:
+            record = same[0]
+        else:
+            run_id = new_run_id()
+            record = self._client.create_run(number, tags={RUN_ID: run_id, FINGERPRINT: fingerprint}, run_name=run_id)
         # The first start may have been broken off before it wrote everything
         for name in facts.keys() - record.data.params.keys():
             self._client.log_param(record.info.run_id, name, facts[name])
-        return _MlflowLog(self._client, record.info.run_id)
+        return _MlflowLog(self._client, record.info.run_id, record.data.tags[RUN_ID])
 
     def finished(self, experiment: str) -> Sequence[Record]:
         """Return the finished runs of an experiment, the oldest first."""
         return [
-            Record(run=found.data.tags[NAME], facts=dict(found.data.params), scores=dict(found.data.metrics))
+            Record(
+                run_id=found.data.tags[RUN_ID],
+                fingerprint=found.data.tags[FINGERPRINT],
+                facts=dict(found.data.params),
+                scores=dict(found.data.metrics),
+            )
             for found in self._runs(experiment)
             if found.info.status == "FINISHED"
         ]
@@ -71,7 +81,7 @@ class MlflowTracker:
             found = self._client.search_runs(
                 [known.experiment_id], max_results=self._page_size, order_by=["start_time ASC"], page_token=page
             )
-            runs += found
+            runs += [run for run in found if RUN_ID in run.data.tags]  # others were not made by us
             page = found.token
             if not page:
                 return runs

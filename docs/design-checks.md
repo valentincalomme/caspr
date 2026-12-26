@@ -10,7 +10,7 @@ Small tests that decide how one part of the model works. In the paper: one sente
 - Include a control that should fail.
 - If an option loses, check whether it only needs more training.
 - Report what the test favors.
-- Each check becomes a test that passes if the design idea holds (Settled as an idea, 25 December). See `docs/implementation.md`, 8.7.
+- Comparisons between versions become experiments in the library, on real data where possible (Valentin, 26 December). See `docs/implementation.md`, 8.12.
 
 **Where a check fits:** positions (done), query (done), merging key, value and features (done), negation (done), feature dropout (done, rates open), length of placeholders (done), whether spans must be declared (done), distance and margin.
 
@@ -336,3 +336,130 @@ Twelve made-up tasks share a small network: six easy ones, four hard ones (the l
 - **No task got worse.** The easy tasks stay at 100% with a third of the batches they had.
 - Tasks with bad labels get a large share (31 to 34%), because their answers never settle. Here that did no harm, but it can be wasteful.
 - **Limits:** the ranges of the hard tasks overlap between versions. Easy tasks were solved within 100 steps. A task that is stuck at a wrong but stable answer did not occur, while the literature says it does (Swayamdipta et al., 2020).
+
+## 8.20 Merging without changing the scale (26 December 2026, `scale.py`)
+**Outcome:** Valentin chose the version under "Gates that pick". "Our design" in the first tables is the earlier one: add, then scale to length 1.
+
+Valentin's requirements: none or many features give similar lengths, features only adjust the position, the space inside the circle stays usable, and a token that its features explain perfectly doesn't change. x is the token, a the average of a group, g its gate per number.
+
+**Without training.** x and the features are random vectors of length 1, gates random. Length of the result, with its similarity to x in brackets:
+
+| Merge | 1 group | 4 groups | 64 groups | Moves if every feature equals x |
+|---|---|---|---|---|
+| Add: `x + sum(g a)` | 1.15 (0.87) | 1.53 (0.66) | 4.69 (0.21) | 2.08 |
+| Add, scaled to length 1 (our design) | 1.00 (0.87) | 1.00 (0.66) | 1.00 (0.22) | 0.18 |
+| Average: `(x + sum(g a)) / (1 + sum(g))` | 0.78 (0.89) | 0.55 (0.74) | 0.17 (0.38) | 0 |
+| **Average, scaled back to the length of x** | 1.00 (0.89) | 1.00 (0.74) | 1.00 (0.38) | 0 |
+| Half: at most half the way from x to the average | 0.86 (0.98) | 0.73 (0.97) | 0.54 (0.99) | 0 |
+
+- Adding grows with the number of groups. Averaging shrinks, because unrelated features cancel each other out.
+- **Depth,** 200 tokens with eight random neighbors each. After two levels, tokens are hardly more alike (0.03 at most). After eight, both versions that scale at every level give nearly the same vector for all (0.93), and the averages without scaling don't (0.01). That holds if every level starts from x again. If it starts from the level before, all versions end up the same.
+
+**With training.** 48 known labels with none to five groups of features, eight new ones with three to five, 1,500 steps, ten seeds. A new label has the average of the known values. Accuracy in % on new labels, lowest and highest in brackets. Known labels are at 92 to 96 everywhere. Texts are scaled to length 1 only in the version that scales the labels to 1. The last three columns differ in the fixed part of its own that a new label gets (`apart`), and in whether all groups show up in the texts:
+
+| Merge | No fixed part, all groups matter | Fixed part, all groups matter | Fixed part, some don't matter |
+|---|---|---|---|
+| Add | 29 (15-42) | 16 (4-34) | 9 (1-24) |
+| Add, scaled to length 1 (our design) | 41 (22-64) | 18 (6-37) | 9 (0-22) |
+| Average | 1 (0-3) | 4 (0-14) | 2 (0-9) |
+| Average, scaled to length 1 | 40 (21-63) | 18 (6-36) | 9 (0-20) |
+| **Average, scaled back to the length of x** | 39 (26-48) | 20 (7-42) | 12 (3-26) |
+| Half | not run | 0 (0-4) | 0 (0-0) |
+| Half, scaled back to the length of x | not run | 2 (0-8) | 0 (0-3) |
+
+- **An average alone fails on new labels.** Scaling is needed, but to length 1 or to the length of x makes no difference here.
+- **"Only adjust" can't be a fixed limit.** If features can never outweigh the token itself, new labels fail, because features are all they have.
+- **The fixed part costs a lot here:** 41 against 18 with our design. It is there to tell unknown values apart (`docs/implementation.md`, 8.9). In the library a new value gets its own row after one example, which this check doesn't have.
+- **What the test favors:** lengths carry no meaning in the made-up data, so nothing can be gained from using them.
+- **Limits:** ranges overlap widely.
+
+**Every number between -1 and 1.** Valentin made two points precise: "explained" means that the token equals the combined value of its features, not that each feature equals it. And if every number is limited, the whole space can be used. So tables and network outputs stay free, and a tanh limits every number of the final vector. Starting values are spread evenly over the range.
+
+A random point in this range, with 64 numbers, has length 4.61 on average and a spread of 0.26. So lengths are similar without being forced to be. With 2 numbers they are not: 0.76, with a spread of 0.28.
+
+m is the gated average `(x + sum(g a)) / (1 + sum(g))`. Without training, length by number of unrelated groups:
+
+| Merge | 0 | 4 | 64 | Moves if the gated average of four different features equals x |
+|---|---|---|---|---|
+| `tanh(x + sum(g a))` | 4.57 | 5.43 | 6.76 | 2.74 |
+| `tanh(m)` | 4.57 | 3.08 | 1.06 | 0 |
+| **`tanh(m, scaled to the length of x)`** | 4.57 | 4.51 | 4.27 | 0 |
+| tanh first, then average | 4.57 | 2.49 | 0.77 | 0 |
+
+With training, set up as above. Accuracy in % on new labels, ten seeds. Known labels are at 92 to 96 everywhere:
+
+| Merge | No fixed part, all groups matter | Fixed part, all groups matter | Fixed part, some don't matter |
+|---|---|---|---|
+| `tanh(x + sum(g a))` | 44 (29-69) | 20 (9-31) | 12 (3-31) |
+| `tanh(m)` | 29 (16-46) | 20 (9-28) | 10 (2-20) |
+| **`tanh(m, scaled to the length of x)`** | 43 (31-66) | 19 (8-26) | 11 (1-24) |
+| tanh first, then average | 15 (6-30) | 12 (4-19) | 4 (0-14) |
+
+- The range alone doesn't stop an average from shrinking, and adding pushes numbers against the edges: with 64 groups, 59% are beyond 0.9.
+- Scaled back, tanh does as well as our current design (41, 18 and 9), and meets all of the requirements.
+- The range also helps the average without scaling: 29 against 1. Why was not tested.
+- The even spread is only where training starts. A random point says nothing about lengths afterwards, so those were measured below.
+
+**Gates that pick.** Valentin: gates should value some numbers of a feature more than others, so unrelated features need not cancel out. The random gates above did not do that. If every number comes from a single source, an average keeps its length without scaling. Length without training, by number of unrelated groups:
+
+| Gates | 1 | 4 | 64 |
+|---|---|---|---|
+| Random | 3.99 | 3.00 | 0.96 |
+| One group per number, and x always counts for 1 | 3.78 | 3.76 | 3.76 |
+| One source per number, and that can be x | 4.57 | 4.56 | 4.56 |
+
+So x needs a gate as well: `tanh((h x + sum(g a)) / (h + sum(g)))`, number by number. Gates are any positive number here, and only their shares count. A token that equals the gated average of its features still doesn't change. Accuracy in % on new labels, set up as above. Known labels are at 92 to 96:
+
+| Start of the gates | No fixed part, all groups matter | Fixed part, all groups matter | Fixed part, some don't matter |
+|---|---|---|---|
+| All equal | 37 (25-49) | 32 (22-45) | 19 (8-30) |
+| Each favors some numbers | 38 (18-58) | 30 (17-48) | 12 (5-25) |
+
+Lengths in training, six seeds, in the world where some groups don't matter. A random point has length 4.6, the largest possible is 8:
+
+| Merge | Steps | Labels with 0-1 groups | With 4-5 groups | Biggest share of one source per number |
+|---|---|---|---|---|
+| Equal start | 0 | 4.1 | 2.5 | 17% |
+| | 1,500 | 4.6 | 3.8 | 22% |
+| | 4,000 | 4.8 | 4.7 | 25% |
+| Start that favors | 0 | 4.4 | 3.9 | 72% |
+| | 1,500 | 4.8 | 4.9 | 72% |
+| | 4,000 | 5.0 | 5.6 | 72% |
+
+- **With a gate for x, scaling back isn't needed.** Lengths come out similar after training, from either start.
+- **Training hardly learns to pick by itself.** With equal gates the biggest share goes from 17% to 25%. A start that favors some numbers stays that way, at random, and doesn't score better.
+- **New labels with a fixed part of their own do better** than with the weight of x fixed at 1 and scaling back: 32 against 19, and 19 against 11. The ranges overlap. A likely reason, not tested: the gate can turn down a value that is unknown.
+- **Texts do not use the whole space.** After 4,000 steps, 77 to 81% of their numbers are beyond 0.9, with every version. The objective only compares distances, and longer vectors make those differences larger. Without a limit, text lengths kept growing, from 2 to 19. Scaling to length 1 prevents this. Not solved.
+
+## 8.21 Producing text with the library (26 December 2026, `produce.py`)
+Two made-up tasks in one model of the library, with our own loss, one character at a time: plurals of made-up words (400 to learn from), and two words that each have one translation (100 of the 144 combinations). 64 numbers, 2 layers, about 8,000 steps, three seeds. Whole texts right:
+
+| | Learned texts | New texts |
+|---|---|---|
+| Plural | 40 of 40, all seeds | 56, 46 and 54 of 60 |
+| Two words translated | 40, 40 and 38 of 40 | 23, 13 and 10 of 44 |
+
+- Text fits the same form as every other task: the task stands where the next character will come, and the candidates are all characters and an end.
+- The rule for plurals carries over to new words. It has to copy the word and choose between s, es and ies. Typical mistake: a character too many or too few, "turkks".
+- New combinations of known words go wrong more often than not. Whether more combinations or more training solve that was not tested. Check 8.17 used 40 words, new texts in every step and another loss, and got 100% on three words.
+- **Limit:** made-up words, a tiny model, short texts. The whole model runs again for every character.
+
+## 8.22 All kinds of tasks in one model (26 December 2026, `kinds_of_tasks.py`)
+400 made-up sentences such as "the big dog runs near the house", split 60/10/30. One supervised task (the kind of verb) and twelve self-supervised ones, learned together: 240 texts to learn from, 64 numbers, 2 layers, 40 rounds, two seeds. Accuracy on the test in %:
+
+| Task | Seed 0 | Seed 1 | Always the same answer |
+|---|---|---|---|
+| Kind of verb (labels) | 98 | 84 | 32 |
+| Shuffled characters, reversed characters, random characters | 100 | 100 | 41 to 48 |
+| Reversed in words, random words | 99 to 100 | 98 to 99 | 56 to 58 |
+| Shuffled words, shuffled in words | 98 to 99 | 96 | 43 to 55 |
+| Dropped word | 94 | 83 | 48 |
+| Typo | 67 | 59 | 55 |
+| Missing space | 100 | 100 | 50 |
+| Hidden character | 81 | 73 | 19 |
+| Same text | 72 | 69 | 54 |
+
+- All thirteen are examples of the same type, and training needed no change for any of them.
+- Some are far easier than others. Typos are hard here. "Same text" can't be fully solved, because many halves of these sentences also fit another one. It was removed after this check (Valentin, 26 December), so the script now trains twelve tasks.
+- **Made with the same examples in every round.** Since then, self-supervised tasks make new ones in every round. The script does that too, and `fixed` gives the earlier way. It has not been run again.
+- **Limit:** the sentences come from a small pattern. This shows that the tasks can be learned together, not that they help each other. That is experiment B.

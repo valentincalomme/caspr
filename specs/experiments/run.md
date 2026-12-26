@@ -18,6 +18,9 @@ Does every run of an experiment file, one after another, and records them. It ca
 - **RUN-5** The references are recorded with every run, so that no score stands alone.
 - **RUN-6** The test pairs are scored once, with the weights at the end.
 - **RUN-7** Every finished run keeps its trained model, also a trial. It gives the score that was recorded.
+- **RUN-8** Every run gets an ID when it first starts, a UUID of version 7 (Valentin, 26 December 2026). It starts with the time, so sorted by ID the oldest run comes first. A run that goes on keeps its ID. The trained model and its settings are kept under it.
+
+The ID says which run it was. Whether a run was already done follows from a fingerprint of its settings, code and data (RUN-1), because an ID is new every time.
 
 ## Not included
 - Files that belong to a run, such as the plan of a sampler. They come with experiment B (issue 34).

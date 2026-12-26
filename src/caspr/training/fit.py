@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import torch
 from torch import Tensor
@@ -22,7 +22,9 @@ from caspr.model.predictor import Predictor
 from caspr.objective.hinge import Objective
 from caspr.training.stopping import Progress, StopReason, StopRule, first_reason
 
+type InRound = Callable[[int], Callable[[int], Example]]  # from a round to what gives the example at a position
 type OnRound = Callable[[int], None]
+type Symbols = Literal["all", "new", "none"]
 
 
 class Course(Protocol):
@@ -54,13 +56,18 @@ class Course(Protocol):
 
 @dataclass(frozen=True, kw_only=True)
 class FitSettings:
-    """How to train. The last round is always set, so that training ends."""
+    """How to train. The last round is always set, so that training ends.
+
+    `symbols` says whose embeddings learn: those of all symbols, only of those that were not in the vocabulary yet, or
+    none. With none, the vocabulary doesn't grow either, and what is new stays unknown.
+    """
 
     rounds: int
     seed: int
     learning_rate: float
     weight_decay: float
     clip: float = 1.0
+    symbols: Symbols = "all"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -110,6 +117,7 @@ class Training:
     course: Course
     rules: Sequence[StopRule]
     settings: FitSettings
+    in_round: InRound | None = None  # other examples in every round, at the same positions. None: always the same
 
     def __post_init__(self) -> None:
         """Move the model to the graphics card if there is one, and start from nothing."""
@@ -128,40 +136,50 @@ class Training:
         self._started = time.monotonic()
         self._hours_before = 0.0  # in earlier parts of the same run
         self._find_known()
+        self._before = [table.weight.detach().clone() for table in self._tables()]  # to put back what may not change
+        self._example: Callable[[int], Example] = self.examples.__getitem__  # in this round
         self._met: set[int] = set()  # the examples whose symbols are all in the vocabulary
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first
 
-    def run(self, *, on_round: OnRound = lambda _: None, checkpoint: Path | None = None) -> Outcome:
+    def run(
+        self, *, on_round: OnRound = lambda _: None, checkpoint: Path | None = None, save_every: int = 1
+    ) -> Outcome:
         """Train until a rule applies, or until the last round.
 
         `on_round` is called after every round, with its number, counting from 1. With a checkpoint, everything is
-        saved there after every round, and if the file is there already, training goes on from it.
+        saved there every `save_every` rounds, and if the file is there already, training goes on from it.
         """
         if checkpoint is not None and checkpoint.exists():
             self.load(checkpoint)
         while self.reason is None and self.rounds < self.settings.rounds:
             self.do_round()
             on_round(self.rounds)
-            if checkpoint is not None:
+            if checkpoint is not None and self.rounds % save_every == 0:
                 self.save(checkpoint)
         return Outcome(reason=self.reason or "rounds", progress=self.progress)
 
     def do_round(self) -> None:
         """Train on what the course plans, until a rule applies. Then show the course the answers it asks for."""
         plan = self.course.plan(self.rounds)
+        if self.in_round is not None:
+            self._example = self.in_round(self.rounds)
+            self._met.clear()
         # Every round has its own seed, so that going on after a break gives the same numbers as not stopping
         torch.manual_seed(self.settings.seed * 1_000_003 + self.rounds)
         self.model.train()
         for positions in plan:
             self._step(self._lesson(positions))
-            self._meet(positions)
-            self._average()
+            if self.settings.symbols != "none":
+                self._meet(positions)
+                self._average()
             self.reason = first_reason(self.rules, self.progress)
             if self.reason is not None:
                 break
         else:
-            self.progress = replace(self.progress, loss_left=self._loss_left())
+            # With other examples in every round, there is always something left to learn
+            self.progress = replace(self.progress, loss_left=self.in_round is not None or self._loss_left())
             self.reason = first_reason(self.rules, self.progress)
+        # Always the same ones, because the course looks at which answers change
         watched = [self.examples[position].request for position in self.course.watched]
         given = Predictor(model=self.model, vocabulary=self.vocabulary).predict_all(watched)
         self.course.observe([str(prediction.answer) for prediction in given])
@@ -200,7 +218,7 @@ class Training:
         self._hours_before = self.progress.hours
 
     def _lesson(self, positions: Sequence[int]) -> Lesson:
-        return make_lesson([self.examples[position] for position in positions], self.vocabulary).to(self._device)
+        return make_lesson([self._example(position) for position in positions], self.vocabulary).to(self._device)
 
     def _step(self, lesson: Lesson) -> None:
         settings, progress = self.settings, self.progress
@@ -215,6 +233,7 @@ class Training:
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), settings.clip)
         self._scaler.step(self._optimizer)
         self._scaler.update()
+        self._put_back()
         self.progress = replace(
             progress,
             steps=progress.steps + 1,
@@ -223,11 +242,18 @@ class Training:
             hours=self._hours_before + (time.monotonic() - self._started) / 3600,
         )
 
+    def _put_back(self) -> None:
+        """Undo what the step did to symbols that may not learn. Also weight decay would change them."""
+        if self.settings.symbols != "all":
+            with torch.no_grad():
+                for table, before in zip(self._tables(), self._before, strict=True):
+                    table.weight[: len(before)] = before
+
     def _meet(self, positions: Sequence[int]) -> None:
         """Give what was new in these examples a place of its own. They were just trained on, as unknown."""
         new = [position for position in positions if position not in self._met]
         self._met.update(new)
-        self._add(symbols_of(token for position in new for token in self.examples[position].request.tokens()))
+        self._add(symbols_of(token for position in new for token in self._example(position).request.tokens()))
 
     def _add(self, symbols: Iterable[Symbol]) -> None:
         """Give every new symbol a row that starts with the vector it had as an unknown one."""

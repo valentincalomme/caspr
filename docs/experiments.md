@@ -81,6 +81,9 @@ Train on the existing tasks, then add a held-out language or task. Measure the n
 | 4 | Train tokens and model | All |
 | 5 | Retrain everything from scratch | All |
 
+- **Step 2 starts from projections (Valentin, 26 December).** Texts in the new language pass through the model, and the average of their projections becomes the start of its embedding. What has to be solved for that is in `docs/implementation.md`, 8.13.
+- **An extra condition that this allows:** a new model on features that were already learned. It shows how much of what was learned is in the features, and how much in the model.
+
 - Examples per new class: 0, 10, 100, 1,000. Step 2 onwards needs at least one.
 - Imbalance: add the new task next to existing ones that have 10 or 100 times more data.
 - **How often the new task is drawn (Settled, 25 December).** Every task has a minimum share, so that it isn't forgotten. A task with less data than a threshold gets that share as a fixed one, and the adaptive sampler doesn't watch it.
@@ -147,6 +150,7 @@ On the trained model from C, including its new language or task. No weights chan
 
 **Split of roles**
 - **Headline tasks** carry the results: NLI, then short translation.
+- **Self-supervised tasks** need no labels, only texts (list by Valentin, 26 December): hidden characters, and saying whether characters or words were shuffled, reversed, random, mistyped or dropped, and where spaces are missing. `specs/data/tasks.md`. Whether they reduce the data that other tasks need is a question for B.
 - **Signal tasks** are cheap and simple: relations between words (translation, synonym, same kind, is a), word categories, part of speech, language, slots. They are not results in themselves. The question is whether they reduce the data the headline tasks need.
 
 ### NLI (main task)
@@ -289,13 +293,13 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 3. Leave out one part at a time from the full model. Don't try all combinations.
 4. Show every seed, not only the mean.
 5. A headline claim never rests on a short run.
-6. Write down beforehand which depth an experiment gets, so that it doesn't depend on the result.
+6. Write down beforehand, in the description of the experiment, which depth it gets, so that it doesn't depend on the result.
 
 **Order**
 
 | Step | What | Why here |
 |---|---|---|
-| 1 | First runs on SICK (`experiments/sick.toml`), first alone, then with word pairs, then with features. Goal: clearly above 74.5% | Shows whether the task is learnable at this size |
+| 1 | First runs on SICK (`experiments/sick.toml`), first alone, then with word pairs, then with features. Goal: clearly above 74.8% | Shows whether the task is learnable at this size |
 | 2 | Our merge against R-GCN | Everything after it uses the winner |
 | 3 | RQ1, full | The heart of the thesis |
 | 4 | RQ3 and RQ4 | They reuse the models of step 3 |
@@ -308,20 +312,20 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 ### First look at SICK (25 December 2026)
 On a processor without a graphics card, so short: a model of 1.2M parameters, characters and segments only, no features, one seed. Accuracy on test in %:
 
-| What | Official split | Split by sentence |
-|---|---|---|
-| Always the most common label | 56.9 | 56.5 |
-| Pilot model, second sentence only, 14 rounds | 57.8 | |
-| Pilot model, both sentences, 12 rounds, best round on development | 58.8 | |
-| Library model (`caspr.experiments`), both sentences, 12 rounds, weights at the end | 58.0 | 60.3 |
-| **Counting shared words and negations, no neural network** | 74.5 (Dutch 73.8) | 74.5 (Dutch 73.3) |
+| What | Official split | Split by sentence, 45/5/50 | Split by sentence, 60/20/20 |
+|---|---|---|---|
+| Always the most common label | 56.9 | 56.5 | 54.8 |
+| Pilot model, second sentence only, 14 rounds | 57.8 | | |
+| Pilot model, both sentences, 12 rounds, best round on development | 58.8 | | |
+| Library model (`caspr.experiments`), both sentences, 12 rounds, weights at the end | 58.0 | 60.3 | |
+| **Counting shared words and negations, no neural network** | 74.5 (Dutch 73.8) | 74.5 (Dutch 73.3) | 74.8 (Dutch 73.1) |
 
-- **We use the split by sentence (Settled, 25 December).** A sentence is only in one split. In the official one, 4,787 of the 4,906 test pairs have a sentence that is also in training. Ours has 4,442 pairs for training, 493 for development and 4,905 for testing, and no pair is left out. How: `specs/data/sick.md`.
+- **We use the split by sentence (Settled, 25 December).** A sentence is only in one split. In the official one, 4,787 of the 4,906 test pairs have a sentence that is also in training. At first ours had the sizes of the official one. Since 26 December the sizes are percentages in the settings (Valentin), now 60/20/20: 5,907 pairs for training, 1,965 for development and 1,968 for testing. How: `specs/data/splits.md`.
 - **What it costs:** scores from other papers are on the official test pairs, so they can't be compared directly with ours. The bar stays about the same: over ten random splits of this kind, word overlap gets 74.3 to 76.0.
 - The pilot was a throwaway model, and is deleted now that the library can do the same.
 - The model and the loss work: it learns 64 pairs by heart, with 100% on those pairs after 40 rounds.
 - On all of SICK it had only just started to learn when the run stopped. This says nothing yet about where it ends. A longer run on the laptop has to show that.
-- **The bar is 74.5%, not 56.5%.** Most of SICK can be solved by comparing words. A result below that shows nothing about inference. Always report this reference.
+- **The bar is 74.8%, not 54.8%.** Most of SICK can be solved by comparing words. A result below that shows nothing about inference. Always report this reference.
 - For a character model, seeing that two words are the same is the first thing to learn, and nothing teaches it directly. That is an argument for the cheap signal tasks: word pairs first or alongside. It makes RQ2 (do word pairs help NLI?) more important than we thought.
 - The part that word comparison can't solve is where features should help: a dog and an animal share no word. Report that part of the test set separately.
 

@@ -1,0 +1,13 @@
+size = 32
+dropout = 0.0
+projection = "tanh"     # in the range of the candidates, or "no limit"
+
+[encoder]
+kind = "transformer"
+layers = 1
+heads = 2
+
+[reader]
+kind = "attention"
+layers = 1
+heads = 2

@@ -24,9 +24,9 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
-Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was never tuned.
+There is no margin, in general (Valentin, 26 December). The setting still exists, and stays at 0.
 
-**Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight, multiply each average by its gates (one per number), add to the identity, normalize. The identity is half key, half value. Details and open points in the research doc, section 3.1.
+**Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight. The result is a weighted average of the token itself and its groups, with gates as weights (one per number), and a tanh at the end. Changed on 26 December 2026. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
 **Queries (Settled).** A query is an embedded task token with a start and an end. The cross-attention uses the same rotary code as the encoder. There is no combine function.
 
@@ -106,7 +106,7 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 **Settled, 25 December 2026**
 - **Training and tracking:** plain PyTorch and MLflow (section 5).
 - **Python 3.15.** MLflow 3.19.0 and PyTorch 2.16.0 ran on 3.15.3 in our small test. On the beta 3.15.0b4 MLflow failed, so use a final version.
-- **An experiment is a TOML file,** read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is.
+- **An experiment is a TOML file,** read into frozen dataclasses. **Files can be shared (Valentin, 26 December 2026):** every part of a run has a folder with files, and an experiment names one of each (8.13). Pydantic checks the settings. It was already installed, because MLflow needs it. Hydra was the alternative. It would have replaced parts that already work, and its stable version doesn't list our version of Python.
 
 - **Tests cover everything,** not only `src/caspr`. Design checks become tests as well (8.7).
 
@@ -138,13 +138,14 @@ What a built part promises is in its spec, if it has one (8.6). This section has
 src/caspr/
   core/          tokens, features, inputs, requests, vocabulary, writing tokens out. Standard library only
   data/          sources, datasets, splits, features, word pairs, samplers. No torch
-  model/         merge, encoder, reader (the cross-attention), comparison with candidates
+  model/         merge, connector, encoder, reader (the cross-attention), projector, comparison with candidates
   objective/     ranking hinge
   evaluation/    metrics, and the reference scores such as word overlap
   training/      the training loop, checkpoints and the rules that end a run
   tracking/      the only place that imports MLflow
   experiments/   settings, build.py, train.py, run.py, table.py
 experiments/     one TOML file per experiment
+  features/ model/ tasks/ training/    the four parts of a run, one file per version
 data/            manifest.toml is committed, the data itself is not
 tests/           same folders as src/caspr, and usage/ for the examples in tutorial/
 ```
@@ -179,7 +180,7 @@ Three things are not classes:
 Specs: `specs/data/samplers.md` and `specs/data/mix.md`.
 
 ```toml
-[sampler]
+[tasks.sampler]
 kind = "adaptive"      # or "uniform", "by size", "everything", and later "replay"
 steps = 50             # between two looks, which is one round. The values of the design check (8.19), not tuned on real data
 minimum_share = 0.33   # of an equal share. Also the fixed share of a small task
@@ -203,7 +204,7 @@ Nothing here was tested on a graphics card.
 
 ### 8.4 Runs that can be tracked and repeated
 
-Specs: `specs/experiments/` and `specs/training/`. An experiment is one file, that names what it varies, and every combination becomes one run. `experiments/sick.toml` is a working example.
+Specs: `specs/experiments/` and `specs/training/`. An experiment is a file that names its parts and what it sweeps, and every combination becomes one run. `experiments/sick.toml` is a working example.
 
 - **A run can stop and continue without changing its result (Settled).** It continues from the last finished round, so at most one round is done again.
 - **A run stops for a reason, and the reason is recorded.** Several rules can be active, and the first one that applies stops the run.
@@ -216,7 +217,7 @@ Specs: `specs/experiments/` and `specs/training/`. An experiment is one file, th
 - **What "reproducible" means here:** the same result on the same machine with the same versions. On another machine, a result within the spread between seeds. The thesis should say it that way.
 
 **Not built yet**
-- Varying the amount of data, and the tasks of an experiment beyond the word pairs.
+- The tasks of an experiment beyond the word pairs.
 - Recording the plan of the sampler, and with it files that belong to a run.
 - **Repeating a run up to a given step.** Hours differ per machine and per day, so a run that stopped on time has to be repeated up to its last step.
 
@@ -230,13 +231,13 @@ Specs: `specs/data/`.
 - **Every example can be traced** to its source and line. All translations of one sentence are in the same split.
 
 **Not built yet**
-- **The Protocols `Source`, `Adapter`, `Filter` and `Annotator`** of section 3. SICK is read by one function, `read_sick`.
+- **The Protocols `Source`, `Adapter` and `Filter`** of section 3. A source is one function that gives items (8.14). What section 3 calls an annotator is now a `Task`.
 - **Filters,** as functions that return the example or a reason. No experiment leaves out usable pairs so far.
 - **A general cache,** under a hash of input, settings and code version. Only what is read from ConceptNet is kept so far.
 
 ### 8.6 From code to thesis and back
 
-Parts that the thesis describes, or that hold a real choice, have a spec. It names its section of the thesis and the experiments that need it. Every promise has a number, and its tests name that number. The rules, and what `specs/check_specs.py` checks, are in `specs/README.md`. Experiment files name their research question with `answers`.
+Parts that the thesis describes, or that hold a real choice, have a spec. It names its section of the thesis and the experiments that need it. Every promise has a number, and its tests name that number. The rules, and what `specs/check_specs.py` checks, are in `specs/README.md`. The description of an experiment names its research question.
 
 ### 8.7 Tests
 
@@ -245,7 +246,7 @@ Parts that the thesis describes, or that hold a real choice, have a spec. It nam
 - Next to worked examples and plain cases: properties with Hypothesis, one set of tests per Protocol for all its implementations, learning ten examples by heart, and the same weights after stopping and continuing.
 - All of these run on a processor, with tiny models and without downloads. Tests on the real files run separately, because they need downloads.
 
-**Design checks as tests (Settled as an idea, 25 December 2026, not built yet).** A check passes if the design idea holds:
+**Design checks as tests (replaced on 26 December 2026 by 8.12, comparisons as experiments).** The first idea was that a check passes if the design idea holds:
 
 ```python
 @pytest.mark.design_check
@@ -279,7 +280,7 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 | Tokens and features took long lines of code, which Valentin found ugly | Built as Valentin chose: `Token(language="dutch")` or `Token("language:dutch")`, one method per common role such as `.similar_to(language="german", weight=0.8)`, a dictionary as the general form, and `Key("language")` to fill in the key once. `specs/core/tokens.md` |
 | `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it, with a maximum depth, see 8.10 |
 
-**Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
+Since 26 December there is one merge for tokens with and without features, so no model refuses a token anymore.
 
 ### 8.9 New symbols: an unknown value that is learned (Settled, 25 December 2026)
 
@@ -318,7 +319,7 @@ Every experiment starts with an empty table, so all values get their row in this
 
 Valentin, 25 December 2026: tokens are recursive, so embedding them with their features should be recursive too, with a fallback against infinite loops.
 
-**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. With one level the vectors are those of the paper. **With two there is a small difference:** in the paper, a feature without features of its own is scaled to length 1 once there is a second level, and with one level it is not. In the recursion it never is, so its length no longer depends on what else was declared or is in the batch. Section 3.2.4 of the paper needs a sentence about that, once Valentin agrees. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up: a **maximum depth** (`levels`).
+**Built:** a feature is embedded in the same way as the token itself (MERGE-10). The recursion ends at a token without features, which is its plain identity, as in the worked example of the paper. The vectors are those of the paper: the levels pass on plain averages, and the tanh comes once, at the end. A token holds its features, so it can't contain itself. Only what is known can run in circles, such as Dutch that is similar to German and the other way around. The fallback is therefore in `Declare`, where features are looked up: a **maximum depth** (`levels`).
 
 **Valentin chose the maximum depth** from three options, 25 December 2026. The count is the number of features that one language pulls in, if 10 languages are all similar to each other.
 
@@ -327,3 +328,283 @@ Valentin, 25 December 2026: tokens are recursive, so embedding them with their f
 | **Maximum depth of two, chosen** | 90 | A loop is followed once and then cut off: Dutch, German, Dutch |
 | Stop at a token that was already passed on the way | 986,409 | Every fact counts, but the number explodes, and "leave out levels" is no longer an ablation of experiment A |
 | Both | 81 | No token comes back to itself, and the size stays limited. The vectors differ slightly from those in the design check (8.9 of `docs/design-checks.md`) |
+
+### 8.11 A merge that keeps the scale (26 December 2026)
+
+**Settled by Valentin:** the merge of 3.1 in `docs/research.md`. **Built with it, as consequences that he has not decided on separately:**
+
+- **The table of embeddings starts evenly spread.** Its numbers are drawn so that they lie evenly between -1 and 1 after the tanh (IDENTITY-2). Before, an identity had a length of about 1.
+- **The token has gates from the same equation.** It counts as one more source, with a learned vector where a group has its role (MERGE-15). No second set of weights.
+- **Vectors are no longer multiplied before the encoder and the reader.** That was there because a vector of length 1 has very small numbers. They now have a normal size.
+- **Distances are divided by the square root of the size** (MODEL-5). Two random vectors are about 0.8 apart, at any size. Before, that was 1.4.
+- **The projection has no limit.** See the table. Later that day it did get one, see 8.13.
+
+Ten made-up pairs with their features, a margin of 0.2, two levels, a table that starts empty, at most 900 steps, eight seeds. "Learned" means that no pair gives any loss:
+
+| Projection | Learned, with a step size of 0.001 | With 0.003 |
+|---|---|---|
+| Earlier merge, everything at length 1 | 8 of 8 (183 to 372 steps) | 6 of 8 |
+| New merge, tanh on the projection | 6 of 8 | 1 of 4 |
+| New merge, projection at a fixed length | 8 of 8 (219 to 678 steps) | 3 of 8 |
+| **New merge, projection without a limit, as built** | 8 of 8 (192 to 675 steps) | 5 of 8 |
+
+So the new merge learns the ten pairs, but not faster. With the larger step size all versions become unreliable. This says nothing about language or about new labels.
+
+### 8.12 Design decisions as experiments (26 December 2026)
+
+**Settled by Valentin:** design checks become part of the library instead of one-time scripts. Every part can be swapped for another version, so that a design decision is an explicit experiment. Made-up data is not always the best way to find out whether something works.
+
+**What there is already.** Every part has a protocol, and `[sweep]` in a settings file gives one run for every combination of its lists. So a comparison needs no new machinery, only more versions to choose from. It looks like this:
+
+```toml
+name = "merge"
+description = "RQ1: which merge learns best from few pairs? Short."
+features = "default"
+model = "small"
+tasks = "sick"
+training = "until_learned"
+
+[sweep]
+features.merge = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
+seed = [0, 1, 2, 3, 4]
+```
+
+One is ready to run: `experiments/projection.toml`, on SICK without features, with three seeds. It has not run. The margin is not compared: there shouldn't be any (Valentin, 26 December).
+
+**What it takes (proposal):**
+
+- **Every version is a named class next to the others,** with a setting that chooses it. All versions of a part pass the same tests for what the part promises.
+- **Real data decides which version works better.** The result is a table from recorded runs, and the rule for the decision is written in the settings file before running.
+- **Made-up data only for what can be known exactly.** That a token which its features explain keeps its vector is a promise in a spec, with a test.
+- **A script in `design_checks/` is deleted** once its comparison is a settings file or its claim is a test. The results stay in `docs/design-checks.md`, because the paper refers to them. Until a comparison has run on real data, the paper says that the evidence is made-up data.
+
+| Decision | Versions | Setting | Scripts it replaces |
+|---|---|---|---|
+| Merge | Gated average, added and scaled to length 1, R-GCN, no groups | New | `fusion`, `groups`, `feature_count`, `scale` |
+| Range of the projection | No limit, tanh | Exists, `experiments/projection.toml` | |
+| Levels of features | 0, 1, 2 | Exists | `depth` |
+| Mixing tasks | Adaptive, uniform, by size | Exists | `sampling` |
+| Identity | Half key and half value, added | New | `identity` |
+| How a task is placed | Token with a position, mixed with the encoded word | New | `query` |
+| The rest | Per script: move, turn into a test, or drop | | `amount`, `combine`, `dropout`, `generate`, `negation`, `placeholders`, `positions`, `roles`, `spans`, `spectrum` |
+
+**Open: which real data is quick enough.** SICK without a graphics card takes about 1.6 minutes per round for one run. In 8 rounds, no version got clearly past always giving the same answer, before or after the changes of 26 December. So a comparison on SICK needs the laptop. Word pairs from Wordnet are much shorter texts, and could serve for a first look.
+
+
+### 8.13 The configuration of a run (26 December 2026)
+
+Spec: `specs/experiments/configuration.md`. Built on 26 December. The warm start at the end is not.
+
+**Settled by Valentin:**
+
+- **A run has four parts:** the model (its architecture), the features (as data), the tasks with the way they are sampled, and the training (how long, when it stops, logging, checkpoints and metrics).
+- **Features and model can start from a checkpoint.** A new one is the default. With a checkpoint, the other settings of that part are not needed.
+- **Any part can be frozen,** such as the encoder or the reader.
+- **Features have their own size.** A dense layer always connects them with the model, as a connector. Targets are compared at the size of the features, so that embeddings can be compared without the model. See the research doc, 3.3.
+- **Features say how many levels are followed.** Later they may also set a limit on new values. No experiment needs one yet, and predictions are open to any value either way.
+- **Subtables for the details,** such as `[model.encoder]`, and one for every file with features.
+- **Override changes a value,** and `[sweep]` makes several runs.
+- **The task says which metric to use,** and the training how often to measure.
+- **The projection is limited by a tanh,** so that it can be turned back into an embedding.
+- **MLflow stays (proposal of Claude).** It runs locally, exports charts as PNG or SVG and runs as CSV. Weights & Biases needs its web application to look at runs, as far as its documentation says. Trackio is lighter and local too, but still in beta. The tracker is a protocol, so another one is one class. Figures of the thesis are made from the recorded runs by our own script.
+
+One file with everything in it:
+
+```toml
+seed = 0
+
+[features]
+size = 64
+levels = 2
+
+[features.merge]
+kind = "gated"
+
+[features.files.characters]    # comes with CASPr, so it needs no path
+
+[features.files.languages]
+shuffled = true           # the control of experiment A, for this file only
+
+[features.files.mine]
+path = "my_features.toml"
+
+[model]
+size = 128
+dropout = 0.2
+projection = "tanh"       # or "no limit", to compare
+
+[model.encoder]
+kind = "transformer"
+layers = 4
+heads = 4
+
+[model.reader]
+kind = "attention"
+layers = 2
+heads = 4
+
+[tasks.sampler]
+kind = "adaptive"
+steps = 50
+watched = 64
+watch_from = 640
+minimum_share = 0.33
+
+[tasks.named.entailment]
+kind = "label"
+data = "sentences"
+field = "entailment"
+metric = "accuracy"
+train_items = "all"       # or a number, and the same for dev_items and test_items
+
+[tasks.data.sentences]
+source = "sick"
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0 }  # percent
+
+[training]
+rounds = 100
+batch_size = 32
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.0
+
+[training.stop.learned]
+kind = "nothing left to learn"
+
+[training.metrics]
+every = 5                 # rounds
+
+[training.checkpoints]
+every = 1
+
+[training.logging]
+kind = "mlflow"
+file = "runs/runs.db"
+```
+
+An experiment names a file per part, and says what differs:
+
+```toml
+name = "projection"
+description = "Does it hurt to keep projections in the range of the candidates?"
+features = "none"         # experiments/features/none.toml
+model = "small"
+tasks = "sick"
+training = "until_learned"
+
+[override]
+model.dropout = 0.1
+
+[sweep]
+model.projection = ["tanh", "no limit"]
+seed = [0, 1, 2]
+```
+
+A new model on features that were learned earlier, where only new values learn:
+
+```toml
+[features]
+checkpoint = "runs/models/3f2a.pt"
+frozen = "known"          # or "all", or "no"
+```
+
+A trained model, of which two parts stay as they are. It only fits the features from the same checkpoint:
+
+```toml
+[features]
+checkpoint = "runs/models/3f2a.pt"
+
+[model]
+checkpoint = "runs/models/3f2a.pt"
+frozen = ["encoder", "reader"]
+```
+
+**What follows from it:**
+
+- **The merge belongs to the features,** because its gates are learned together with the embeddings.
+- **There is one merge.** Without files there are no features, and it then gives the plain identity (MERGE-3).
+- **A list in double brackets has no names,** so files with features and rules to stop are tables with a name. An override can then point at one of them.
+- **A model from a checkpoint only fits its own features,** because the dense layers were learned for that space.
+- **Logging, metrics and checkpoints don't count** for whether a run was already done. The content of your own files with features and of a checkpoint does.
+- **What is frozen is one list,** because a model from a checkpoint has no tables such as `[model.encoder]`. A new part can't be frozen.
+
+**Added later that day by Valentin:**
+
+- **An experiment has a name and a description.** The research question and the depth are no settings anymore, and the description can mention them.
+- **Every run has an ID,** a UUID of version 7, so that runs sort by time. Next to it, a fingerprint of settings, code and data says whether a run was already done.
+- **Every item is in training, development or test, by percentages.** Random, or stratified by a field. After that, each task can limit them to a number of items, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md` and 8.14.
+
+**A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
+
+- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, so the projection is limited. It is inaccurate close to those limits, and where the token itself has a small share.
+- Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. On ten made-up pairs, with a tanh and eight seeds each, a projection ended up at 1.3 from its own target without a margin, and at 0.3 with a margin of 0.2, while targets were 0.5 apart. A margin is not an option (Valentin, 26 December), so a warm start has to work without one. **Open:** whether the average is a good enough start. Experiment C has to show it.
+
+The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.
+
+### 8.14 Data and tasks in general (26 December 2026)
+
+Specs: `specs/data/items.md` and `specs/data/tasks.md`.
+
+**Settled by Valentin:**
+
+- **SICK is a task like any other.** The design has to work for all tasks, supervised and self-supervised.
+- **Every task yields the same type of example,** which goes into CASPr in the same way.
+- **The split is made on the data.** An item is for training, development or test, whatever tasks use it.
+- **Self-supervised tasks:** hidden characters, shuffled or reversed characters and words, missing spaces, random texts, typos and dropped words. One about two halves of a text was removed, because it often has no right answer (Valentin, 26 December).
+
+**How it works, from source to model:**
+
+| Step | Type | Example |
+|---|---|---|
+| A source gives items | `Item`: segments of text, and labels, also none | "wake me at nine", intent: set_alarm |
+| Items get a split | `Dataset` | training |
+| A task turns items into examples | `Task` | was a typo made? |
+| CASPr gets examples | `Example`: input, task token on a stretch of it, candidates, answer | "wkae me at nine", `task:typo`, yes or no, yes |
+
+A new source is a function that gives items. A new change to a text is one function and one name. The model, the loss and training stay as they are.
+
+```toml
+[data.requests]
+source = "massive"              # not built, an example of another source
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.intent]                  # supervised: one label per text
+kind = "label"
+data = "requests"
+field = "intent"
+metric = "accuracy"
+train_items = 100
+
+[named.typo]                    # self-supervised: uses all training texts
+kind = "changed or not"
+data = "requests"
+change = "typo"
+metric = "accuracy"
+
+[named.hidden_character]
+kind = "hidden character"
+data = "requests"
+share = 0.15
+metric = "accuracy"
+```
+
+**Checked on made-up data:** one model learned thirteen tasks together, the removed one included (design check 8.22), and the library can produce text (8.21).
+
+**Not built yet**
+- **A second source.** Only SICK can be read, next to the word pairs.
+- **Tagging in full.** A label can be about a part of a text, but nothing asks about the words without one.
+- **Producing text in an experiment.** The task exists, and there is no setting for it, because there is no source with texts to produce.
+
+**New examples in every round (Settled, 26 December).** A sentence gives many self-supervised examples: another typo, other hidden characters. So every round makes new ones.
+
+- **Seeded:** the examples follow from the seed of the run, the name of the task and the number of the round. The same settings give the same examples, also when a run is broken off and goes on.
+- **Development and test are made once,** from the seed of the split, and are the same for every run.
+- **An example is only made when a batch needs it.**
+- **"Nothing left to learn" never applies** in a run with such a task, because the next round has other examples. Another rule or the last round ends it.
+- **The examples that the adaptive sampler watches stay the same,** because it looks at which answers change.
+
+Whether new examples score better than the same ones in every round has not been measured. `design_checks/kinds_of_tasks.py` can compare them.
+
+**Open:** see both specs. The largest one: the same text in two sources.

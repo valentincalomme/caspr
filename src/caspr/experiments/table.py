@@ -9,45 +9,58 @@ from pathlib import Path
 from statistics import mean
 
 from caspr.experiments.settings import Experiment, read_experiment
-from caspr.experiments.version import run_name
+from caspr.experiments.version import fingerprint
 from caspr.tracking.mlflow_tracker import MlflowTracker
 from caspr.tracking.tracker import Record
 
 REFERENCES = ("most common answer", "word overlap")
 
 
+def records_of(experiment: Experiment) -> MlflowTracker:
+    """Open the records where this experiment keeps them."""
+    return MlflowTracker(Path(experiment.runs[0].training.logging.file))
+
+
 def tables(experiment: Experiment, records: Sequence[Record]) -> str:
     """Return one Markdown table for every version of code and data."""
-    by_code: dict[str, list[Record]] = {}
+    by_code: dict[str, dict[tuple[str, ...], list[Record]]] = {}
     for record in records:
         code = record.facts["code"]
-        # Trials have other names, and so do runs from before the file was changed
-        if record.run in {run_name(settings, code) for settings in experiment.runs}:
-            by_code.setdefault(code, []).append(record)
+        prints = [fingerprint(settings, code) for settings in experiment.runs]
+        # Trials have other fingerprints, and so do runs from before the file was changed
+        if record.fingerprint in prints:
+            labels = zip(experiment.swept, experiment.labels[prints.index(record.fingerprint)], strict=True)
+            line = tuple(label for name, label in labels if name != "seed")
+            by_code.setdefault(code, {}).setdefault(line, []).append(record)
     if not by_code:
         return f"{experiment.name}: no finished runs, apart from trials"
-    return "\n\n".join(_table(experiment, code, found) for code, found in by_code.items())
+    return "\n\n".join(_table(experiment, code, lines) for code, lines in by_code.items())
 
 
-def _table(experiment: Experiment, code: str, records: Sequence[Record]) -> str:
-    varied = [name for name in experiment.varied if name != "seed"]
-    lines: dict[tuple[str, ...], list[Record]] = {}
-    for record in records:
-        lines.setdefault(tuple(_value(record.facts, name) for name in varied), []).append(record)
-    header = [*varied, "test", "every seed", *REFERENCES]
-    rows = [header, ["---"] * len(header)]
-    for values, found in lines.items():
-        scores = [record.scores["test"] for record in found]
-        seeds = ", ".join(f"{record.facts['seed']}: {record.scores['test']:.1f}" for record in found)
-        known = [f"{mean(record.scores[name] for record in found):.1f}" for name in REFERENCES]
-        rows.append([*values, f"{mean(scores):.1f}", seeds, *known])
-    title = f"{experiment.name}, {experiment.depth} depth, {len(records)} of {len(experiment.runs)} runs, code {code}"
-    return "\n".join([title, "", *(f"| {' | '.join(row)} |" for row in rows)])
+def _table(experiment: Experiment, code: str, lines: Mapping[tuple[str, ...], Sequence[Record]]) -> str:
+    """Give every task its columns: the average on its test, every seed, and the references that it has."""
+    records = [record for found in lines.values() for record in found]
+    tasks = dict.fromkeys(name for settings in experiment.runs for name in settings.tasks.named)
+    scores = {name for record in records for name in record.scores}
+    columns = [name for task in tasks for kind in ("test", *REFERENCES) if (name := f"{task}/{kind}") in scores]
+    header = [name for name in experiment.swept if name != "seed"]
+    rows = []
+    for labels, found in lines.items():
+        cells = [_cell(name, found) for name in columns]
+        rows.append([*labels, *(part for cell in cells for part in cell)])
+    for name in columns:
+        header += [name, "every seed"] if name.endswith("/test") else [name]
+    title = f"{experiment.name}, {len(records)} of {len(experiment.runs)} runs, code {code}"
+    return "\n".join([title, "", *(f"| {' | '.join(row)} |" for row in (header, ["---"] * len(header), *rows))])
 
 
-def _value(facts: Mapping[str, str], name: str) -> str:
-    """Return a setting. One with several parts, such as a merge and its levels, is recorded as several facts."""
-    return ", ".join(value for fact, value in facts.items() if fact == name or fact.startswith(f"{name}."))
+def _cell(name: str, records: Sequence[Record]) -> list[str]:
+    """Return the average, and for a test also every seed. Not every line has every task."""
+    found = [(record.facts["seed"], record.scores[name]) for record in records if name in record.scores]
+    average = f"{mean(score for _, score in found):.1f}" if found else ""
+    return (
+        [average, ", ".join(f"{seed}: {score:.1f}" for seed, score in found)] if name.endswith("/test") else [average]
+    )
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
@@ -55,7 +68,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Show the recorded runs of an experiment.")
     parser.add_argument("file", type=Path, help="a file in experiments/")
     experiment = read_experiment(parser.parse_args(arguments).file)
-    print(tables(experiment, MlflowTracker(Path("runs") / "runs.db").finished(experiment.name)))
+    print(tables(experiment, records_of(experiment).finished(experiment.name)))
 
 
 if __name__ == "__main__":  # pragma: no cover, only starts the function above

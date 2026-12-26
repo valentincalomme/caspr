@@ -1,0 +1,10 @@
+name = "projection"
+description = "Does it hurt to keep projections in the range of the candidates? Which difference counts is still to be decided."
+features = "none"
+model = "small"
+tasks = "sick"
+training = "until_learned"
+
+[sweep]
+model.projection = ["tanh", "no limit"]
+seed = [0, 1, 2]

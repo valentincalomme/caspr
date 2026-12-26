@@ -1,0 +1,18 @@
+rounds = 2
+batch_size = 4
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.0
+
+[stop.learned]
+kind = "nothing left to learn"
+
+[metrics]
+every = 1               # round
+
+[checkpoints]
+every = 1
+
+[logging]
+kind = "mlflow"
+file = "runs/runs.db"

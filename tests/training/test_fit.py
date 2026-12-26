@@ -18,9 +18,11 @@ from caspr.data.samplers import AdaptiveSampler, Rounds, TaskExamples
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.embedder import TokenEmbedder
 from caspr.model.encoder import TransformerEncoder
-from caspr.model.identity import IdentityMerge, SymbolTable
+from caspr.model.identity import SymbolTable
+from caspr.model.merge import GatedMerge, LearnedGates
 from caspr.model.predictor import Predictor
 from caspr.model.reader import AttentionReader
 from caspr.objective.hinge import Objective, RankingHinge
@@ -30,16 +32,18 @@ from caspr.training.stopping import MaxExamples, NothingLeftToLearn, StopRule
 EXAMPLES = ten_pairs(build=SegmentInput())
 LENGTHS = [example.request.input.length for example in EXAMPLES]
 VOCABULARY = Vocabulary.of(token for example in EXAMPLES for token in example.request.tokens())
-HINGE = RankingHinge(margin=0.2)
+HINGE = RankingHinge()
 
 
 def tiny_model(*, dropout: float = 0.0, symbols: int = len(VOCABULARY)) -> CasprModel:
     """Always the same weights at the start."""
     torch.manual_seed(0)
     return CasprModel(
-        merge=IdentityMerge(symbols=symbols, size=64),
+        merge=GatedMerge(symbols=symbols, size=64, gates=LearnedGates(size=64)),
+        connector=Connector(features=64, model=64),
         encoder=TransformerEncoder(size=64, layers=2, heads=4, dropout=dropout),
         reader=AttentionReader(size=64, layers=1, heads=4, dropout=dropout),
+        projector=Projector(model=64, features=64),
     )
 
 
@@ -148,7 +152,7 @@ def test_a_model_can_start_without_any_symbol() -> None:
     vocabulary = Vocabulary()
     model = tiny_model(symbols=len(vocabulary))
     training = training_on(EXAMPLES, vocabulary, model=model, rounds=300, batch_size=4)
-    training.rules = [NothingLeftToLearn()]
+    training.rules, training.objective = [NothingLeftToLearn()], HINGE
     assert training.run().reason == "nothing left to learn"
     assert set(vocabulary) == set(VOCABULARY)
 
@@ -428,3 +432,13 @@ def test_a_finished_run_does_not_go_on(tmp_path: Path, rules: list[StopRule]) ->
     expected = train(first, *rules, checkpoint=tmp_path / "run.ckpt")
     assert train(second, *rules, checkpoint=tmp_path / "run.ckpt") == expected
     assert weights(second).equal(weights(first))
+
+
+@pytest.mark.spec("FIT-19")
+def test_a_checkpoint_can_be_written_less_often(tmp_path: Path) -> None:
+    """After three rounds, the file is that of the second."""
+    training = training_on(EXAMPLES, Vocabulary(VOCABULARY), rounds=3, batch_size=5)
+    training.run(checkpoint=tmp_path / "run.ckpt", save_every=2)
+    again = training_on(EXAMPLES, Vocabulary(VOCABULARY), batch_size=5)
+    again.load(tmp_path / "run.ckpt")
+    assert (training.rounds, again.rounds) == (3, 2)

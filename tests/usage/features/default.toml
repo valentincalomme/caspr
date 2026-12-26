@@ -1,0 +1,6 @@
+size = 16
+levels = 2              # how far features of features are followed
+merge.kind = "gated"
+
+[files.characters]      # comes with CASPr, so it needs no path
+[files.languages]

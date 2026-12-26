@@ -4,27 +4,73 @@ Spec: specs/data/splits.md
 """
 
 import random
-from collections.abc import Collection, Sequence
+from collections import Counter
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 type Split = Literal["train", "dev", "test"]
 
 
-def split_by_text(texts: Sequence[Collection[str]], *, test: int, dev: int, seed: int) -> list[Split]:
-    """Return the split of every example, given all texts that belong to it."""
-    groups = _connected(texts)
-    groups.sort(key=len)
-    in_training = groups[-1:]
-    others = groups[:-1]
-    random.Random(f"split {seed}").shuffle(others)  # noqa: S311, this is not about secrets
-    splits: list[Split] = ["train"] * len(texts)
-    room: dict[Split, int] = {"test": test, "dev": dev, "train": sum(map(len, in_training + others))}
+@dataclass(frozen=True, kw_only=True)
+class SplitPlan:
+    """Which percentage of the data goes where. Stratified by a field, every label of it keeps its share."""
+
+    train: int
+    dev: int
+    test: int
+    seed: int
+    stratified_by: str | None = None  # None: random, and the labels are left to chance
+
+    def __post_init__(self) -> None:
+        """Refuse percentages that leave something over, and a run without anything to train or test on."""
+        together = self.train + self.dev + self.test
+        if together != 100:  # noqa: PLR2004, percent
+            msg = f"train, dev and test have to be 100 percent together, got {together}"
+            raise ValueError(msg)
+        if self.train < 1 or self.dev < 0 or self.test < 1:
+            msg = "train and test need at least 1 percent, and dev can't be below 0"
+            raise ValueError(msg)
+
+
+def split_by_text(texts: Sequence[Collection[str]], labels: Sequence[str], plan: SplitPlan) -> list[Split]:
+    """Return the split of every example, given all texts that belong to it. Labels only count if stratified."""
+    if plan.stratified_by is None:
+        labels = [""] * len(labels)  # one label for all, so there is nothing to keep even
+    others = sorted(_connected(texts), key=len)[:-1]
+    random.Random(f"split {plan.seed}").shuffle(others)  # noqa: S311, this is not about secrets
+    if plan.stratified_by is not None:
+        others.sort(key=len, reverse=True)  # the small ones fill what is left between the large ones
+    splits: list[Split] = ["train"] * len(texts)  # the largest group stays there
+    shares: Mapping[Split, int] = {"test": plan.test, "dev": plan.dev}
+    total = Counter(labels)
+    room = {split: {label: count * share // 100 for label, count in total.items()} for split, share in shares.items()}
     for group in others:
-        chosen = next(split for split, left in room.items() if len(group) <= left)
-        room[chosen] -= len(group)
-        for example in group:
-            splits[example] = chosen
+        own = Counter(labels[example] for example in group)
+        chosen = next(
+            (split for split, left in room.items() if all(count <= left[label] for label, count in own.items())), None
+        )
+        if chosen is not None:
+            for example in group:
+                splits[example] = chosen
+                room[chosen][labels[example]] -= 1
     return splits
+
+
+def draw(labels: Sequence[str], count: int, *, seed: str) -> list[int]:
+    """Return the places of some items, every label in about its share. A smaller count gives a part of a larger."""
+    if count > len(labels):
+        msg = f"{count} items are asked for, and there are only {len(labels)}"
+        raise ValueError(msg)
+    order = random.Random(f"items {seed}").sample(range(len(labels)), k=len(labels))  # noqa: S311, not about secrets
+    total = Counter(labels)
+    seen: Counter[str] = Counter()
+    places = {}
+    for example in order:
+        label = labels[example]
+        places[example] = (seen[label] + 0.5) / total[label]
+        seen[label] += 1
+    return sorted(sorted(order, key=places.__getitem__)[:count])
 
 
 def split_by_name(name: str) -> Split:

@@ -1,12 +1,12 @@
 # CASPr references
 
-117 sources, one row each. Last checked on 22 December 2026. What they say, and what it means for CASPr, is in `literature/reading-notes.md`.
+129 sources, one row each. Last checked on 26 December 2026. What they say, and what it means for CASPr, is in `literature/reading-notes.md`.
 
 **How far each source was checked**
 
 | Level | Meaning | Count |
 |---|---|---|
-| Read | Claude went through the full paper with specific questions, using a reading tool that returns answers rather than the text. Figures are not visible to it | 116 |
+| Read | Claude went through the full paper with specific questions, using a reading tool that returns answers rather than the text. Figures are not visible to it | 128 |
 | Abstract | Abstract read, and our sentence matches it | 1 |
 
 None of this replaces reading the closest papers yourself. "Unconfirmed" next to a venue means that only the venue still has to be checked.
@@ -16,6 +16,7 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Adilazuarda et al. (2024) | LinguAlchemy | Findings of EMNLP 2024 | [2024.findings-emnlp.225](https://aclanthology.org/2024.findings-emnlp.225) | Read | 2.3 |
 | Aggarwal et al. (2025) | Language Models' Factuality Depends on the Language of Inquiry | Preprint | [2502.17955](https://arxiv.org/abs/2502.17955) | Read | 1.2 |
 | Ansell et al. (2021) | MAD-G | Findings of EMNLP 2021 | [2021.findings-emnlp.410](https://aclanthology.org/2021.findings-emnlp.410) | Read | 2.3 |
+| Arevalo et al. (2017) | Gated Multimodal Units for Information Fusion | ICLR 2017 workshop, unconfirmed | [1702.01992](https://arxiv.org/abs/1702.01992) | Read | Design of the merge, not in the paper |
 | Artetxe and Schwenk (2019) | Massively Multilingual Sentence Embeddings for Zero-Shot Cross-Lingual Transfer and Beyond | TACL 7 | [Q19-1038](https://aclanthology.org/Q19-1038) | Read | 1.2 |
 | Augenstein et al. (2018) | Multi-Task Learning of Pairwise Sequence Classification Tasks over Disparate Label Spaces | NAACL 2018 | [N18-1172](https://aclanthology.org/N18-1172) | Read | 2.5 |
 | Baylor et al. (2023) | The Past, Present, and Future of Typological Databases in NLP | Findings of EMNLP 2023 | [2023.findings-emnlp.82](https://aclanthology.org/2023.findings-emnlp.82) | Read | 1.4 |
@@ -28,12 +29,15 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Carlini et al. (2021) | Extracting Training Data from Large Language Models | USENIX Security 2021 | [2012.07805](https://arxiv.org/abs/2012.07805) | Read | 1.3 |
 | Caruana (1997) | Multitask Learning | Machine Learning 28, 41-75 | [link](https://doi.org/10.1023/A:1007379606734) | Read | 1.6, 1.7, 2.6 |
 | Chen et al. (2018) | Neural Natural Language Inference Models Enhanced with External Knowledge (KIM) | ACL 2018 | [P18-1224](https://aclanthology.org/P18-1224) | Read | 2.2, 2.9 |
+| Chen et al. (2020) | Simple and Deep Graph Convolutional Networks | ICML 2020 | [2007.02133](https://arxiv.org/abs/2007.02133) | Read | Design of the merge, not in the paper |
 | Conneau et al. (2020) | Unsupervised Cross-lingual Representation Learning at Scale | ACL 2020 | [2020.acl-main.747](https://aclanthology.org/2020.acl-main.747) | Read | 1.2, 2.3 |
 | Devlin et al. (2019) | BERT: Pre-training of Deep Bidirectional Transformers | NAACL 2019 | [N19-1423](https://aclanthology.org/N19-1423) | Read | 1.2, 1.4 |
+| Dwivedi et al. (2020) | Benchmarking Graph Neural Networks (source for GatedGCN) | Preprint | [2003.00982](https://arxiv.org/abs/2003.00982) | Read | Design of the merge, not in the paper |
 | El Boukkouri et al. (2020) | CharacterBERT | COLING 2020 | [2020.coling-main.609](https://aclanthology.org/2020.coling-main.609) | Read | 1.7, 2.1 |
 | Faruqui et al. (2015) | Retrofitting Word Vectors to Semantic Lexicons | NAACL 2015 | [1411.4166](https://arxiv.org/abs/1411.4166) | Read | 2.2 |
 | Feng et al. (2024) | Beyond Model Collapse: Scaling Up with Synthesized Data Requires Verification | ICLR 2025 (not stated on the PDF, cite as 2025 if confirmed) | [2406.07515](https://arxiv.org/abs/2406.07515) | Read | 1.3 |
 | Furuhashi et al. (2025) | Are Checklists Really Useful for Automatic Evaluation of Generative Tasks? | EMNLP 2025 | [2025.emnlp-main.538](https://aclanthology.org/2025.emnlp-main.538) | Read | 1.3 |
+| Gasteiger et al. (2019) | Predict then Propagate: Graph Neural Networks meet Personalized PageRank | ICLR 2019 | [1810.05997](https://arxiv.org/abs/1810.05997) | Read | Design of the merge, not in the paper |
 | Ghazvininejad et al. (2019) | Mask-Predict: Parallel Decoding of Conditional Masked Language Models | EMNLP-IJCNLP 2019 | [1904.09324](https://arxiv.org/abs/1904.09324) | Read | 2.4 |
 | Gigant et al. (2026) | Decoupling the Benefits of Subword Tokenization for Language Model Training via Byte-level Simulation | Preprint | [2604.27263](https://arxiv.org/abs/2604.27263) | Read | 2.1 |
 | Grattafiori et al. (2024) | The Llama 3 Herd of Models | Preprint | [2407.21783](https://arxiv.org/abs/2407.21783) | Read | 1.2 |
@@ -58,6 +62,8 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Lampert et al. (2009) | Learning to Detect Unseen Object Classes by Between-Class Attribute Transfer | CVPR 2009, 951-958 | [link](https://doi.org/10.1109/CVPR.2009.5206594) | Abstract | 1.7, 2.5 |
 | Lasik et al. (2026) | Assessing Cross-lingual Knowledge Conductivity in LLMs | Preprint | [2611.37344](https://arxiv.org/abs/2611.37344) | Read | 1.2 |
 | Lee et al. (2025) | CheckEval | EMNLP 2025 | [2025.emnlp-main.796](https://aclanthology.org/2025.emnlp-main.796) | Read | 1.3 |
+| Li et al. (2016) | Gated Graph Sequence Neural Networks | ICLR 2016, unconfirmed | [1511.05493](https://arxiv.org/abs/1511.05493) | Read | Design of the merge, not in the paper |
+| Li et al. (2020) | DeeperGCN: All You Need to Train Deeper GCNs | Preprint | [2006.07739](https://arxiv.org/abs/2006.07739) | Read | Design of the merge, not in the paper |
 | Liu et al. (2020) | K-BERT: Enabling Language Representation with Knowledge Graph | AAAI 2020 | [1909.07606](https://arxiv.org/abs/1909.07606) | Read | 2.2 |
 | Liu et al. (2022) | DAB-DETR: Dynamic Anchor Boxes are Better Queries for DETR | ICLR 2022 | [2201.12329](https://arxiv.org/abs/2201.12329) | Read | 3 |
 | Liu et al. (2025) | Tracing Multilingual Factual Knowledge Acquisition in Pretraining | Findings of EMNLP 2025 | [2025.findings-emnlp.113](https://aclanthology.org/2025.findings-emnlp.113) | Read | 1.2 |
@@ -98,6 +104,7 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Sclar et al. (2024) | Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design | ICLR 2024 | [2310.11324](https://arxiv.org/abs/2310.11324) | Read | 1.4 |
 | Sennrich and Haddow (2016) | Linguistic Input Features Improve Neural Machine Translation | WMT 2016 | [W16-2209](https://aclanthology.org/W16-2209) | Read | 2.1, 2.2, 2.9 |
 | Sennrich et al. (2016) | Neural Machine Translation of Rare Words with Subword Units | ACL 2016 | [P16-1162](https://aclanthology.org/P16-1162) | Read | 2.1, 2.2, 2.9 |
+| Shen et al. (2018) | DiSAN: Directional Self-Attention Network for RNN/CNN-Free Language Understanding | AAAI 2018, unconfirmed | [1709.04696](https://arxiv.org/abs/1709.04696) | Read | 3 |
 | Shumailov et al. (2024) | AI Models Collapse When Trained on Recursively Generated Data | Nature 631, 755-759 | [link](https://doi.org/10.1038/s41586-024-07566-y) | Read | 1.3 |
 | Snell et al. (2017) | Prototypical Networks for Few-shot Learning | NeurIPS 2017 | [1703.05175](https://arxiv.org/abs/1703.05175) | Read | 1.7, 2.5, 2.9 |
 | Speer et al. (2017) | ConceptNet 5.5: An Open Multilingual Graph of General Knowledge | AAAI 2017 | [1612.03975](https://arxiv.org/abs/1612.03975) | Read | 2.2 |
@@ -108,6 +115,11 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Swayamdipta et al. (2020) | Dataset Cartography: Mapping and Diagnosing Datasets with Training Dynamics | EMNLP 2020 | [2009.10795](https://arxiv.org/abs/2009.10795) | Read | 3.7 |
 | Tay et al. (2022) | Charformer | ICLR 2022 | [2106.12672](https://arxiv.org/abs/2106.12672) | Read | 2.1 |
 | Tunstall et al. (2022) | Efficient Few-Shot Learning Without Prompts (SetFit) | Preprint | [2209.11055](https://arxiv.org/abs/2209.11055) | Read | 2.5 |
+| Veličković et al. (2018) | Graph Attention Networks | ICLR 2018, unconfirmed | [1710.10903](https://arxiv.org/abs/1710.10903) | Read | 3 |
+| Xu et al. (2016) | Knowledge Graph Representation with Jointly Structural and Textual Encoding | Preprint | [1611.08661](https://arxiv.org/abs/1611.08661) | Read | 3 |
+| Zhang et al. (2020) | Deep Metric Learning with Spherical Embedding | NeurIPS 2020, unconfirmed | [2011.02785](https://arxiv.org/abs/2011.02785) | Read | Design of the merge, not in the paper |
+| Zhao and Akoglu (2020) | PairNorm: Tackling Oversmoothing in GNNs | ICLR 2020 | [1909.12223](https://arxiv.org/abs/1909.12223) | Read | Design of the merge, not in the paper |
+| Zhou et al. (2021) | Understanding and Resolving Performance Degradation in Graph Convolutional Networks | CIKM 2021, unconfirmed | [2006.07107](https://arxiv.org/abs/2006.07107) | Read | Design of the merge, not in the paper |
 | Üstün et al. (2020) | UDapter | EMNLP 2020 | [2020.emnlp-main.180](https://aclanthology.org/2020.emnlp-main.180) | Read | 2.3 |
 | Üstün et al. (2022) | Hyper-X | EMNLP 2022 | [2022.emnlp-main.541](https://aclanthology.org/2022.emnlp-main.541) | Read | 2.3 |
 | Vashishth et al. (2020) | Composition-based Multi-Relational Graph Convolutional Networks | ICLR 2020 | [1911.03082](https://arxiv.org/abs/1911.03082) | Read | 2.2, 3 |

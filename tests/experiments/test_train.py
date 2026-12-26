@@ -1,57 +1,89 @@
-"""Tests of training on SICK and of measuring speed, on a few made-up pairs."""
+"""Tests of preparing tasks, training on them and measuring speed, on a few made-up pairs."""
 
+import itertools
+from collections.abc import Mapping
 from dataclasses import replace
+from pathlib import Path
 from typing import Literal
 
 import pytest
 import torch
+from pydantic import TypeAdapter
 
-from caspr.data.pairs import Dataset, Language
+from caspr.core.tokens import Token
+from caspr.data.entailment import HYPOTHESIS
+from caspr.data.items import Dataset, Language
+from caspr.data.segments import Segment
+from caspr.data.self_supervised import CHANGES
+from caspr.data.splits import Split, SplitPlan
 from caspr.experiments import speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
     AdaptiveSettings,
+    DataSettings,
     FeatureSettings,
-    FewWordPairs,
+    FewWordSettings,
+    FileSettings,
     FixedMixSettings,
-    GatedSettings,
+    LabelSettings,
     LimitSettings,
+    ModelSettings,
+    OneTask,
     RunSettings,
 )
-from caspr.experiments.train import train
+from caspr.experiments.train import TaskData, Trained, prepare, train
+
+TRANSLATION = FewWordSettings(kind="few words", metric="accuracy", relation="translation")
+IS_A = FewWordSettings(kind="few words", metric="accuracy", relation="is a")
 
 
 def quiet(*_: object) -> None:
     """Look at nothing."""
 
 
-def test_a_run_learns_and_reports_along_the_way(dataset: Dataset, tiny: RunSettings) -> None:
+def run(dataset: Dataset, settings: RunSettings) -> tuple[Trained, dict[str, TaskData]]:
+    """Prepare and train."""
+    tasks = prepare(settings, read=lambda _: dataset)
+    return train(tasks, settings, look=quiet), tasks
+
+
+def test_a_run_learns_and_reports_along_the_way(dataset: Dataset, tiny: RunSettings, tiny_model: ModelSettings) -> None:
     """The three splits are the same here, so what is learned by heart is also right on the test."""
-    looks: list[tuple[int, float, float]] = []
+    looks: list[tuple[int, Mapping[str, float]]] = []
     settings = replace(
         tiny,
-        model=replace(tiny.model, size=64, layers=2),
-        training=replace(tiny.training, rounds=150, look_every=20),
+        model=replace(tiny_model, size=64, encoder=replace(tiny_model.encoder, layers=2)),
+        training=replace(tiny.training, rounds=150, metrics=replace(tiny.training.metrics, every=20)),
     )
-    trained = train(dataset, settings, look=lambda *look: looks.append(look))
+    tasks = prepare(settings, read=lambda _: dataset)
+    trained = train(tasks, settings, look=lambda *look: looks.append(look))
     assert trained.outcome.reason == "nothing left to learn"
-    assert trained.score(dataset.split("test")) == 100
+    assert trained.score(tasks["entailment"], "test") == 100
     assert looks[0][0] == 20
-    assert looks[0][1] == looks[0][2]
+    assert looks[0][1]["entailment/training"] == looks[0][1]["entailment/development"]
 
 
 def test_the_control_can_not_see_the_premise(dataset: Dataset, tiny: RunSettings) -> None:
     """Pairs with the same second sentence get the same answer."""
-    trained = train(dataset, replace(tiny, data=replace(tiny.data, segments="last")), look=quiet)
-    one, other = (pair for pair in dataset.split("test") if pair.hypothesis == "no dog runs")
-    assert one.answer != other.answer
-    assert min(trained.score([pair]) for pair in (one, other)) == 0
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+    named = {"entailment": replace(task, segments="last")}
+    trained, tasks = run(dataset, replace(tiny, tasks=replace(tiny.tasks, named=named)))
+    same = [
+        example
+        for item, example in zip(dataset.splits["test"], tasks["entailment"].splits["test"], strict=True)
+        if item.segments[1].text == "no dog runs"
+    ]
+    assert same[0].answer != same[1].answer
+    one, other = (trained.predictor.predict(example.request).answer for example in same)
+    assert one == other
 
 
 def test_a_run_never_uses_the_test_pairs(dataset: Dataset, tiny: RunSettings) -> None:
     """Training goes just as well without them."""
-    without = Dataset(pairs=dataset.split("train") + dataset.split("dev"), dropped=())
-    assert train(without, tiny, look=quiet).outcome.reason == "rounds"
+    task = prepare(tiny, read=lambda _: dataset)["entailment"]
+    without = {name: examples for name, examples in task.splits.items() if name != "test"}
+    assert train({"entailment": replace(task, splits=without)}, tiny, look=quiet).outcome.reason == "rounds"
 
 
 @pytest.mark.parametrize("kind", ["examples", "compute", "hours"])
@@ -59,51 +91,62 @@ def test_every_limit_can_be_set(
     kind: Literal["examples", "compute", "hours"], dataset: Dataset, tiny: RunSettings
 ) -> None:
     """A limit of almost nothing ends training after the first step, for that reason."""
-    rule = LimitSettings(kind=kind, limit=1e-9)
-    outcome = train(dataset, replace(tiny, stop=(rule,)), look=quiet).outcome
+    rules = {"limit": LimitSettings(kind=kind, limit=1e-9)}
+    outcome = run(dataset, replace(tiny, training=replace(tiny.training, stop=rules)))[0].outcome
     assert (outcome.reason, outcome.progress.steps) == (kind, 1)
 
 
-def test_the_merge_with_gates_can_be_chosen(dataset: Dataset, tiny: RunSettings) -> None:
-    """It has the gates on top of everything else, so more parameters."""
-    gated = replace(tiny, model=replace(tiny.model, merge=GatedSettings(kind="gated")))
-    assert train(dataset, gated, look=quiet).parameters > train(dataset, tiny, look=quiet).parameters
+@pytest.mark.spec("CONFIG-9")
+def test_features_have_a_size_of_their_own(
+    dataset: Dataset, tiny: RunSettings, tiny_features: FeatureSettings, tiny_model: ModelSettings
+) -> None:
+    """A small model on large features, and the other way around."""
+    for features, model in ((48, 16), (16, 48)):
+        settings = replace(tiny, features=replace(tiny_features, size=features), model=replace(tiny_model, size=model))
+        trained, tasks = run(dataset, settings)
+        candidate = tasks["entailment"].splits["test"][0].request.candidates[0]
+        assert trained.predictor.embedder(candidate).shape == (features,)
 
 
-def with_features(tiny: RunSettings, kind: Literal["none", "default", "shuffled"], *, levels: int = 1) -> RunSettings:
-    """The same model every time, with something else declared."""
-    data = replace(
-        tiny.data,
-        features=FeatureSettings(kind=kind, levels=levels),
-        word_pairs=FewWordPairs(kind="few words", tasks=("translation", "is a")),
-    )
-    return replace(tiny, data=data, model=replace(tiny.model, merge=GatedSettings(kind="gated")))
+def with_words(settings: RunSettings) -> RunSettings:
+    """The same run with two tasks about words next to it."""
+    named = {**settings.tasks.named, "translation": TRANSLATION, "is a": IS_A}
+    return replace(settings, tasks=replace(settings.tasks, named=named))
 
 
-def letters(trained: module.Trained, dataset: Dataset) -> dict[str, set[str]]:
+def with_features(tiny: RunSettings, *, shuffled: bool = False, levels: int = 1) -> RunSettings:
+    """The same model every time, with something declared."""
+    files = {name: FileSettings(shuffled=shuffled) for name in ("characters", "languages")}
+    return with_words(replace(tiny, features=replace(tiny.features, files=files, levels=levels)))
+
+
+def letters(tasks: Mapping[str, TaskData]) -> dict[str, set[str]]:
     """What the model is told about every letter of the test pairs."""
-    placed = [token for example in trained.examples(dataset.split("test")) for token in example.request.input.tokens]
+    placed = [token for example in tasks["entailment"].splits["test"] for token in example.request.input.tokens]
     return {str(one.token): {str(feature.token) for feature in one.token.features} for one in placed}
 
 
+@pytest.mark.spec("CONFIG-10")
 def test_a_run_gets_the_features_it_asks_for(dataset: Dataset, tiny: RunSettings) -> None:
     """In training as well as in the test, and also for the pairs of words."""
-    none, default, shuffled = (
-        train(dataset, with_features(tiny, kind), look=quiet) for kind in ("none", "default", "shuffled")
+    (few, none), (more, default), (_, shuffled) = (
+        run(dataset, settings)
+        for settings in (with_words(tiny), with_features(tiny), with_features(tiny, shuffled=True))
     )
-    assert not any(letters(none, dataset).values())
-    assert {"letter:a", "sound:vowel"} <= letters(default, dataset)["character:a"]
-    assert letters(shuffled, dataset)["character:a"] not in ({}, letters(default, dataset)["character:a"])
-    word = default.word_pairs["is a"].splits["test"][0].request.input.tokens[0].token
-    assert word.features
-    assert min(default.parameters, shuffled.parameters) > none.parameters
+    assert not any(letters(none).values())
+    assert {"letter:a", "sound:vowel"} <= letters(default)["character:a"]
+    assert letters(shuffled)["character:a"] not in ({}, letters(default)["character:a"])
+    assert default["is a"].splits["test"][0].request.input.tokens[0].token.features
+    assert more.parameters > few.parameters
 
 
 def test_a_letter_that_is_new_in_the_test_can_be_read(dataset: Dataset, tiny: RunSettings) -> None:
     """What is known about it helps, although it never occurred in training."""
-    trained = train(dataset, with_features(tiny, "default", levels=2), look=quiet)
-    new = replace(dataset.split("test")[0], hypothesis="\u00e9\u00e9n hond")
-    assert trained.score([new]) in {0, 100}
+    new = Segment(token=HYPOTHESIS, text="\u00e9\u00e9n hond")
+    test = tuple(replace(item, segments=(item.segments[0], new)) for item in dataset.splits["test"])
+    changed = replace(dataset, splits={**dataset.splits, "test": test})
+    trained, tasks = run(changed, with_features(tiny, levels=2))
+    assert 0 <= trained.score(tasks["entailment"], "test") <= 100
 
 
 @pytest.mark.parametrize(
@@ -119,39 +162,139 @@ def test_word_pairs_are_trained_and_scored_next_to_sick(
     sampler: FixedMixSettings | AdaptiveSettings | None, dataset: Dataset, tiny: RunSettings
 ) -> None:
     """With every way to mix them. Each task gets a score of its own."""
-    data = replace(tiny.data, word_pairs=FewWordPairs(kind="few words", tasks=("translation", "is a")))
-    trained = train(dataset, replace(tiny, data=data, sampler=sampler or tiny.sampler), look=quiet)
-    assert set(trained.score_word_pairs()) == {"test translation", "test is a"}
+    settings = with_words(tiny)
+    settings = replace(settings, tasks=replace(settings.tasks, sampler=sampler or tiny.tasks.sampler))
+    trained, tasks = run(dataset, settings)
+    assert list(tasks) == ["entailment", "translation", "is a"]
+    assert all(0 <= trained.score(task, "test") <= 100 for task in tasks.values())
     assert sampler is None or trained.outcome.progress.steps == 2 * 3
 
 
-def test_the_references_are_scored(dataset: Dataset) -> None:
+def test_a_task_without_development_examples_is_measured_on_training_only(tiny: RunSettings, dataset: Dataset) -> None:
+    """A list of words can be too short for every split."""
+    task = prepare(tiny, read=lambda _: dataset)["entailment"]
+    looks: list[Mapping[str, float]] = []
+    short = replace(task, splits={"train": task.splits["train"]})
+    train({"entailment": short}, tiny, look=lambda _, scores: looks.append(scores))
+    assert [set(scores) for scores in looks] == [{"entailment/training"}] * 2
+
+
+def test_the_references_are_scored(dataset: Dataset, tiny: RunSettings) -> None:
     """Four of the ten made-up pairs are entailment."""
-    scores = module.references(dataset, language="en")
-    assert scores["most common answer"] == 40
-    assert set(scores) == {"most common answer", "word overlap"}
+    references = prepare(tiny, read=lambda _: dataset)["entailment"].references
+    assert references["most common answer"] == 40
+    assert set(references) == {"most common answer", "word overlap"}
 
 
-def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, dataset: Dataset) -> None:
+def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, dataset: Dataset, tiny: RunSettings) -> None:
     """The file named in the manifest is the one that is read, in the language asked for."""
     asked: list[object] = []
 
-    def read(path: str, *, language: Language) -> Dataset:
-        asked.extend([path.rpartition("/")[2], language])
+    def read(path: str, *, language: Language, split: SplitPlan) -> Dataset:
+        asked.extend([path.rpartition("/")[2], language, split])
         return dataset
 
     monkeypatch.setattr(module, "fetch", lambda source, _: source.address)
     assert str(module.file("conceptnet")).endswith("conceptnet-assertions-5.7.0.csv.gz")
     monkeypatch.setattr(module, "read_sick", read)
-    assert module.load("nl") is dataset
-    assert asked == ["SICK_NL.txt", "nl"]
+    described = tiny.tasks.data["pairs"]
+    assert module.load(replace(described, source="sick", language="nl")) is dataset
+    assert asked == ["SICK_NL.txt", "nl", described.split]
+    with pytest.raises(ValueError, match="no source 'made up', only sick"):
+        module.load(described)
+
+
+def on_data(kind: str, **own: object) -> OneTask:
+    """A task on the made-up pairs."""
+    return TypeAdapter[OneTask](OneTask).validate_python(
+        {"kind": kind, "data": "pairs", "metric": "accuracy", **own}, strict=False
+    )
+
+
+@pytest.mark.spec("TASKS-1", "ITEMS-2", "CONFIG-19")
+def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings) -> None:
+    """Supervised and self-supervised on the same items, which are read once, and a task about words."""
+    changes = {change: on_data("changed or not", change=change) for change in CHANGES}
+    named = {
+        **tiny.tasks.named,
+        **changes,
+        "hidden": on_data("hidden character", share=0.1),
+        "space": on_data("missing space"),
+        "is a": IS_A,
+    }
+    unused = {"unused": replace(tiny.tasks.data["pairs"], source="nowhere")}
+    settings = replace(tiny, tasks=replace(tiny.tasks, data={**tiny.tasks.data, **unused}, named=named))
+    asked = []
+
+    def read(described: DataSettings) -> Dataset:
+        asked.append(described.source)
+        return dataset
+
+    tasks = prepare(settings, read=read)
+    trained = train(tasks, settings, look=quiet)
+    assert asked == ["made up"]
+    assert set(tasks) == set(named)
+    for name, task in tasks.items():
+        assert 0 <= trained.score(task, "test") <= 100, name
+        assert "most common answer" in task.references
+
+
+@pytest.mark.spec("TASKS-2", "ITEMS-2")
+def test_no_task_sees_a_text_of_another_split(dataset: Dataset, tiny: RunSettings) -> None:
+    """Also not in random words. Every split has its own letters here."""
+    letters: dict[Split, str] = {"train": "abc", "dev": "klm", "test": "xyz"}
+    text = Token(segment="text")
+    splits = {
+        split: tuple(
+            replace(item, segments=(Segment(token=text, text=f"{one}{two}{one} {two}{one}{one} {two}{two}{one}"),))
+            for item, (one, two) in zip(dataset.items(), itertools.permutations(own, 2), strict=False)
+        )
+        for split, own in letters.items()
+    }
+    named = {
+        **{change: on_data("changed or not", change=change) for change in CHANGES},
+        "hidden": on_data("hidden character", share=0.1),
+        "space": on_data("missing space"),
+    }
+    settings = replace(tiny, tasks=replace(tiny.tasks, named=named))
+    for name, task in prepare(settings, read=lambda _: Dataset(splits=splits)).items():
+        for split, own in letters.items():
+            read = {one.token for example in task.splits[split] for one in example.request.input.tokens}
+            assert {token.value for token in read if token.key == "character"} <= {*own, " "}, name
+
+
+@pytest.mark.spec("ITEMS-4")
+def test_a_task_can_use_fewer_items(dataset: Dataset, tiny: RunSettings) -> None:
+    """Only of the split that it is asked for. More than there are is an error."""
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+
+    def made(**items: int) -> TaskData:
+        named = {"entailment": replace(task, **items)}  # type: ignore[arg-type]
+        return prepare(replace(tiny, tasks=replace(tiny.tasks, named=named)), read=lambda _: dataset)["entailment"]
+
+    everything, few = made(), made(train_items=3)
+    assert [len(few.splits[split]) for split in ("train", "dev", "test")] == [3, 10, 10]
+    assert few.splits["test"] == everything.splits["test"]
+    assert all(example in made(train_items=5).splits["train"] for example in few.splits["train"])
+    with pytest.raises(ValueError, match="'entailment' asks for 11 items in dev, and there are only 10"):
+        made(dev_items=11)
+    with pytest.raises(ValueError, match="train_items has to be at least 1, got 0"):
+        made(train_items=0)
+
+
+def test_a_task_without_examples_is_an_error(dataset: Dataset, tiny: RunSettings) -> None:
+    """Before training, and not when the test is scored."""
+    empty = replace(dataset, splits={**dataset.splits, "test": ()})
+    with pytest.raises(ValueError, match="'entailment' has no examples in test"):
+        prepare(tiny, read=lambda _: empty)
 
 
 def test_speed_is_measured_for_every_size(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], dataset: Dataset
 ) -> None:
     """One line per size, with the time for a full run."""
-    monkeypatch.setattr(speed, "load", lambda _: dataset)
+    monkeypatch.setattr(speed, "prepare", lambda settings: prepare(settings, read=lambda _: dataset))
     monkeypatch.setattr(speed, "SIZES", ((16, 1), (32, 1)))
     speed.main()
     lines = capsys.readouterr().out.splitlines()
@@ -159,13 +302,66 @@ def test_speed_is_measured_for_every_size(
     assert all("40 rounds of SICK in " in line for line in lines)
 
 
-def test_a_size_that_does_not_fit_is_reported(
-    monkeypatch: pytest.MonkeyPatch, dataset: Dataset, tiny: RunSettings
-) -> None:
+def test_a_size_that_does_not_fit_is_reported(monkeypatch: pytest.MonkeyPatch, tiny: RunSettings) -> None:
     """The other sizes are still measured."""
 
     def too_large(*_: object, **__: object) -> None:
         raise torch.cuda.OutOfMemoryError
 
     monkeypatch.setattr(speed, "train", too_large)
-    assert speed.measure(dataset, tiny, sizes=[(16, 1)], examples=1) == ["16 x 1 layers: does not fit"]
+    assert speed.measure({}, tiny, sizes=[(16, 1)], examples=1) == ["16 x 1 layers: does not fit"]
+
+
+class CutOffError(Exception):
+    """Something that breaks off training."""
+
+
+@pytest.mark.spec("FIT-20", "TASKS-11")
+@pytest.mark.parametrize("kind", ["everything", "adaptive"])
+def test_new_examples_in_every_round_can_be_repeated(
+    kind: str, dataset: Dataset, tiny: RunSettings, tmp_path: Path
+) -> None:
+    """Also after a break. Another seed of the run trains on others, and is tested on the same."""
+    named = {
+        "typo": on_data("changed or not", change="typo"),
+        **tiny.tasks.named,
+        "hidden": on_data("hidden character", share=0.2),
+    }
+    mixed = AdaptiveSettings(kind="adaptive", steps=4, watched=3, watch_from=10, minimum_share=0.3)
+    settings = replace(
+        tiny,
+        tasks=replace(tiny.tasks, named=named, sampler=tiny.tasks.sampler if kind == "everything" else mixed),
+        training=replace(tiny.training, rounds=3),
+    )
+
+    def prepared(seed: int = 0) -> dict[str, TaskData]:
+        return prepare(replace(settings, seed=seed), read=lambda _: dataset)
+
+    def cut(number: int, _: Mapping[str, float]) -> None:
+        if number == 2:
+            raise CutOffError
+
+    whole = train(prepared(), settings, look=quiet)
+    checkpoint = tmp_path / "run.ckpt"
+    with pytest.raises(CutOffError):
+        train(prepared(), settings, look=cut, checkpoint=checkpoint)
+    resumed = train(prepared(), settings, look=quiet, checkpoint=checkpoint)
+    weights, same = (one.predictor.model.state_dict() for one in (whole, resumed))
+    assert all(torch.equal(weights[name], same[name]) for name in weights)
+    one, other = prepared()["typo"].splits, prepared(seed=1)["typo"].splits
+    assert one["train"] != other["train"]
+    assert one["test"] == other["test"]
+
+
+@pytest.mark.spec("FIT-20")
+def test_with_new_examples_something_is_always_left_to_learn(dataset: Dataset, tiny: RunSettings) -> None:
+    """Even for a task so easy that a round gives no loss anymore. Every round has other examples."""
+    task = on_data("changed or not", change="random characters")
+    settings = replace(
+        tiny, tasks=replace(tiny.tasks, named={"random": task}), training=replace(tiny.training, rounds=60)
+    )
+    tasks = prepare(settings, read=lambda _: dataset)
+    in_round = tasks["random"].in_round
+    assert in_round is not None
+    assert in_round(1)(0) != in_round(2)(0) or in_round(1)(1) != in_round(2)(1)
+    assert train(tasks, settings, look=quiet).outcome.reason == "rounds"

@@ -1,6 +1,6 @@
 # CASPr reading notes
 
-What the cited papers say, and what it means for CASPr. Last updated 22 December 2026. Full citations and links are in `literature/references.md`.
+What the cited papers say, and what it means for CASPr. Last updated 26 December 2026. Full citations and links are in `literature/references.md`.
 
 **How to use this file.** Look here before searching again. Part 1 holds the findings that affect our design. Part 2 holds the papers read in full. Part 3 holds the one source that could not be opened. Numbers were taken from the papers by a reading tool, so check a number against the paper before it goes into the thesis. Points marked "Idea" are suggestions, not decisions.
 
@@ -473,7 +473,7 @@ What the cited papers say, and what it means for CASPr. Last updated 22 December
 ### Joachims (2002) and Weston and Watkins (1999), margin losses
 - **Joachims:** every known preference becomes a constraint, with its own slack. Equal to classifying differences.
 - **Weston and Watkins:** the right class must beat every other class by a margin, and the slack is summed over all wrong classes.
-- **For CASPr:** our loss is closest to Weston and Watkins, including the sum over wrong classes that we marked as Revisit. Joachims covers the ordered tiers.
+- **For CASPr:** our loss is closest to Weston and Watkins, including the sum over wrong classes, but without their margin. Joachims covers the ordered tiers.
 
 ### Mrkšić et al. (2015), dialogue across domains
 - **What:** generic symbols for slots and values, next to the original words. One shared model first, then tuning per slot.
@@ -610,7 +610,7 @@ What the cited papers say, and what it means for CASPr. Last updated 22 December
 - **What:** a node's new vector is the sum of its neighbors, each through a matrix for its relation, plus the node itself through its own matrix. The sum is divided by the number of neighbors.
 - **Numbers:** link prediction on FB15k-237 0.248 against 0.191 for the decoder alone (MRR). Entity classification: best on two of four datasets, worse than simple baselines on the other two.
 - **Limits:** one matrix per relation means many parameters and overfitting on rare relations, so they share parts between relations. The fixed division hurts nodes with many neighbors, and they suggest attention.
-- **For CASPr:** closest precedent for features as edges with roles. We have few roles, so the parameter problem is small. We normalize the length instead of dividing by the count.
+- **For CASPr:** closest precedent for features as edges with roles. We have few roles, so the parameter problem is small. We take an average weighted by gates, in which the node takes part.
 
 ### Volkovs et al. (2017), DropoutNet (new items in recommendation)
 - **What:** in training, the learned vector of a random share of users and items is set to zero, so that content features have to carry the prediction.
@@ -664,6 +664,29 @@ What the cited papers say, and what it means for CASPr. Last updated 22 December
 - **What:** adds facts from a knowledge graph to the sentence as extra words, with their own positions, and hides them from the rest of the sentence.
 - **Numbers:** Chinese only. Law questions 87.5 against 86.4, medical entities 94.2 against 92.5. No real gain for sentiment. Without hiding, it falls below BERT on law questions.
 - **For CASPr:** extra tokens in the sentence are the alternative to merging features. They need protection against noise.
+
+### How deep graph networks keep the scale (26 December 2026)
+Eight papers, read with the reading tool. Not cited in the paper yet. The last 5% of Zhang et al. (2020) was not read.
+
+- **Two separate problems.** Lengths can grow with every level (Zhou et al., 2021), and vectors can become all alike (Chen et al., 2020). Fixing the first does not fix the second.
+- **Chen et al. (2020), GCNII:** every level mixes in the token's own starting vector with a fixed share, 0.1 or 0.2. On Cora, a plain network falls from 81.1 at 2 layers to 28.7 at 64. Theirs goes from 82.2 to 85.5. A second change, to the weights, was needed as well.
+- **Gasteiger et al. (2019), APPNP:** `Z = (1 - a) * average of the neighbors + a * own start`. A share a of 0.05 to 0.2 works best. Without it, the result forgets where it started.
+- **Li et al. (2016), GGNN:** `(1 - z) * old + z * new`, with a gate z per number. The messages themselves are summed, not averaged, and pass through tanh.
+- **Arevalo et al. (2017), GMU:** the same mix for two sources, both through tanh first. F-score 0.541, against 0.521 for concatenation and 0.530 for a sum, on one dataset. For more than two sources the gates are not said to sum to 1.
+- **Li et al. (2020), DeeperGCN:** scales the message to the length of the token itself, times a learned number. No clear gain of its own: +0.010 in one setting, none in another.
+- **Zhao and Akoglu (2020), PairNorm:** subtracts the mean of all vectors, then keeps their average spread constant, so that single lengths may differ. Slightly worse on standard data (82.1 to 79.0), better when many inputs are missing (58.2 to 73.1).
+- **Zhou et al. (2021), NodeNorm:** divides by a root of the spread, so that differences in length shrink and don't disappear. That did better than the strict version in most settings that need depth.
+- **Zhang et al. (2020):** a penalty pulls lengths towards their shared average, without forcing them to be equal. Triplet loss on birds: 53.3 to 60.8. Large differences in length make learning uneven.
+- **For CASPr:** support for a gated weighted average, for keeping a share of the token itself, and for similar rather than equal lengths. They work with 16 to 64 layers. We use two levels.
+
+### Weights per number that share a total (26 December 2026)
+Four papers, read with the reading tool, after a short search. All but Dwivedi et al. are cited in 3.2.6. The last sixth of Dwivedi et al. (2020) was not read.
+
+- **Shen et al. (2018), DiSAN:** softmax over the words, separately for every number. 83.1 on SNLI against 79.8 with one weight per word, but the kind of attention changes too. The closest match for our shares per number.
+- **Veličković et al. (2018), GAT:** softmax over the neighbors, and the node itself is one of them. One weight per neighbor, for the whole vector. No types of edges. On one dataset (PPI) 0.973, against 0.934 with equal weights.
+- **Dwivedi et al. (2020), GatedGCN:** sigmoid gates divided by their sum over the neighbors, multiplied number by number. The node itself is added separately.
+- **Xu et al. (2016):** `g * structure + (1 - g) * text` for an entity in a knowledge graph, number by number. The gate is learned per entity, so a new entity has none.
+- **For CASPr:** our merge combines known parts: shares per number (DiSAN) and the token as one of the sources (GAT). What differs is that gates depend only on the kinds of token, role and feature, so they work for new tokens. This was not found in a short search, which does not show that it doesn't exist.
 
 ### What the endings of long papers added
 - **BabyLM (Warstadt et al.):** several submissions with built-in linguistic structure or ordered training saw little or no gain. Evidence against us, and now in 2.2.

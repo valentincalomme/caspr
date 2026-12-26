@@ -8,11 +8,12 @@ needed for: all
 # Model
 
 ## Purpose
-Puts the merge, the encoder and the reader together, and compares the result with the candidates.
+Puts the merge, the connector, the encoder, the reader and the projector together, and compares the result with the candidates.
 
 ## Promises
 - **MODEL-1** The same merge makes the vectors of the input, the task and the candidates.
 - **MODEL-2** The result is one distance per candidate, and infinity for a candidate that was not asked for.
+- **MODEL-5** A distance is divided by the square root of the size of a vector, so a margin means the same for a small and a large model.
 - **MODEL-3** The parts are passed in, so any of them can be replaced by another with the same protocol.
 - **MODEL-4** The candidates that share a batch with a request don't change its distances.
 

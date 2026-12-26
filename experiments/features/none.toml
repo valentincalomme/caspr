@@ -1,0 +1,6 @@
+# Nothing is declared about any token
+size = 128
+levels = 1
+merge.kind = "gated"
+
+[files]

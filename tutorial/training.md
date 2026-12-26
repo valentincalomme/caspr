@@ -12,6 +12,7 @@ from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.evaluation.scores import MostCommonAnswer, accuracy
 from caspr.model.caspr import CasprModel
+from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.merge import GatedMerge, LearnedGates
 from caspr.model.predictor import Predictor
@@ -41,21 +42,23 @@ def small_training(*, rounds: int) -> Training:
     torch.manual_seed(0)
     model = CasprModel(
         merge=GatedMerge(symbols=len(vocabulary), size=64, gates=LearnedGates(size=64)),
+        connector=Connector(features=64, model=64),
         encoder=TransformerEncoder(size=64, layers=2, heads=4, dropout=0.0),
         reader=AttentionReader(size=64, layers=1, heads=4, dropout=0.0),
+        projector=Projector(model=64, features=64),
     )
     return Training(
         model=model,
         examples=examples,
         vocabulary=vocabulary,
-        objective=RankingHinge(margin=0.2),
+        objective=RankingHinge(),
         course=RoundsByLength([example.request.input.length for example in examples], batch_size=4, seed=0),
         rules=[NothingLeftToLearn()],
         settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.05),
     )
 ```
 
-- **`objective`** says how wrong an answer is. `RankingHinge` gives no loss once the right candidate is nearer than every other by the margin. With a margin of 0.2 and the right one at 0.9, a wrong one at 1.0 still gives a loss of 0.1, and one at 1.1 or further gives none.
+- **`objective`** says how wrong an answer is. `RankingHinge` gives no loss once the right candidate is the nearest. If the right one is at 0.9 and two wrong ones at 0.5 and 0.7, the loss is 0.4 + 0.2: every wrong one that is too near counts. With `RankingHinge(margin=0.2)` the right one also has to be nearer by 0.2.
 - **`course`** decides which examples are in which batch. `RoundsByLength` uses every example once per round.
 - **`rules`** decide when to stop. The number of rounds always ends training as well.
 - **`settings`** has the numbers, such as the learning rate.

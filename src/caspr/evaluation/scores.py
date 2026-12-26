@@ -4,7 +4,7 @@ Spec: specs/evaluation/scores.md
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol, Self
 
@@ -15,6 +15,11 @@ from torch.nn import functional
 from caspr.core.tokens import Token
 
 type TextPair = tuple[str, str]
+
+NEGATIONS: Mapping[str, frozenset[str]] = {
+    "en": frozenset({"no", "not", "nobody", "nothing", "none", "without", "n't", "isn't"}),
+    "nl": frozenset({"geen", "niet", "niemand", "niets", "zonder"}),
+}
 
 
 def accuracy(given: Sequence[Token], right: Sequence[Token]) -> float:

@@ -6,7 +6,6 @@ from caspr.data.features import Declare
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.experiments.first_prediction import learn_by_heart
-from caspr.experiments.settings import GatedSettings
 
 # --8<-- [end:imports]
 
@@ -16,7 +15,7 @@ def test_learn_ten_pairs_and_ask_one() -> None:
     # --8<-- [start:learn]
     declare = Declare(levels=1)
     examples = [declare.example(example) for example in ten_pairs(build=SegmentInput())]
-    predictor, _ = learn_by_heart(examples, merge=GatedSettings(kind="gated"), seed=0, rounds=300)
+    predictor, _ = learn_by_heart(examples, seed=0, rounds=300)
 
     a_dog_runs = examples[0]
     assert predictor.predict(a_dog_runs.request).answer == ENTAILMENT
