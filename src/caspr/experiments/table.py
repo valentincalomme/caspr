@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import mean
 
 from caspr.experiments.settings import Experiment, read_experiment
-from caspr.experiments.version import run_name
+from caspr.experiments.version import fingerprint
 from caspr.tracking.mlflow_tracker import MlflowTracker
 from caspr.tracking.tracker import Record
 
@@ -26,10 +26,10 @@ def tables(experiment: Experiment, records: Sequence[Record]) -> str:
     by_code: dict[str, dict[tuple[str, ...], list[Record]]] = {}
     for record in records:
         code = record.facts["code"]
-        names = [run_name(settings, code) for settings in experiment.runs]
-        # Trials have other names, and so do runs from before the file was changed
-        if record.run in names:
-            labels = zip(experiment.swept, experiment.labels[names.index(record.run)], strict=True)
+        prints = [fingerprint(settings, code) for settings in experiment.runs]
+        # Trials have other fingerprints, and so do runs from before the file was changed
+        if record.fingerprint in prints:
+            labels = zip(experiment.swept, experiment.labels[prints.index(record.fingerprint)], strict=True)
             line = tuple(label for name, label in labels if name != "seed")
             by_code.setdefault(code, {}).setdefault(line, []).append(record)
     if not by_code:
@@ -50,7 +50,7 @@ def _table(experiment: Experiment, code: str, lines: Mapping[tuple[str, ...], Se
         rows.append([*labels, *(part for cell in cells for part in cell)])
     for name in columns:
         header += [name, "every seed"] if name.endswith("/test") else [name]
-    title = f"{experiment.name}, {experiment.depth} depth, {len(records)} of {len(experiment.runs)} runs, code {code}"
+    title = f"{experiment.name}, {len(records)} of {len(experiment.runs)} runs, code {code}"
     return "\n".join([title, "", *(f"| {' | '.join(row)} |" for row in (header, ["---"] * len(header), *rows))])
 
 

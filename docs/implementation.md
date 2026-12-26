@@ -217,7 +217,7 @@ Specs: `specs/experiments/` and `specs/training/`. An experiment is a file that 
 - **What "reproducible" means here:** the same result on the same machine with the same versions. On another machine, a result within the spread between seeds. The thesis should say it that way.
 
 **Not built yet**
-- Varying the amount of data, and the tasks of an experiment beyond the word pairs.
+- Varying the amount of training data with the same test, and the tasks of an experiment beyond the word pairs.
 - Recording the plan of the sampler, and with it files that belong to a run.
 - **Repeating a run up to a given step.** Hours differ per machine and per day, so a run that stopped on time has to be repeated up to its last step.
 
@@ -358,8 +358,7 @@ So the new merge learns the ten pairs, but not faster. With the larger step size
 
 ```toml
 name = "merge"
-answers = "RQ1"
-depth = "short"
+description = "RQ1: which merge learns best from few pairs? Short."
 features = "default"
 model = "small"
 tasks = "sick"
@@ -459,6 +458,14 @@ data = "sick"
 language = "en"
 segments = "all"
 
+[tasks.named.entailment.split]
+kind = "random"           # or "stratified": every label keeps its share
+items = "all"             # or a number of pairs to take
+train = 60                # percent
+dev = 20
+test = 20
+seed = 0
+
 [training]
 rounds = 100
 batch_size = 32
@@ -484,8 +491,7 @@ An experiment names a file per part, and says what differs:
 
 ```toml
 name = "margin"
-answers = "nothing"
-depth = "short"
+description = "Does a margin help on pairs that were not in training?"
 features = "none"         # experiments/features/none.toml
 model = "small"
 tasks = "sick"
@@ -526,6 +532,12 @@ frozen = ["encoder", "reader"]
 - **A model from a checkpoint only fits its own features,** because the dense layers were learned for that space.
 - **Logging, metrics and checkpoints don't count** for whether a run was already done. The content of your own files with features and of a checkpoint does.
 - **What is frozen is one list,** because a model from a checkpoint has no tables such as `[model.encoder]`. A new part can't be frozen.
+
+**Added later that day by Valentin:**
+
+- **An experiment has a name and a description.** The research question and the depth are no settings anymore, and the description can mention them.
+- **Every run has an ID,** a UUID of version 7, so that runs sort by time. Next to it, a fingerprint of settings, code and data says whether a run was already done.
+- **A split has percentages, a number of items, and is random or stratified.** See `specs/data/splits.md`, also for the open question about amounts of training data.
 
 **A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
 

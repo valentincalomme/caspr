@@ -10,13 +10,12 @@ from pathlib import Path
 from caspr.core.tokens import Token
 from caspr.data.entailment import CONTRADICTION, ENTAILMENT, NEUTRAL
 from caspr.data.pairs import Dataset, Dropped, Language, Origin, Pair
-from caspr.data.splits import Split, split_by_text
+from caspr.data.splits import Split, SplitPlan, split_by_text
 
 COLUMNS: Mapping[Language, tuple[str, str]] = {
     "en": ("sentence_A_original", "sentence_B_original"),
     "nl": ("sentence_A", "sentence_B"),
 }
-TEST, DEV, SPLIT_SEED = 4906, 495, 0  # at most as many pairs as in the official splits, but other ones
 ANSWERS: Mapping[str, Token] = {"ENTAILMENT": ENTAILMENT, "NEUTRAL": NEUTRAL, "CONTRADICTION": CONTRADICTION}
 
 NEGATIONS: Mapping[Language, frozenset[str]] = {
@@ -25,14 +24,15 @@ NEGATIONS: Mapping[Language, frozenset[str]] = {
 }
 
 
-def read_sick(path: Path, *, language: Language, test: int = TEST, dev: int = DEV) -> Dataset:
-    """Read all pairs in one language. The split is the same for all languages."""
+def read_sick(path: Path, *, language: Language, split: SplitPlan) -> Dataset:
+    """Read the pairs in one language that the plan takes. They are the same ones in all languages."""
     with path.open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE))
-    splits = split_by_text([_all_texts(row) for row in rows], test=test, dev=dev, seed=SPLIT_SEED)
+    splits = split_by_text([_all_texts(row) for row in rows], [row["entailment_label"] for row in rows], split)
     read = [
-        _read_row(row, line=line, split=split, language=language)
-        for line, (row, split) in enumerate(zip(rows, splits, strict=True), start=2)
+        _read_row(row, line=line, split=own, language=language)
+        for line, (row, own) in enumerate(zip(rows, splits, strict=True), start=2)
+        if own is not None
     ]
     return Dataset(
         pairs=tuple(item for item in read if isinstance(item, Pair)),

@@ -18,8 +18,7 @@ An experiment names one file for each. This is `animals.toml`, a tiny one that c
 <!-- code: tests/usage/animals.toml -->
 ```toml
 name = "animals"
-answers = "nothing"     # the research question it gives evidence for: "RQ1" to "RQ4". "nothing": only a trial or a design choice
-depth = "short"         # how much evidence: "full" (5 seeds), "medium" (3 seeds) or "short" (only a hint)
+description = "Do features help on a handful of pairs about animals?"
 model = "tiny"          # model/tiny.toml
 tasks = "animals"       # tasks/animals.toml
 training = "short"      # training/short.toml
@@ -32,8 +31,7 @@ features = ["none", "default", "shuffled"]
 seed = [0, 1]
 ```
 
-- **`answers`** is the research question of the thesis that the experiment gives evidence for. `"nothing"` means that no claim rests on it, for example when it only helps to choose a setting.
-- **`depth`** is how much evidence it gives: `"full"`, `"medium"` or `"short"`. It is only a label for the table, and changes nothing about the runs. The number of seeds is set under `[sweep]`.
+- **`name`** identifies the experiment, and **`description`** says what it is for.
 - **`[override]`** changes a single setting of those files.
 - **`[sweep]`** gives one run for every combination: 3 kinds of features × 2 seeds = 6 runs. It can hold names of files, as here, or single settings, such as `training.margin`.
 
@@ -110,7 +108,17 @@ metric = "accuracy"
 data = "animals"
 language = "en"
 segments = "all"
+
+[named.entailment.split]
+kind = "random"         # or "stratified": every label keeps its share
+items = "all"           # or a number of pairs to take
+train = 50              # percent
+dev = 25
+test = 25
+seed = 0                # which pairs are taken, and where they go
 ```
+
+The split first takes a number of items, and then divides them by percentage. Texts that belong together stay together, so the parts can be slightly off. With `kind = "stratified"` every label keeps its share, and with `"random"` that is left to chance.
 
 **Training.** The first rule under `stop` that applies ends the run.
 
@@ -154,7 +162,7 @@ The file for SICK is in `experiments/`. This downloads the data, does all runs a
 uv run python -m caspr.experiments.run experiments/sick.toml
 ```
 
-You can break it off and start it again. Finished runs are skipped, and an unfinished one goes on from its last round. The runs are recorded in `runs/runs.db`.
+You can break it off and start it again. Finished runs are skipped, and an unfinished one goes on from its last round. The runs are recorded in `runs/runs.db`. Every run gets an ID that starts with the time, so runs sort from old to new. Its model is kept in `runs/models` under that ID.
 
 To see only the table, or to look at the runs in a browser:
 
@@ -189,7 +197,7 @@ run_all(
 )
 table = tables(experiment, tracker.finished(experiment.name))
 
-assert table.startswith("animals, short depth, 6 of 6 runs")
+assert table.startswith("animals, 6 of 6 runs")
 ```
 
 The table has one line for every combination, with the average score, the score of every seed, and two references that need no neural network. With pairs this few, the scores mean nothing.

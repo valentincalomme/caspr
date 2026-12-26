@@ -71,7 +71,7 @@ def load(settings: SentencePairSettings) -> Dataset:
     if settings.data != "sick":
         msg = f"there is no data with the name '{settings.data}', only 'sick'"
         raise ValueError(msg)
-    return read_sick(file("sick"), language=settings.language)
+    return read_sick(file("sick"), language=settings.language, split=settings.split)
 
 
 def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:

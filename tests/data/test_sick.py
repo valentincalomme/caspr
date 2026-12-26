@@ -1,6 +1,7 @@
 """Tests of reading SICK, on a few made-up lines in its format. The real file is checked separately."""
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,9 @@ import pytest
 from caspr.data.pairs import Dataset, Language, pair_examples
 from caspr.data.segments import SegmentInput
 from caspr.data.sick import read_sick
+from caspr.data.splits import SplitPlan
 
+PLAN = SplitPlan(kind="random", items="all", train=60, dev=20, test=20, seed=0)
 HEADER = "pair_ID sentence_A sentence_B entailment_label sentence_A_original sentence_B_original SemEval_set"
 ROWS = (
     ("1", "Een hond rent", "Een dier rent", "ENTAILMENT", "A dog runs ", "An animal runs", "TRAIN"),
@@ -23,7 +26,7 @@ def read(folder: Path, language: Language) -> Dataset:
     """Write the lines to a file, and read them."""
     path = folder / "sick.txt"
     path.write_text("\n".join("\t".join(row) for row in (HEADER.split(), *ROWS)), encoding="utf-8")
-    return read_sick(path, language=language, test=1, dev=1)
+    return read_sick(path, language=language, split=PLAN)
 
 
 @pytest.mark.spec("SICK-3")
@@ -84,15 +87,32 @@ def test_a_sentence_in_one_language_connects_pairs_in_all(tmp_path: Path) -> Non
     assert {pair.split for pair in read(tmp_path, "en").pairs} == {"train"}
 
 
+@pytest.mark.spec("SICK-6")
+def test_only_what_the_plan_takes_is_read(tmp_path: Path) -> None:
+    """The same lines in both languages. A line that isn't taken is not in the report either."""
+    path = tmp_path / "sick.txt"
+    read(tmp_path, "en")
+    plan = replace(PLAN, items=3)
+    english, dutch = read_sick(path, language="en", split=plan), read_sick(path, language="nl", split=plan)
+    taken = [
+        {pair.origin.item for pair in dataset.pairs} | {line.origin.item for line in dataset.dropped}
+        for dataset in (english, dutch)
+    ]
+    assert taken[0] == taken[1]
+    assert len(taken[0]) == 3
+
+
 @pytest.mark.spec("SICK-2", "SICK-5")
 @pytest.mark.skipif("CASPR_SICK" not in os.environ, reason="needs the real file, with its path in CASPR_SICK")
 def test_the_real_file_is_split_by_sentence() -> None:
     """No pair is lost, no sentence is in two splits, and the languages have the same items, splits and answers."""
-    english, dutch = (read_sick(Path(os.environ["CASPR_SICK"]), language=language) for language in ("en", "nl"))
+    english, dutch = (
+        read_sick(Path(os.environ["CASPR_SICK"]), language=language, split=PLAN) for language in ("en", "nl")
+    )
     for dataset in (english, dutch):
         assert not dataset.dropped
         parts = [dataset.split(name) for name in ("train", "dev", "test")]
-        assert [len(part) for part in parts] == [4442, 493, 4905]
+        assert [len(part) for part in parts] == [5907, 1965, 1968]
         sentences = [{text for pair in part for text in (pair.premise, pair.hypothesis)} for part in parts]
         assert sum(map(len, sentences)) == len(set.union(*sentences))
     assert [(p.origin.item, p.split, p.answer) for p in english.pairs] == [

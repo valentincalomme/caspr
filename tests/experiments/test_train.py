@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from caspr.data.pairs import Dataset, Language
+from caspr.data.splits import SplitPlan
 from caspr.experiments import speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
@@ -180,8 +181,8 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, datas
     """The file named in the manifest is the one that is read, in the language asked for."""
     asked: list[object] = []
 
-    def read(path: str, *, language: Language) -> Dataset:
-        asked.extend([path.rpartition("/")[2], language])
+    def read(path: str, *, language: Language, split: SplitPlan) -> Dataset:
+        asked.extend([path.rpartition("/")[2], language, split])
         return dataset
 
     monkeypatch.setattr(module, "fetch", lambda source, _: source.address)
@@ -190,7 +191,7 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, datas
     task = tiny.tasks.named["entailment"]
     assert isinstance(task, SentencePairSettings)
     assert module.load(replace(task, data="sick", language="nl")) is dataset
-    assert asked == ["SICK_NL.txt", "nl"]
+    assert asked == ["SICK_NL.txt", "nl", task.split]
     with pytest.raises(ValueError, match="no data with the name 'made up'"):
         module.load(task)
 

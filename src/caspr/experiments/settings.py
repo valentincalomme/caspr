@@ -16,6 +16,7 @@ from pydantic import Discriminator, Field, Tag, TypeAdapter, ValidationError
 from pydantic_core import ErrorDetails
 
 from caspr.data.pairs import Language
+from caspr.data.splits import SplitPlan
 
 AS_NEW, AS_SAVED = "as new", "as checkpoint"  # what Pydantic calls the two ways to give a part
 PARTS = ("features", "model", "tasks", "training")
@@ -129,6 +130,7 @@ class SentencePairSettings:
     data: str
     language: Language
     segments: Literal["all", "last"]
+    split: SplitPlan
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -276,8 +278,7 @@ class Experiment:
     """What a file is for, and its runs. Each run has one label for everything that is swept."""
 
     name: str
-    answers: Literal["RQ1", "RQ2", "RQ3", "RQ4", "nothing"]
-    depth: Literal["full", "medium", "short"]
+    description: str
     swept: tuple[str, ...]
     labels: tuple[tuple[str, ...], ...]
     runs: tuple[RunSettings, ...]
@@ -293,7 +294,7 @@ def read_experiment(path: Path) -> Experiment:
 
 
 def _experiment(own: dict[str, object], folder: Path) -> Experiment:
-    about: dict[str, object] = {name: own.pop(name) for name in ("name", "answers", "depth") if name in own}
+    about: dict[str, object] = {name: own.pop(name) for name in ("name", "description") if name in own}
     override = _table(own.pop("override", {}), "override")
     sweep = dict(_leaves(_table(own.pop("sweep", {}), "sweep")))
     for name, values in sweep.items():

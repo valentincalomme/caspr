@@ -16,7 +16,7 @@ from caspr.experiments.settings import LimitSettings, RunSettings, read_experime
 from caspr.experiments.train import TaskData, prepare, train
 
 SIZES = ((128, 4), (256, 4), (256, 8), (384, 8), (512, 12))
-FULL_RUN = 40 * 4442  # 40 rounds of the training pairs
+FULL_RUN = 40 * 5907  # 40 rounds of the training pairs
 
 
 def measure(

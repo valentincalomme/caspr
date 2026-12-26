@@ -1,7 +1,5 @@
-# Does a margin help on pairs that were not in training? Which difference counts as better is still to be decided.
 name = "margin"
-answers = "nothing"     # the research question it gives evidence for: "RQ1" to "RQ4". "nothing": only a trial or a design choice
-depth = "short"         # how much evidence: "full" (5 seeds), "medium" (3 seeds) or "short" (only a hint)
+description = "Does a margin help on pairs that were not in training? Which difference counts as better is still to be decided."
 features = "none"
 model = "small"
 tasks = "sick"

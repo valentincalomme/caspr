@@ -5,7 +5,7 @@
 from caspr.data.entailment import CONTRADICTION, ENTAILMENT, NEUTRAL
 from caspr.data.pairs import Dataset, Origin, Pair, pair_examples
 from caspr.data.segments import SegmentInput
-from caspr.data.splits import split_by_text
+from caspr.data.splits import SplitPlan, split_by_text
 ```
 
 These sentences are made up, and stand for whatever you have.
@@ -31,7 +31,9 @@ A `Pair` holds two sentences and the answer. Its `Origin` says where it comes fr
 def read_sentences() -> Dataset:
     """Turn the sentences into pairs, each with an origin and a split."""
     texts = [{premise, hypothesis} for premise, hypothesis, _ in SENTENCES]
-    splits = split_by_text(texts, test=2, dev=2, seed=0)
+    labels = [answer.value for _, _, answer in SENTENCES]
+    plan = SplitPlan(kind="random", items="all", train=50, dev=25, test=25, seed=0)
+    splits = split_by_text(texts, labels, plan)
     pairs = [
         Pair(
             origin=Origin(source="made up", item=str(line), line=line, language="en"),
@@ -41,11 +43,12 @@ def read_sentences() -> Dataset:
             answer=answer,
         )
         for line, ((premise, hypothesis, answer), split) in enumerate(zip(SENTENCES, splits, strict=True))
+        if split is not None  # not taken, if the plan asks for fewer items
     ]
     return Dataset(pairs=tuple(pairs), dropped=())
 ```
 
-`split_by_text` divides the pairs over training, development and test. Pairs that share a sentence stay together, so no sentence is in two splits.
+`split_by_text` divides the pairs over training, development and test, by the percentages of the plan. Pairs that share a sentence stay together, so no sentence is in two splits.
 
 <!-- code: tests/usage/test_experiments.py:splits -->
 ```python

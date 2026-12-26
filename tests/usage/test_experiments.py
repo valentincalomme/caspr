@@ -10,7 +10,7 @@ import pytest
 from caspr.data.entailment import CONTRADICTION, ENTAILMENT, NEUTRAL
 from caspr.data.pairs import Dataset, Origin, Pair, pair_examples
 from caspr.data.segments import SegmentInput
-from caspr.data.splits import split_by_text
+from caspr.data.splits import SplitPlan, split_by_text
 
 # --8<-- [end:data-imports]
 # --8<-- [start:run-imports]
@@ -41,7 +41,9 @@ SENTENCES = (
 def read_sentences() -> Dataset:
     """Turn the sentences into pairs, each with an origin and a split."""
     texts = [{premise, hypothesis} for premise, hypothesis, _ in SENTENCES]
-    splits = split_by_text(texts, test=2, dev=2, seed=0)
+    labels = [answer.value for _, _, answer in SENTENCES]
+    plan = SplitPlan(kind="random", items="all", train=50, dev=25, test=25, seed=0)
+    splits = split_by_text(texts, labels, plan)
     pairs = [
         Pair(
             origin=Origin(source="made up", item=str(line), line=line, language="en"),
@@ -51,6 +53,7 @@ def read_sentences() -> Dataset:
             answer=answer,
         )
         for line, ((premise, hypothesis, answer), split) in enumerate(zip(SENTENCES, splits, strict=True))
+        if split is not None  # not taken, if the plan asks for fewer items
     ]
     return Dataset(pairs=tuple(pairs), dropped=())
 
@@ -124,6 +127,6 @@ def test_do_all_runs(tmp_path: Path) -> None:
     )
     table = tables(experiment, tracker.finished(experiment.name))
 
-    assert table.startswith("animals, short depth, 6 of 6 runs")
+    assert table.startswith("animals, 6 of 6 runs")
     # --8<-- [end:run]
     assert all(f"\n| {kind} |" in table for kind in ("none", "default", "shuffled"))

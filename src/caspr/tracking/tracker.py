@@ -1,5 +1,6 @@
 """Keeps records of runs. This one keeps them in memory, for tests."""
 
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -7,15 +8,20 @@ from typing import Protocol
 
 @dataclass(frozen=True, kw_only=True)
 class Record:
-    """A finished run."""
+    """A finished run. Runs with the same fingerprint have the same settings, code and data."""
 
-    run: str
+    run_id: str
+    fingerprint: str
     facts: Mapping[str, str]
     scores: Mapping[str, float]
 
 
 class RunLog(Protocol):
     """Writes about one run."""
+
+    @property
+    def run_id(self) -> str:
+        """The ID that the run got when it first started. Sorted by ID, the oldest run comes first."""
 
     def score(self, name: str, value: float, *, number: int = 0) -> None:
         """Write a score, with the number of the round if it belongs to one."""
@@ -27,15 +33,21 @@ class RunLog(Protocol):
 class Tracker(Protocol):
     """Keeps the records of all experiments."""
 
-    def start(self, experiment: str, run: str, facts: Mapping[str, str]) -> RunLog:
+    def start(self, experiment: str, fingerprint: str, facts: Mapping[str, str]) -> RunLog:
         """Open a record, or go on with the open one of this run."""
 
     def finished(self, experiment: str) -> Sequence[Record]:
         """Return the finished runs of an experiment, the oldest first."""
 
 
+def new_run_id() -> str:
+    """Make an ID that starts with the time."""
+    return str(uuid.uuid7())
+
+
 @dataclass
 class _MemoryLog:
+    run_id: str
     facts: dict[str, str]
     scores: dict[str, float] = field(default_factory=dict)
     done: bool = False
@@ -55,16 +67,16 @@ class MemoryTracker:
         """Start without records."""
         self._logs: dict[tuple[str, str], _MemoryLog] = {}
 
-    def start(self, experiment: str, run: str, facts: Mapping[str, str]) -> RunLog:
+    def start(self, experiment: str, fingerprint: str, facts: Mapping[str, str]) -> RunLog:
         """Open a record, or go on with the open one of this run."""
-        log = self._logs.setdefault((experiment, run), _MemoryLog(facts={}))
+        log = self._logs.setdefault((experiment, fingerprint), _MemoryLog(run_id=new_run_id(), facts={}))
         log.facts = {**facts, **log.facts}
         return log
 
     def finished(self, experiment: str) -> Sequence[Record]:
         """Return the finished runs of an experiment, the oldest first."""
         return [
-            Record(run=run, facts=dict(log.facts), scores=dict(log.scores))
-            for (name, run), log in self._logs.items()
+            Record(run_id=log.run_id, fingerprint=fingerprint, facts=dict(log.facts), scores=dict(log.scores))
+            for (name, fingerprint), log in self._logs.items()
             if name == experiment and log.done
         ]

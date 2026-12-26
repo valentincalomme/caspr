@@ -1,4 +1,4 @@
-"""Finds out which code and data a run uses, and names the run after them."""
+"""Finds out which code and data a run uses, and makes a fingerprint of them."""
 
 import hashlib
 import json
@@ -44,8 +44,8 @@ def _flat(value: object, path: str) -> Iterator[tuple[str, str]]:
         yield path, (", ".join(value) or "none") if isinstance(value, tuple) else str(value)
 
 
-def run_name(settings: RunSettings, code: str) -> str:
-    """Give the same name to the same settings, code and data. What is only kept along the way doesn't count."""
+def fingerprint(settings: RunSettings, code: str) -> str:
+    """Give the same text for the same settings, code and data. What is only kept along the way doesn't count."""
     counts = {name: value for name, value in flat(settings).items() if not name.startswith(ALONG_THE_WAY)}
     # The files that CASPr comes with are part of the code. These are not
     paths = [file.path for file in (settings.features.files or {}).values()]

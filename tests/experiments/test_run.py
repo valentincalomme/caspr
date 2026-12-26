@@ -24,7 +24,7 @@ from caspr.experiments.settings import (
     parse,
 )
 from caspr.experiments.table import tables
-from caspr.experiments.version import Version, current_version, flat, run_name
+from caspr.experiments.version import Version, current_version, fingerprint, flat
 from caspr.tracking.tracker import MemoryTracker, RunLog, Tracker
 
 VERSION = Version(commit="c0", code="v1", trial=False)
@@ -36,9 +36,7 @@ def experiment(tiny: RunSettings, tiny_model: ModelSettings) -> Experiment:
     """Two sizes, with two seeds each."""
     runs = tuple(replace(tiny, seed=seed, model=replace(tiny_model, size=size)) for size in (16, 32) for seed in (0, 1))
     labels = tuple((str(size), str(seed)) for size in (16, 32) for seed in (0, 1))
-    return Experiment(
-        name="test", answers="nothing", depth="short", swept=("model.size", "seed"), labels=labels, runs=runs
-    )
+    return Experiment(name="test", description="a test", swept=("model.size", "seed"), labels=labels, runs=runs)
 
 
 class Runner:
@@ -80,11 +78,11 @@ def test_finished_runs_are_skipped(experiment: Experiment, runner: Runner) -> No
     """A new seed is done, and the four that were finished are not. New code does everything again."""
     assert sum(line.endswith("starts") for line in runner(experiment)) == 4
     longer = replace(experiment, runs=(*experiment.runs, replace(experiment.runs[0], seed=2)))
-    assert sum(line.endswith("already finished") for line in runner(longer)) == 4
+    assert sum("already finished, as " in line for line in runner(longer)) == 4
     assert sum(line.endswith("starts") for line in runner(experiment, replace(VERSION, code="v2"))) == 4
 
 
-@pytest.mark.spec("RUN-3", "RUN-5", "RUN-6")
+@pytest.mark.spec("RUN-3", "RUN-5", "RUN-6", "CONFIG-18")
 def test_everything_about_a_run_is_recorded(experiment: Experiment, runner: Runner) -> None:
     """Enough to repeat it, and to say what came out."""
     words = FewWordSettings(kind="few words", metric="accuracy", relation="is a")
@@ -94,8 +92,9 @@ def test_everything_about_a_run_is_recorded(experiment: Experiment, runner: Runn
     (record,) = runner.tracker.finished("test")
     assert flat(first).items() <= record.facts.items()
     assert record.facts["training.stop.learned.kind"] == "nothing left to learn"
-    expected = {"commit", "code", "trial", "machine", "answers", "depth", "stopped for", "steps", "hours"}
+    expected = {"commit", "code", "trial", "machine", "description", "stopped for", "steps", "hours"}
     assert expected <= set(record.facts)
+    assert record.facts["description"] == "a test"
     kinds = ("training", "development", "test")
     assert set(record.scores) == {
         *(f"{task}/{kind}" for task in ("entailment", "is a") for kind in kinds),
@@ -103,7 +102,7 @@ def test_everything_about_a_run_is_recorded(experiment: Experiment, runner: Runn
         "entailment/word overlap",
     }
     assert "test 36" in record.facts["data is a"]
-    written = (runner.folder / "models" / f"{record.run}.toml").read_text(encoding="utf-8")
+    written = (runner.folder / "models" / f"{record.run_id}.toml").read_text(encoding="utf-8")
     assert parse(RunSettings, tomllib.loads(written)) == first
 
 
@@ -134,7 +133,7 @@ def test_the_trained_model_is_kept(
     """Loaded again, it gets the score on the test pairs that was recorded."""
     runner(replace(experiment, runs=experiment.runs[:1]), version)
     (record,) = runner.tracker.finished("test")
-    predictor = load_model(tmp_path / "models" / f"{record.run}.pt")
+    predictor = load_model(tmp_path / "models" / f"{record.run_id}.pt")
     test = pair_examples(dataset.split("test"), build=SegmentInput())
     given = [prediction.answer for prediction in predictor.predict_all([example.request for example in test])]
     assert accuracy(given, [example.answer for example in test]) == record.scores["entailment/test"]
@@ -153,7 +152,7 @@ def test_trials_are_recorded_but_do_not_count(experiment: Experiment, runner: Ru
 
 def record(tracker: Tracker, settings: RunSettings, *, code: str, test: float) -> None:
     """Record a made-up result."""
-    log: RunLog = tracker.start("test", run_name(settings, code), {**flat(settings), "code": code})
+    log: RunLog = tracker.start("test", fingerprint(settings, code), {**flat(settings), "code": code})
     for name, score in {"test": test, "most common answer": 50, "word overlap": 70}.items():
         log.score(f"entailment/{name}", score)
     log.finish({})
@@ -167,14 +166,14 @@ def test_a_table_is_exactly_this(experiment: Experiment) -> None:
     record(tracker, experiment.runs[0], code="v2", test=80)
     record(tracker, replace(experiment.runs[0], seed=9), code="v1", test=99)
     assert tables(experiment, tracker.finished("test")).splitlines() == [
-        "test, short depth, 4 of 4 runs, code v1",
+        "test, 4 of 4 runs, code v1",
         "",
         "| model.size | entailment/test | every seed | entailment/most common answer | entailment/word overlap |",
         "| --- | --- | --- | --- | --- |",
         "| 16 | 60.5 | 0: 60.0, 1: 61.0 | 50.0 | 70.0 |",
         "| 32 | 72.0 | 0: 70.0, 1: 74.0 | 50.0 | 70.0 |",
         "",
-        "test, short depth, 1 of 4 runs, code v2",
+        "test, 1 of 4 runs, code v2",
         "",
         "| model.size | entailment/test | every seed | entailment/most common answer | entailment/word overlap |",
         "| --- | --- | --- | --- | --- |",
@@ -188,8 +187,7 @@ def test_every_task_has_its_own_columns(tiny: RunSettings) -> None:
     both = replace(tiny, tasks=replace(tiny.tasks, named={**tiny.tasks.named, "is a": words}))
     experiment = Experiment(
         name="test",
-        answers="nothing",
-        depth="short",
+        description="a test",
         swept=("tasks",),
         labels=(("sick",), ("both",)),
         runs=(tiny, both),
@@ -197,7 +195,7 @@ def test_every_task_has_its_own_columns(tiny: RunSettings) -> None:
     tracker = MemoryTracker()
     for settings in experiment.runs:
         record(tracker, settings, code="v1", test=60)
-    tracker.start("test", run_name(both, "v1"), {}).score("is a/test", 90)
+    tracker.start("test", fingerprint(both, "v1"), {}).score("is a/test", 90)
     lines = tables(experiment, tracker.finished("test")).splitlines()
     assert lines[2].endswith("| entailment/word overlap | is a/test | every seed |")
     assert lines[4:] == [
@@ -211,9 +209,9 @@ def test_what_is_kept_along_the_way_does_not_make_another_run(tiny: RunSettings)
     """Measuring more often doesn't repeat what is finished. Another margin does."""
     often = replace(tiny.training, metrics=EverySettings(every=7), checkpoints=EverySettings(every=7))
     other = replace(tiny.training, margin=0.5)
-    name = run_name(tiny, "v1")
-    assert run_name(replace(tiny, training=often), "v1") == name
-    assert run_name(replace(tiny, training=other), "v1") != name
+    name = fingerprint(tiny, "v1")
+    assert fingerprint(replace(tiny, training=often), "v1") == name
+    assert fingerprint(replace(tiny, training=other), "v1") != name
 
 
 @pytest.mark.spec("RUN-1")
@@ -222,9 +220,9 @@ def test_another_text_in_a_file_with_features_makes_another_run(tiny: RunSetting
     path = tmp_path / "own.toml"
     settings = replace(tiny, features=replace(tiny.features, files={"own": FileSettings(path=str(path))}))
     path.write_text('"fruit:apple" = ["color:red"]', encoding="utf-8")
-    before = run_name(settings, "v1")
+    before = fingerprint(settings, "v1")
     path.write_text('"fruit:apple" = ["color:green"]', encoding="utf-8")
-    assert run_name(settings, "v1") != before
+    assert fingerprint(settings, "v1") != before
 
 
 @pytest.mark.spec("RUN-4")

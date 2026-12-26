@@ -21,7 +21,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private). The merge on it is the earlier one, until it is published again |
 
 ## The first real result
-On SICK, a neural network is not needed to get 74.5%: counting shared words and negations is enough. Always guessing the most common label gets 56.5%. **The bar is 74.5%.** Our model got 60.3% after 12 rounds without a graphics card, which is too short to say where it ends. These numbers are on our own split, in which no sentence is in both training and test. Details in `docs/experiments.md`, section 4.
+On SICK, a neural network is not needed to get 74.8%: counting shared words and negations is enough. Always guessing the most common label gets 54.8%. **The bar is 74.8%.** That is with 60, 20 and 20 percent for training, development and test, a split in which no sentence is in both training and test. On an earlier split of the same kind, with half of the pairs in the test, our model got 60.3% after 12 rounds without a graphics card. That is too short to say where it ends. Details in `docs/experiments.md`, section 4.
 
 ## What comes next
 
@@ -32,7 +32,7 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
 3. **Write Section 4.** It can start now.
 
-Getting clearly above 74.5% with word pairs, and then with WordNet, is now in milestones 4 and 5.
+Getting clearly above 74.8% with word pairs, and then with WordNet, is now in milestones 4 and 5.
 
 ## Open questions
 
@@ -58,6 +58,7 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Which meaning does a noun with several get? | Built with the most common one, and leaving such nouns out as the other setting. `specs/data/lexicon.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
+| How do we vary the amount of training data without changing the test? | Fewer items also shrink the test. Proposal: a setting for how much of the training part is used. `specs/data/splits.md` | Experiment A |
 | How is a checkpoint named? | Built with a path. `specs/experiments/configuration.md` | Experiment C |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Which real data is quick enough to compare versions of a part? | SICK needs a graphics card. Word pairs may do for a first look. `docs/implementation.md`, 8.12 | Every design decision |

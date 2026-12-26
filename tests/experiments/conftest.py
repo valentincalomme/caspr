@@ -3,7 +3,7 @@
 import pytest
 
 from caspr.data.pairs import Dataset, Origin, Pair
-from caspr.data.splits import Split
+from caspr.data.splits import Split, SplitPlan
 from caspr.data.ten_pairs import PAIRS
 from caspr.experiments.settings import (
     AttentionSettings,
@@ -72,7 +72,12 @@ def tiny(tiny_features: FeatureSettings, tiny_model: ModelSettings) -> RunSettin
             sampler=EverythingSettings(kind="everything"),
             named={
                 "entailment": SentencePairSettings(
-                    kind="sentence pairs", metric="accuracy", data="made up", language="en", segments="all"
+                    kind="sentence pairs",
+                    metric="accuracy",
+                    data="made up",
+                    language="en",
+                    segments="all",
+                    split=SplitPlan(kind="random", items="all", train=60, dev=20, test=20, seed=0),
                 )
             },
         ),

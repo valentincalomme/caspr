@@ -7,3 +7,11 @@ metric = "accuracy"
 data = "animals"
 language = "en"
 segments = "all"
+
+[named.entailment.split]
+kind = "random"         # or "stratified": every label keeps its share
+items = "all"           # or a number of pairs to take
+train = 50              # percent
+dev = 25
+test = 25
+seed = 0                # which pairs are taken, and where they go

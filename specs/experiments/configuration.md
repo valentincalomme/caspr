@@ -1,6 +1,6 @@
 ---
 id: CONFIG
-built: no
+built: yes
 code: src/caspr/experiments/settings.py
 thesis: none
 needed for: all
@@ -23,6 +23,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 - **CONFIG-6** `[override]` changes single settings of those files, and can add what was left out, such as another task. A setting that doesn't exist is an error.
 - **CONFIG-7** `[sweep]` gives one run for every combination of its lists, always in the same order. A list can hold single settings or names of files.
 - **CONFIG-8** What is swept can't be given in the same file as well, also not in `[override]`.
+- **CONFIG-18** An experiment has a name and a description. The description says what it is for, and is recorded with every run.
 
 **Features**
 - **CONFIG-9** Features have their own size. The model has another one, and neither depends on the other.
@@ -30,11 +31,11 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 - **CONFIG-11** Dropped. A limit on new values comes when an experiment needs it (Valentin, 26 December).
 
 **Starting from something trained**
-- **CONFIG-12** Features and model can each start from a checkpoint. Then nothing that is already fixed by it can be given, such as sizes, and that is an error.
+- **CONFIG-12** Features and model can each start from a checkpoint. What it fixes, such as sizes, can't be given as well. Files with features and the number of levels can, because they are data. Without them, those of the checkpoint are used.
 - **CONFIG-13** Features from a checkpoint can be used with a new model of any size.
-- **CONFIG-14** A model from a checkpoint only fits the features it was trained with, or a later version of them. Other features are an error.
-- **CONFIG-15** A part that is frozen has the same weights after training as before. That holds for the features, the encoder, the reader and the layers in between.
-- **CONFIG-16** Features can be frozen apart from new values: what was known stays the same, and what is new learns.
+- **CONFIG-14** A model from a checkpoint only fits the features from the same checkpoint. Others are an error.
+- **CONFIG-15** A part from a checkpoint can be frozen, and then has the same weights after training as before. That holds for the features, the connector, the encoder, the reader and the projector.
+- **CONFIG-16** Features can be frozen apart from new values: what was known stays the same, and what is new learns. Only what is unknown under a key still moves, because it is the average of all known values.
 
 **Records**
 - **CONFIG-17** How often to log, measure and save doesn't change which run it is. A finished run isn't done again because of it.
@@ -45,5 +46,5 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 
 ## Open questions
 - How is a checkpoint named: by a path, or by the name of an experiment and a seed? A path is simpler. A name can be found again on another machine.
-- The amount of training data is not a setting yet. It comes with experiment A, together with the choice of which pairs are left out.
+- The amount of training data with the same test: see `specs/data/splits.md`.
 - "Doesn't change which run it is" also holds for how often a run is measured. That is right as long as no rule for stopping looks at those scores.

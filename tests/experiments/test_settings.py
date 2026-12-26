@@ -30,7 +30,7 @@ from caspr.experiments.settings import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-HEAD = 'name = "test"\nanswers = "nothing"\ndepth = "short"\n'
+HEAD = 'name = "test"\ndescription = "a test"\n'
 FILES = 'features = "none"\nmodel = "small"\ntasks = "sick"\ntraining = "until_learned"\n'
 
 

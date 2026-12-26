@@ -4,7 +4,7 @@
 
 It can be broken off and started again: finished runs are skipped, and an unfinished one goes on where it was.
 
-The trained models are kept in runs/models, by the name of the run, next to all settings of that run.
+The trained models are kept in runs/models, by the ID of the run, next to all settings of that run.
 
 Spec: specs/experiments/run.md
 """
@@ -19,7 +19,7 @@ from caspr.experiments.saved import save_model
 from caspr.experiments.settings import Experiment, RunSettings, read_experiment, to_toml
 from caspr.experiments.table import records_of, tables
 from caspr.experiments.train import Read, TaskData, load, prepare, train
-from caspr.experiments.version import Version, current_version, flat, run_name
+from caspr.experiments.version import Version, current_version, fingerprint, flat
 from caspr.tracking.tracker import Tracker
 
 RUNS = Path("runs")
@@ -35,16 +35,17 @@ def run_all(  # noqa: PLR0913, everything that a test replaces
     show: Callable[[str], None] = print,
 ) -> None:
     """Do every run that isn't finished yet."""
-    finished = {record.run for record in tracker.finished(experiment.name)}
+    finished = {record.fingerprint: record.run_id for record in tracker.finished(experiment.name)}
     for number, settings in enumerate(experiment.runs, start=1):
-        name = f"trial-{uuid.uuid4().hex[:12]}" if version.trial else run_name(settings, version.code)
-        title = f"run {number} of {len(experiment.runs)}, {name}"
-        if name in finished:
-            show(f"{title}: already finished")
+        # Two trials are never the same run, because nobody knows what was changed in between
+        same = f"trial-{uuid.uuid4().hex}" if version.trial else fingerprint(settings, version.code)
+        title = f"run {number} of {len(experiment.runs)}"
+        if same in finished:
+            show(f"{title}: already finished, as {finished[same]}")
             continue
         show(f"{title}: starts")
         tasks = prepare(settings, read=read)
-        _run(experiment, settings, tasks, name=name, version=version, tracker=tracker, folder=folder, show=show)
+        _run(experiment, settings, tasks, same=same, version=version, tracker=tracker, folder=folder, show=show)
 
 
 def _run(  # noqa: PLR0913, only called by the function above
@@ -52,22 +53,23 @@ def _run(  # noqa: PLR0913, only called by the function above
     settings: RunSettings,
     tasks: Mapping[str, TaskData],
     *,
-    name: str,
+    same: str,
     version: Version,
     tracker: Tracker,
     folder: Path,
     show: Callable[[str], None],
 ) -> None:
-    about: dict[str, str] = {"answers": experiment.answers, "depth": experiment.depth}
+    about: dict[str, str] = {"description": experiment.description}
     about |= {f"data {task}": data.report for task, data in tasks.items()}
-    log = tracker.start(experiment.name, name, {**flat(settings), **version.facts(), **about})
+    log = tracker.start(experiment.name, same, {**flat(settings), **version.facts(), **about})
+    show(f"  its ID is {log.run_id}")
 
     def look(number: int, scores: Mapping[str, float]) -> None:
         for kind, score in scores.items():
             log.score(kind, score, number=number)
         show(f"  round {number}: {_written(scores)}")
 
-    checkpoint, kept = folder / "unfinished" / f"{name}.ckpt", folder / "models" / f"{name}.pt"
+    checkpoint, kept = folder / "unfinished" / f"{same}.ckpt", folder / "models" / f"{log.run_id}.pt"
     trained = train(tasks, settings, look=look, checkpoint=checkpoint)
     tested = {f"{task}/test": trained.score(data, "test") for task, data in tasks.items()}
     references = {f"{task}/{kind}": score for task, data in tasks.items() for kind, score in data.references.items()}
