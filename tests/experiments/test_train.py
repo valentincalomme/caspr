@@ -220,7 +220,6 @@ def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings
         **changes,
         "hidden": on_data("hidden character", share=0.1),
         "space": on_data("missing space"),
-        "halves": on_data("same text"),
         "is a": IS_A,
     }
     unused = {"unused": replace(tiny.tasks.data["pairs"], source="nowhere")}
@@ -242,7 +241,7 @@ def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings
 
 @pytest.mark.spec("TASKS-2", "ITEMS-2")
 def test_no_task_sees_a_text_of_another_split(dataset: Dataset, tiny: RunSettings) -> None:
-    """Also not in random words, or as the other half. Every split has its own letters here."""
+    """Also not in random words. Every split has its own letters here."""
     letters: dict[Split, str] = {"train": "abc", "dev": "klm", "test": "xyz"}
     text = Token(segment="text")
     splits = {
@@ -256,7 +255,6 @@ def test_no_task_sees_a_text_of_another_split(dataset: Dataset, tiny: RunSetting
         **{change: on_data("changed or not", change=change) for change in CHANGES},
         "hidden": on_data("hidden character", share=0.1),
         "space": on_data("missing space"),
-        "halves": on_data("same text"),
     }
     settings = replace(tiny, tasks=replace(tiny.tasks, named=named))
     for name, task in prepare(settings, read=lambda _: Dataset(splits=splits)).items():

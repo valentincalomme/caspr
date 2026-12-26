@@ -150,7 +150,7 @@ On the trained model from C, including its new language or task. No weights chan
 
 **Split of roles**
 - **Headline tasks** carry the results: NLI, then short translation.
-- **Self-supervised tasks** need no labels, only texts (list by Valentin, 26 December): hidden characters, and saying whether characters or words were shuffled, reversed, random, mistyped or dropped, where spaces are missing, and whether two halves belong together. `specs/data/tasks.md`. Whether they reduce the data that other tasks need is a question for B.
+- **Self-supervised tasks** need no labels, only texts (list by Valentin, 26 December): hidden characters, and saying whether characters or words were shuffled, reversed, random, mistyped or dropped, and where spaces are missing. `specs/data/tasks.md`. Whether they reduce the data that other tasks need is a question for B.
 - **Signal tasks** are cheap and simple: relations between words (translation, synonym, same kind, is a), word categories, part of speech, language, slots. They are not results in themselves. The question is whether they reduce the data the headline tasks need.
 
 ### NLI (main task)

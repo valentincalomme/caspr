@@ -551,7 +551,7 @@ Specs: `specs/data/items.md` and `specs/data/tasks.md`.
 - **SICK is a task like any other.** The design has to work for all tasks, supervised and self-supervised.
 - **Every task yields the same type of example,** which goes into CASPr in the same way.
 - **The split is made on the data.** An item is for training, development or test, whatever tasks use it.
-- **Self-supervised tasks:** hidden characters, shuffled or reversed characters and words, missing spaces, random texts, typos, halves of a text and dropped words.
+- **Self-supervised tasks:** hidden characters, shuffled or reversed characters and words, missing spaces, random texts, typos and dropped words. One about two halves of a text was removed, because it often has no right answer (Valentin, 26 December).
 
 **How it works, from source to model:**
 
@@ -590,7 +590,7 @@ share = 0.15
 metric = "accuracy"
 ```
 
-**Checked on made-up data:** one model learns thirteen of these tasks together (design check 8.22), and the library can produce text (8.21).
+**Checked on made-up data:** one model learned thirteen tasks together, the removed one included (design check 8.22), and the library can produce text (8.21).
 
 **Not built yet**
 - **A second source.** Only SICK can be read, next to the word pairs.

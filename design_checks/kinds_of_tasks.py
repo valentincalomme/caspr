@@ -27,7 +27,7 @@ if __name__ == "__main__":
     seed, rounds, count = map(int, sys.argv[1:4]); torch.set_num_threads(1); start = time.time()
     run = read_experiment(Path(__file__).parents[1] / "experiments" / "sick.toml").runs[0]
     one = lambda kind, **own: TypeAdapter(OneTask).validate_python({"kind": kind, "data": "made_up", "metric": "accuracy", **own})
-    named = {"activity": one("label", field="activity"), **{change: one("changed or not", change=change) for change in CHANGES}, "hidden character": one("hidden character", share=.1), "missing space": one("missing space"), "same text": one("same text")}
+    named = {"activity": one("label", field="activity"), **{change: one("changed or not", change=change) for change in CHANGES}, "hidden character": one("hidden character", share=.1), "missing space": one("missing space")}
     data = {"made_up": DataSettings(source="made up", language="en", split=SplitPlan(train=60, dev=10, test=30, seed=0))}
     model = replace(run.model, size=64, dropout=0.0, encoder=replace(run.model.encoder, layers=2), reader=replace(run.model.reader, layers=1))
     run = replace(run, seed=seed, features=replace(run.features, size=64), model=model, tasks=TaskSettings(sampler=EverythingSettings(kind="everything"), data=data, named=named), training=replace(run.training, rounds=rounds, learning_rate=2e-3, metrics=replace(run.training.metrics, every=rounds)))

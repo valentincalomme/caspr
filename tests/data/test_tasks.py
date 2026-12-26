@@ -10,7 +10,7 @@ from caspr.core.requests import Example, Request
 from caspr.core.tokens import Token
 from caspr.data.items import Item, Label, Origin
 from caspr.data.segments import Segment, SegmentInput
-from caspr.data.self_supervised import CHANGES, HIDDEN, ChangedOrNot, Draw, HiddenCharacter, MissingSpace, SameText
+from caspr.data.self_supervised import CHANGES, HIDDEN, ChangedOrNot, Draw, HiddenCharacter, MissingSpace
 from caspr.data.tasks import END, NO, YES, AskLabel, Produce, RenewedExamples, Task, make_examples
 
 ORIGIN = Origin(source="made up", item="1", line=1, language="en")
@@ -21,7 +21,6 @@ SELF_SUPERVISED: dict[str, Task] = {
     **{name: ChangedOrNot(task=TASK, change=change) for name, change in CHANGES.items()},
     "hidden": HiddenCharacter(task=TASK, candidates=LETTERS, share=0.2),
     "space": MissingSpace(task=TASK),
-    "halves": SameText(task=TASK),
 }
 
 
@@ -180,18 +179,6 @@ def test_missing_spaces_are_asked_about() -> None:
     assert sum(example.answer == NO for example in made) == 2
     assert len(make(SELF_SUPERVISED["space"], ["a b c"])) == 2
     assert make(SELF_SUPERVISED["space"], ["hello"]) == []
-
-
-@pytest.mark.spec("TASKS-10")
-def test_halves_of_one_text_or_of_two() -> None:
-    """The first half is always the start of a text. A single word has no halves."""
-    texts = [f"start{number} end{number}" for number in range(40)]
-    made = make(SELF_SUPERVISED["halves"], texts)
-    for example in made:
-        first, second = shown(example).removeprefix("start").split("end")
-        assert (first == second) == (example.answer == YES)
-    assert 10 < sum(example.answer == YES for example in made) < 30
-    assert [example.answer for example in make(SELF_SUPERVISED["halves"], ["hello", "one text"])] == [YES]
 
 
 @pytest.mark.spec("TASKS-3", "TASKS-11")

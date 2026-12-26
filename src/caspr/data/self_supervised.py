@@ -15,7 +15,6 @@ from caspr.data.segments import Segment, SegmentInput
 from caspr.data.tasks import NO, YES, ask
 
 TEXT = Token(segment="text")
-FIRST_HALF, SECOND_HALF = Token(segment="first_half"), Token(segment="second_half")
 HIDDEN = Token(placeholder="character")
 
 TRIES = 20  # a change can by chance leave a text as it is, such as when shuffling "no no yes"
@@ -107,29 +106,6 @@ class MissingSpace:
         return [ask(joined, self.task, place, place + 1, (YES, NO), YES if place in ends else NO) for place in chosen]
 
 
-@dataclass(frozen=True, kw_only=True)
-class SameText:
-    """Are these two halves of one text? Half of the time, the second one is of another text."""
-
-    task: Token
-
-    varies: ClassVar[bool] = True
-
-    def usable(self, items: Sequence[Item], /) -> list[Item]:
-        """Leave out texts of one word."""
-        return usable_texts(items, _has_words)
-
-    def examples(self, item: Item, others: Sequence[Item], /, *, rng: random.Random) -> list[Example]:
-        """Split the text between two words, at random."""
-        first, second = _halves(_text(item), rng)
-        shown = second
-        if rng.random() < 1 / 2:
-            drawn = (_halves(_text(rng.choice(others)), rng) for _ in range(TRIES))
-            shown = next((half for start, half in drawn if half != second and start != first), second)
-        text = SegmentInput()([Segment(token=FIRST_HALF, text=first), Segment(token=SECOND_HALF, text=shown)])
-        return [ask(text, self.task, 0, text.length, (YES, NO), YES if shown == second else NO)]
-
-
 def shuffle_characters(text: str, _: Draw, rng: random.Random) -> str:
     """Put all characters in another order, spaces included."""
     return "".join(rng.sample(text, k=len(text)))
@@ -204,9 +180,3 @@ def _text(item: Item) -> str:
 
 def _has_words(text: str) -> bool:
     return len(text.split()) > 1
-
-
-def _halves(text: str, rng: random.Random) -> tuple[str, str]:
-    words = text.split()
-    place = rng.randrange(1, len(words))
-    return " ".join(words[:place]), " ".join(words[place:])

@@ -200,13 +200,6 @@ class MissingSpaceSettings(OnData):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SameTextSettings(OnData):
-    """Self-supervised: whether these are the two halves of one text."""
-
-    kind: Literal["same text"]
-
-
-@dataclass(frozen=True, kw_only=True)
 class FewWordSettings:
     """One relation between nine made-up concepts, to try things out."""
 
@@ -256,13 +249,12 @@ class AdaptiveSettings:
     minimum_share: float
 
 
-type TaskOnData = LabelSettings | ChangedSettings | HiddenCharacterSettings | MissingSpaceSettings | SameTextSettings
+type TaskOnData = LabelSettings | ChangedSettings | HiddenCharacterSettings | MissingSpaceSettings
 type OneTask = Annotated[
     LabelSettings
     | ChangedSettings
     | HiddenCharacterSettings
     | MissingSpaceSettings
-    | SameTextSettings
     | FewWordSettings
     | RealWordSettings,
     Field(discriminator="kind"),
