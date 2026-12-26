@@ -18,7 +18,7 @@ from caspr.data.mix import MixedTasks
 from caspr.data.rounds import RoundsByLength
 from caspr.data.samplers import AdaptiveSampler, Rounds, Sampler, SizeSampler, TaskExamples, UniformSampler
 from caspr.data.segments import LastSegmentInput, SegmentInput
-from caspr.data.self_supervised import CHANGES, ChangedOrNot, HiddenCharacter, MissingSpace, SameText, different_texts
+from caspr.data.self_supervised import CHANGES, ChangedOrNot, HiddenCharacter, MissingSpace, SameText
 from caspr.data.splits import split_by_name
 from caspr.data.tasks import AskLabel, Task
 from caspr.data.word_pairs import KIND_OF, SAME_KIND, TRANSLATION, Lexicon, PairExamples, PairMaker
@@ -66,7 +66,7 @@ def build_task(settings: TaskOnData, data: Dataset) -> Task:
             name = settings.change.replace(" ", "_")
             return ChangedOrNot(task=Token(task=name), change=CHANGES[settings.change])
         case HiddenCharacterSettings():
-            seen = sorted({character for text in different_texts(data.items()) for character in text})
+            seen = sorted({one for item in data.items() for segment in item.segments for one in segment.text})
             candidates = tuple(Token(character=character) for character in seen)
             return HiddenCharacter(task=Token(task="hidden_character"), candidates=candidates, share=settings.share)
         case MissingSpaceSettings():

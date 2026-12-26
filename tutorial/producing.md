@@ -3,13 +3,12 @@
 <!-- code: tests/usage/test_producing.py:imports -->
 ```python
 from collections.abc import Sequence
-from random import Random
 
 from caspr.core.requests import Request
 from caspr.core.tokens import Token
 from caspr.data.items import Item, Origin
 from caspr.data.segments import Segment, SegmentInput
-from caspr.data.tasks import END, Produce
+from caspr.data.tasks import END, Produce, make_examples
 from caspr.experiments.first_prediction import learn_by_heart
 ```
 
@@ -36,7 +35,7 @@ Each item becomes one example per character. The task stands right behind the te
 
 <!-- code: tests/usage/test_producing.py:examples -->
 ```python
-examples = write_plural.examples(items, rng=Random(0))  # noqa: S311, not about secrets
+examples = make_examples(write_plural, items, seed="0")
 
 assert [example.answer.value for example in examples[:5]] == ["d", "o", "g", "s", "end"]
 assert examples[4].answer == END

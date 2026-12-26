@@ -1,8 +1,10 @@
 """Prepares the tasks of a run, and trains one model on them, as the settings say."""
 
-import random
+from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import cache
+from itertools import accumulate
 from pathlib import Path
 
 from caspr.core.requests import Example
@@ -11,6 +13,7 @@ from caspr.data.features import Declare
 from caspr.data.items import Dataset, Item, take
 from caspr.data.sick import read_sick
 from caspr.data.sources import fetch, read_manifest
+from caspr.data.tasks import RenewedExamples, make_examples
 from caspr.evaluation.scores import NEGATIONS, MostCommonAnswer, WordOverlap, accuracy
 from caspr.experiments.build import (
     RELATIONS,
@@ -40,6 +43,7 @@ DATA = Path("data")
 METRICS = {"accuracy": accuracy}
 LEARNING: Mapping[str, Symbols] = {"no": "all", "known": "new", "all": "none"}  # which symbols, by what is frozen
 
+type InRound = Callable[[int], Callable[[int], Example]]  # from a round to what gives the example at a position
 type Look = Callable[[int, Mapping[str, float]], None]
 type Read = Callable[[DataSettings], Dataset]
 
@@ -52,6 +56,7 @@ class TaskData:
     metric: Callable[[Sequence[Token], Sequence[Token]], float]
     report: str
     references: Mapping[str, float]  # scores on the test examples of what needs no neural network
+    in_round: InRound | None = None  # for a task that varies: other training examples in every round
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -109,11 +114,15 @@ def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
             made = word_pairs[name]
             tasks[name] = _task_data(made.splits, task.metric, made.report(), hidden)
         else:
-            tasks[name] = _on_data(name, task, data[task.data], described[task.data], declare)
+            tasks[name] = _on_data(
+                name, task, data[task.data], described=described[task.data], declare=declare, seed=settings.seed
+            )
     return tasks
 
 
-def _on_data(name: str, task: TaskOnData, data: Dataset, described: DataSettings, declare: Declare) -> TaskData:
+def _on_data(  # noqa: PLR0913, only called by the function above
+    name: str, task: TaskOnData, data: Dataset, *, described: DataSettings, declare: Declare, seed: int
+) -> TaskData:
     """Make the examples of one task. Which items it may train on follows from the data only."""
     maker, plan = build_task(task, data), described.split
     used: dict[str, Sequence[Item]] = {}
@@ -123,13 +132,17 @@ def _on_data(name: str, task: TaskOnData, data: Dataset, described: DataSettings
             msg = f"the task '{name}' asks for {count} items in {split}, and there are only {len(items)}"
             raise ValueError(msg)
         used[split] = items if count == "all" else take(items, count, plan=plan)
-    rng = {split: random.Random(f"{plan.seed}, {name}, {split}") for split in used}  # noqa: S311, not about secrets
-    splits = {split: maker.examples(items, rng=rng[split]) for split, items in used.items()}
+    # What is scored is the same for every seed of the run. What is trained on differs, as the start of the model does
+    seeds = {split: f"{seed if split == 'train' else plan.seed}, {name}, {split}" for split in used}
+    splits = {split: make_examples(maker, items, seed=seeds[split]) for split, items in used.items()}
     for split in ("train", "test"):
         if not splits[split]:
             msg = f"the task '{name}' has no examples in {split}"
             raise ValueError(msg)
     made = _task_data(splits, task.metric, data.report(), declare)
+    if maker.varies:
+        renewed = RenewedExamples(maker, used["train"], seed=seeds["train"])
+        made = replace(made, in_round=lambda number: _declared(renewed.in_round(number), declare))
     if isinstance(task, LabelSettings) and "word overlap" in task.references:
         known, test = ([_labeled(item, task.field) for item in used[split]] for split in ("train", "test"))
         overlap = WordOverlap.learn(
@@ -162,6 +175,29 @@ def _task_data(splits: Mapping[str, Sequence[Example]], metric: MetricName, repo
     )
 
 
+def _declared(example: Callable[[int], Example], declare: Declare) -> Callable[[int], Example]:
+    return cache(lambda position: declare.example(example(position)))  # asked for more than once in a step
+
+
+def _joined(tasks: Mapping[str, TaskData]) -> InRound | None:
+    """Put the examples of all tasks in one list, those that vary and those that don't."""
+    if all(task.in_round is None for task in tasks.values()):
+        return None
+    lists = [(task.splits.get("train", ()), task.in_round) for task in tasks.values()]
+    starts = list(accumulate((len(own) for own, _ in lists), initial=0))
+
+    def in_round(number: int) -> Callable[[int], Example]:
+        ways = [own.__getitem__ if renewed is None else renewed(number) for own, renewed in lists]
+
+        def example(position: int) -> Example:
+            task = bisect_right(starts, position) - 1
+            return ways[task](position - starts[task])
+
+        return example
+
+    return in_round
+
+
 def _labeled(item: Item, field: str) -> tuple[tuple[str, str], Token]:
     first, second = item.segments
     (label,) = item.about(field)
@@ -192,6 +228,7 @@ def train(
     outcome = Training(
         model=predictor.model,
         examples=[example for own in examples.values() for example in own],
+        in_round=_joined(tasks),
         vocabulary=predictor.vocabulary,
         objective=RankingHinge(margin=training.margin),
         course=build_course(settings.tasks.sampler, examples, batch_size=training.batch_size, seed=settings.seed),

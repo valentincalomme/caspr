@@ -3,6 +3,7 @@
 import itertools
 from collections.abc import Mapping
 from dataclasses import replace
+from pathlib import Path
 from typing import Literal
 
 import pytest
@@ -311,3 +312,58 @@ def test_a_size_that_does_not_fit_is_reported(monkeypatch: pytest.MonkeyPatch, t
 
     monkeypatch.setattr(speed, "train", too_large)
     assert speed.measure({}, tiny, sizes=[(16, 1)], examples=1) == ["16 x 1 layers: does not fit"]
+
+
+class CutOffError(Exception):
+    """Something that breaks off training."""
+
+
+@pytest.mark.spec("FIT-20", "TASKS-11")
+@pytest.mark.parametrize("kind", ["everything", "adaptive"])
+def test_new_examples_in_every_round_can_be_repeated(
+    kind: str, dataset: Dataset, tiny: RunSettings, tmp_path: Path
+) -> None:
+    """Also after a break. Another seed of the run trains on others, and is tested on the same."""
+    named = {
+        "typo": on_data("changed or not", change="typo"),
+        **tiny.tasks.named,
+        "hidden": on_data("hidden character", share=0.2),
+    }
+    mixed = AdaptiveSettings(kind="adaptive", steps=4, watched=3, watch_from=10, minimum_share=0.3)
+    settings = replace(
+        tiny,
+        tasks=replace(tiny.tasks, named=named, sampler=tiny.tasks.sampler if kind == "everything" else mixed),
+        training=replace(tiny.training, rounds=3),
+    )
+
+    def prepared(seed: int = 0) -> dict[str, TaskData]:
+        return prepare(replace(settings, seed=seed), read=lambda _: dataset)
+
+    def cut(number: int, _: Mapping[str, float]) -> None:
+        if number == 2:
+            raise CutOffError
+
+    whole = train(prepared(), settings, look=quiet)
+    checkpoint = tmp_path / "run.ckpt"
+    with pytest.raises(CutOffError):
+        train(prepared(), settings, look=cut, checkpoint=checkpoint)
+    resumed = train(prepared(), settings, look=quiet, checkpoint=checkpoint)
+    weights, same = (one.predictor.model.state_dict() for one in (whole, resumed))
+    assert all(torch.equal(weights[name], same[name]) for name in weights)
+    one, other = prepared()["typo"].splits, prepared(seed=1)["typo"].splits
+    assert one["train"] != other["train"]
+    assert one["test"] == other["test"]
+
+
+@pytest.mark.spec("FIT-20")
+def test_with_new_examples_something_is_always_left_to_learn(dataset: Dataset, tiny: RunSettings) -> None:
+    """Even for a task so easy that a round gives no loss anymore. Every round has other examples."""
+    task = on_data("changed or not", change="random characters")
+    settings = replace(
+        tiny, tasks=replace(tiny.tasks, named={"random": task}), training=replace(tiny.training, rounds=60)
+    )
+    tasks = prepare(settings, read=lambda _: dataset)
+    in_round = tasks["random"].in_round
+    assert in_round is not None
+    assert in_round(1)(0) != in_round(2)(0) or in_round(1)(1) != in_round(2)(1)
+    assert train(tasks, settings, look=quiet).outcome.reason == "rounds"

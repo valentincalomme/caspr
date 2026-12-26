@@ -5,8 +5,6 @@ import tomllib
 from pathlib import Path
 
 # --8<-- [start:data-imports]
-from random import Random
-
 import pytest
 
 from caspr.core.tokens import Token
@@ -15,7 +13,7 @@ from caspr.data.items import Dataset, Item, Label, Origin, divide
 from caspr.data.segments import Segment, SegmentInput
 from caspr.data.self_supervised import ChangedOrNot, shuffle_words
 from caspr.data.splits import SplitPlan
-from caspr.data.tasks import AskLabel
+from caspr.data.tasks import AskLabel, RenewedExamples, make_examples
 
 # --8<-- [end:data-imports]
 # --8<-- [start:run-imports]
@@ -77,12 +75,20 @@ def test_bring_your_own_data() -> None:
     )
     shuffled = ChangedOrNot(task=Token(task="shuffled_words"), change=shuffle_words)
 
-    train_items, rng = dataset.splits["train"], Random(0)  # noqa: S311, not about secrets
-    examples = [*entailment.examples(train_items, rng=rng), *shuffled.examples(train_items, rng=rng)]
+    items = dataset.splits["train"]
+    examples = [*make_examples(entailment, items, seed="0"), *make_examples(shuffled, items, seed="0")]
 
     assert {str(example.request.task.token) for example in examples} == {"task:entailment", "task:shuffled_words"}
     assert {str(example.answer) for example in examples[4:]} == {"answer:yes", "answer:no"}
     # --8<-- [end:to-examples]
+    # --8<-- [start:renewed]
+    renewed = RenewedExamples(shuffled, items, seed="0")
+    first, second, again = renewed.in_round(1), renewed.in_round(2), renewed.in_round(1)
+
+    positions = range(len(renewed))
+    assert [first(position) for position in positions] != [second(position) for position in positions]
+    assert [first(position) for position in positions] == [again(position) for position in positions]
+    # --8<-- [end:renewed]
 
 
 def test_a_text_without_any_label() -> None:

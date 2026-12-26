@@ -461,4 +461,5 @@ Two made-up tasks in one model of the library, with our own loss, one character 
 
 - All thirteen are examples of the same type, and training needed no change for any of them.
 - Some are far easier than others. Typos are hard here. "Same text" can't be fully solved, because many halves of these sentences also fit another one.
+- **Made with the same examples in every round.** Since then, self-supervised tasks make new ones in every round. The script does that too, and `fixed` gives the earlier way. It has not been run again.
 - **Limit:** the sentences come from a small pattern. This shows that the tasks can be learned together, not that they help each other. That is experiment B.

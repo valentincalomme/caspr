@@ -598,4 +598,14 @@ metric = "accuracy"
 - **Tagging in full.** A label can be about a part of a text, but nothing asks about the words without one.
 - **Producing text in an experiment.** The task exists, and there is no setting for it, because there is no source with texts to produce.
 
-**Open:** see both specs. The largest ones: new examples in every round or not, and the same text in two sources.
+**New examples in every round (Settled, 26 December).** A sentence gives many self-supervised examples: another typo, other hidden characters. So every round makes new ones.
+
+- **Seeded:** the examples follow from the seed of the run, the name of the task and the number of the round. The same settings give the same examples, also when a run is broken off and goes on.
+- **Development and test are made once,** from the seed of the split, and are the same for every run.
+- **An example is only made when a batch needs it.**
+- **"Nothing left to learn" never applies** in a run with such a task, because the next round has other examples. Another rule or the last round ends it.
+- **The examples that the adaptive sampler watches stay the same,** because it looks at which answers change.
+
+Whether new examples score better than the same ones in every round has not been measured. `design_checks/kinds_of_tasks.py` can compare them.
+
+**Open:** see both specs. The largest one: the same text in two sources.

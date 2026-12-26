@@ -2,8 +2,6 @@
 
 <!-- code: tests/usage/test_experiments.py:data-imports -->
 ```python
-from random import Random
-
 import pytest
 
 from caspr.core.tokens import Token
@@ -12,7 +10,7 @@ from caspr.data.items import Dataset, Item, Label, Origin, divide
 from caspr.data.segments import Segment, SegmentInput
 from caspr.data.self_supervised import ChangedOrNot, shuffle_words
 from caspr.data.splits import SplitPlan
-from caspr.data.tasks import AskLabel
+from caspr.data.tasks import AskLabel, RenewedExamples, make_examples
 ```
 
 These sentences are made up, and stand for whatever you have.
@@ -98,11 +96,23 @@ entailment = AskLabel(
 )
 shuffled = ChangedOrNot(task=Token(task="shuffled_words"), change=shuffle_words)
 
-train_items, rng = dataset.splits["train"], Random(0)  # noqa: S311, not about secrets
-examples = [*entailment.examples(train_items, rng=rng), *shuffled.examples(train_items, rng=rng)]
+items = dataset.splits["train"]
+examples = [*make_examples(entailment, items, seed="0"), *make_examples(shuffled, items, seed="0")]
 
 assert {str(example.request.task.token) for example in examples} == {"task:entailment", "task:shuffled_words"}
 assert {str(example.answer) for example in examples[4:]} == {"answer:yes", "answer:no"}
+```
+
+One text gives many self-supervised examples. `RenewedExamples` makes other ones in every round, about the same texts. The seed and the number of the round decide which, so they can be made again:
+
+<!-- code: tests/usage/test_experiments.py:renewed -->
+```python
+renewed = RenewedExamples(shuffled, items, seed="0")
+first, second, again = renewed.in_round(1), renewed.in_round(2), renewed.in_round(1)
+
+positions = range(len(renewed))
+assert [first(position) for position in positions] != [second(position) for position in positions]
+assert [first(position) for position in positions] == [again(position) for position in positions]
 ```
 
 From here on it is the same as in [training](training.md): declare features, make a vocabulary, train.

@@ -22,6 +22,7 @@ from caspr.model.predictor import Predictor
 from caspr.objective.hinge import Objective
 from caspr.training.stopping import Progress, StopReason, StopRule, first_reason
 
+type InRound = Callable[[int], Callable[[int], Example]]  # from a round to what gives the example at a position
 type OnRound = Callable[[int], None]
 type Symbols = Literal["all", "new", "none"]
 
@@ -116,6 +117,7 @@ class Training:
     course: Course
     rules: Sequence[StopRule]
     settings: FitSettings
+    in_round: InRound | None = None  # other examples in every round, at the same positions. None: always the same
 
     def __post_init__(self) -> None:
         """Move the model to the graphics card if there is one, and start from nothing."""
@@ -135,6 +137,7 @@ class Training:
         self._hours_before = 0.0  # in earlier parts of the same run
         self._find_known()
         self._before = [table.weight.detach().clone() for table in self._tables()]  # to put back what may not change
+        self._example: Callable[[int], Example] = self.examples.__getitem__  # in this round
         self._met: set[int] = set()  # the examples whose symbols are all in the vocabulary
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first
 
@@ -158,6 +161,9 @@ class Training:
     def do_round(self) -> None:
         """Train on what the course plans, until a rule applies. Then show the course the answers it asks for."""
         plan = self.course.plan(self.rounds)
+        if self.in_round is not None:
+            self._example = self.in_round(self.rounds)
+            self._met.clear()
         # Every round has its own seed, so that going on after a break gives the same numbers as not stopping
         torch.manual_seed(self.settings.seed * 1_000_003 + self.rounds)
         self.model.train()
@@ -170,8 +176,10 @@ class Training:
             if self.reason is not None:
                 break
         else:
-            self.progress = replace(self.progress, loss_left=self._loss_left())
+            # With other examples in every round, there is always something left to learn
+            self.progress = replace(self.progress, loss_left=self.in_round is not None or self._loss_left())
             self.reason = first_reason(self.rules, self.progress)
+        # Always the same ones, because the course looks at which answers change
         watched = [self.examples[position].request for position in self.course.watched]
         given = Predictor(model=self.model, vocabulary=self.vocabulary).predict_all(watched)
         self.course.observe([str(prediction.answer) for prediction in given])
@@ -210,7 +218,7 @@ class Training:
         self._hours_before = self.progress.hours
 
     def _lesson(self, positions: Sequence[int]) -> Lesson:
-        return make_lesson([self.examples[position] for position in positions], self.vocabulary).to(self._device)
+        return make_lesson([self._example(position) for position in positions], self.vocabulary).to(self._device)
 
     def _step(self, lesson: Lesson) -> None:
         settings, progress = self.settings, self.progress
@@ -245,7 +253,7 @@ class Training:
         """Give what was new in these examples a place of its own. They were just trained on, as unknown."""
         new = [position for position in positions if position not in self._met]
         self._met.update(new)
-        self._add(symbols_of(token for position in new for token in self.examples[position].request.tokens()))
+        self._add(symbols_of(token for position in new for token in self._example(position).request.tokens()))
 
     def _add(self, symbols: Iterable[Symbol]) -> None:
         """Give every new symbol a row that starts with the vector it had as an unknown one."""

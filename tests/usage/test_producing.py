@@ -2,13 +2,12 @@
 
 # --8<-- [start:imports]
 from collections.abc import Sequence
-from random import Random
 
 from caspr.core.requests import Request
 from caspr.core.tokens import Token
 from caspr.data.items import Item, Origin
 from caspr.data.segments import Segment, SegmentInput
-from caspr.data.tasks import END, Produce
+from caspr.data.tasks import END, Produce, make_examples
 from caspr.experiments.first_prediction import learn_by_heart
 
 # --8<-- [end:imports]
@@ -32,7 +31,7 @@ def test_write_plurals() -> None:
     )
     # --8<-- [end:task]
     # --8<-- [start:examples]
-    examples = write_plural.examples(items, rng=Random(0))  # noqa: S311, not about secrets
+    examples = make_examples(write_plural, items, seed="0")
 
     assert [example.answer.value for example in examples[:5]] == ["d", "o", "g", "s", "end"]
     assert examples[4].answer == END

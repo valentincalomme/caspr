@@ -10,8 +10,8 @@ from caspr.core.requests import Example, Request
 from caspr.core.tokens import Token
 from caspr.data.items import Item, Label, Origin
 from caspr.data.segments import Segment, SegmentInput
-from caspr.data.self_supervised import CHANGES, HIDDEN, ChangedOrNot, HiddenCharacter, MissingSpace, SameText
-from caspr.data.tasks import END, NO, YES, AskLabel, Produce, Task
+from caspr.data.self_supervised import CHANGES, HIDDEN, ChangedOrNot, Draw, HiddenCharacter, MissingSpace, SameText
+from caspr.data.tasks import END, NO, YES, AskLabel, Produce, RenewedExamples, Task, make_examples
 
 ORIGIN = Origin(source="made up", item="1", line=1, language="en")
 TASK, WORD, PLURAL = Token(task="some_task"), Token(segment="word"), Token(segment="plural")
@@ -34,7 +34,7 @@ def item(*texts: str, labels: tuple[Label, ...] = ()) -> Item:
 
 def make(task: Task, texts: Sequence[str] = TEXTS, seed: int = 0) -> list[Example]:
     """The examples of these texts."""
-    return task.examples([item(text) for text in texts], rng=Random(seed))  # noqa: S311, not about secrets
+    return make_examples(task, [item(text) for text in texts], seed=str(seed))
 
 
 def shown(example: Example) -> str:
@@ -56,7 +56,7 @@ def test_a_label_is_asked_about_where_it_is() -> None:
     def ask(field: str, *values: str) -> list[tuple[str, int, int]]:
         candidates = tuple(Token(**{field: value}) for value in values)
         task = AskLabel(task=TASK, field=field, candidates=candidates, build=SegmentInput())
-        made = task.examples(items, rng=Random(0))  # noqa: S311, not about secrets
+        made = make_examples(task, items, seed="0")
         return [(one.answer.value, one.request.task.start, one.request.task.end) for one in made]
 
     assert ask("intent", "set_alarm", "greet") == [("set_alarm", 0, 15)]
@@ -67,7 +67,7 @@ def test_a_label_is_asked_about_where_it_is() -> None:
 def test_a_text_is_produced_one_character_at_a_time() -> None:
     """Every example sees the right characters before it. The task stands behind the text."""
     produce = Produce(task=TASK, source=WORD, target=PLURAL, characters=LETTERS, build=SegmentInput())
-    made = produce.examples([item("cat", "cats")], rng=Random(0))  # noqa: S311, not about secrets
+    made = make_examples(produce, [item("cat", "cats"), item("dog")], seed="0")
     assert [(shown(one), one.answer) for one in made] == [
         ("cat", Token(character="c")),
         ("catc", Token(character="a")),
@@ -119,7 +119,16 @@ def test_about_half_of_the_texts_are_changed(name: str) -> None:
 def test_what_every_change_does() -> None:
     """Shown on one text."""
     text, others = "the dog eats", ["the dog eats", "a cat sat"]
-    changed = {name: [change(text, others, Random(seed)) for seed in range(50)] for name, change in CHANGES.items()}  # noqa: S311, not about secrets
+
+    def others_by(seed: int) -> Draw:
+        rng = Random(seed)  # noqa: S311, not about secrets
+        return lambda: rng.choice(others)
+
+    seeds = [Random(seed) for seed in range(200)]  # noqa: S311, not about secrets
+    changed = {
+        name: [change(text, others_by(number), rng) for number, rng in enumerate(seeds)]
+        for name, change in CHANGES.items()
+    }
     assert {"".join(sorted(one)) for one in changed["shuffled characters"]} == {"".join(sorted(text))}
     assert {" ".join(sorted(one.split())) for one in changed["shuffled words"]} == {"dog eats the"}
     assert {tuple("".join(sorted(word)) for word in one.split()) for one in changed["shuffled in words"]} == {
@@ -182,4 +191,39 @@ def test_halves_of_one_text_or_of_two() -> None:
         first, second = shown(example).removeprefix("start").split("end")
         assert (first == second) == (example.answer == YES)
     assert 10 < sum(example.answer == YES for example in made) < 30
-    assert make(SELF_SUPERVISED["halves"], ["hello", "one text"]) == []
+    assert [example.answer for example in make(SELF_SUPERVISED["halves"], ["hello", "one text"])] == [YES]
+
+
+@pytest.mark.spec("TASKS-3", "TASKS-11")
+@pytest.mark.parametrize("name", SELF_SUPERVISED)
+def test_every_round_has_other_examples_about_the_same_texts(name: str) -> None:
+    """The first round has those that are made without rounds. A round can be made again."""
+    task, items = SELF_SUPERVISED[name], [item(text) for text in TEXTS]
+    renewed = RenewedExamples(task, items, seed="0")
+
+    def in_round(number: int) -> list[Example]:
+        example = renewed.in_round(number)
+        return [example(position) for position in range(len(renewed))]
+
+    assert in_round(0) == make_examples(task, items, seed="0")
+    assert in_round(1) == in_round(1)
+    assert len({tuple(map(repr, in_round(number))) for number in range(4)}) == 4
+
+
+@pytest.mark.spec("TASKS-11")
+def test_a_position_is_about_the_same_text_in_every_round() -> None:
+    """The nth hidden character of a text stays the nth one of that text."""
+    texts = ["aaaaaaaaaa", "bbbbbbbbbbbbbbb"]
+    renewed = RenewedExamples(SELF_SUPERVISED["hidden"], [item(text) for text in texts], seed="0")
+    for number in range(5):
+        example = renewed.in_round(number)
+        assert [example(position).answer.value for position in range(len(renewed))] == list("aabbb")
+
+
+def test_supervised_tasks_do_not_vary() -> None:
+    """Making them again would give the same."""
+    label = AskLabel(task=TASK, field="intent", candidates=(YES, NO), build=SegmentInput())
+    produce = Produce(task=TASK, source=WORD, target=PLURAL, characters=LETTERS, build=SegmentInput())
+    supervised: list[Task] = [label, produce]
+    assert not any(task.varies for task in supervised)
+    assert all(task.varies for task in SELF_SUPERVISED.values())

@@ -13,7 +13,7 @@ from caspr.core.vocabulary import Vocabulary
 from caspr.data.items import Item, Origin
 from caspr.data.rounds import RoundsByLength
 from caspr.data.segments import Segment, SegmentInput
-from caspr.data.tasks import Produce
+from caspr.data.tasks import Produce, make_examples
 from caspr.experiments.build import build_model
 from caspr.experiments.first_prediction import FEATURES, MODEL
 from caspr.model.predictor import Predictor
@@ -31,7 +31,7 @@ def made_up(seed):
 if __name__ == "__main__":
     seed, rounds = int(sys.argv[1]), int(sys.argv[2]); torch.set_num_threads(1); items = made_up(seed); held = {"plural": 60, "translate": 44}; start = time.time()
     tasks = {name: Produce(task=Token(task=name), source=SOURCE, target=TARGET, characters=tuple(Token(character=c) for c in LETTERS + " "), build=SegmentInput()) for name in items}
-    examples = [one for name, task in tasks.items() for one in task.examples(items[name][held[name]:], rng=random.Random(0))]
+    examples = [one for name, task in tasks.items() for one in make_examples(task, items[name][held[name]:], seed="0")]
     vocabulary = Vocabulary(); model = build_model(FEATURES, MODEL, vocabulary, seed=seed)
     outcome = Training(model=model, examples=examples, vocabulary=vocabulary, objective=RankingHinge(), course=RoundsByLength([e.request.input.length for e in examples], batch_size=32, seed=seed), rules=[NothingLeftToLearn()], settings=FitSettings(rounds=rounds, seed=seed, learning_rate=2e-3, weight_decay=.05)).run()
     predictor = Predictor(model=model, vocabulary=vocabulary); answer = lambda requests: [one.answer for one in predictor.predict_all(requests)]
