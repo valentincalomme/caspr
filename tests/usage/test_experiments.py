@@ -87,7 +87,7 @@ def test_a_mistake_in_a_file_is_named(tmp_path: Path) -> None:
     """Nothing gets a silent default."""
     text = (Path(__file__).parent / "animals.toml").read_text(encoding="utf-8")
     path = tmp_path / "animals.toml"
-    path.write_text(text.replace("margin = 0.2\n", ""), encoding="utf-8")
+    path.write_text(text.replace("margin = 0.0\n", ""), encoding="utf-8")
     # --8<-- [start:mistake]
     with pytest.raises(ValueError, match=r"missing: runs\[0\]\.training\.margin"):
         read_experiment(path)

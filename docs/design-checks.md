@@ -10,7 +10,7 @@ Small tests that decide how one part of the model works. In the paper: one sente
 - Include a control that should fail.
 - If an option loses, check whether it only needs more training.
 - Report what the test favors.
-- Each check becomes a test that passes if the design idea holds (Settled as an idea, 25 December). See `docs/implementation.md`, 8.7.
+- Comparisons between versions become experiments in the library, on real data where possible (Valentin, 26 December). See `docs/implementation.md`, 8.12.
 
 **Where a check fits:** positions (done), query (done), merging key, value and features (done), negation (done), feature dropout (done, rates open), length of placeholders (done), whether spans must be declared (done), distance and margin.
 

@@ -31,7 +31,7 @@ def learn_by_heart(
         model=model,
         examples=examples,
         vocabulary=vocabulary,
-        objective=RankingHinge(margin=0.2),
+        objective=RankingHinge(),
         course=RoundsByLength([example.request.input.length for example in examples], batch_size=4, seed=seed),
         rules=[NothingLeftToLearn()],
         settings=FitSettings(rounds=rounds, seed=seed, learning_rate=1e-3, weight_decay=0.05),

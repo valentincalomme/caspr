@@ -24,7 +24,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
-Stage 1 still needs a choice for the margin. It uses 0.2 for now, which was never tuned.
+There is no margin (Valentin, 26 December). It stays a setting.
 
 **Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight. The result is a weighted average of the token itself and its groups, with gates as weights (one per number), and a tanh at the end. Changed on 26 December 2026. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
@@ -245,7 +245,7 @@ Parts that the thesis describes, or that hold a real choice, have a spec. It nam
 - Next to worked examples and plain cases: properties with Hypothesis, one set of tests per Protocol for all its implementations, learning ten examples by heart, and the same weights after stopping and continuing.
 - All of these run on a processor, with tiny models and without downloads. Tests on the real files run separately, because they need downloads.
 
-**Design checks as tests (Settled as an idea, 25 December 2026, not built yet).** A check passes if the design idea holds:
+**Design checks as tests (replaced on 26 December 2026 by 8.12, comparisons as experiments).** The first idea was that a check passes if the design idea holds:
 
 ```python
 @pytest.mark.design_check
@@ -335,10 +335,10 @@ Valentin, 25 December 2026: tokens are recursive, so embedding them with their f
 - **The table of embeddings starts evenly spread.** Its numbers are drawn so that they lie evenly between -1 and 1 after the tanh (IDENTITY-2). Before, an identity had a length of about 1.
 - **The token has gates from the same equation.** It counts as one more source, with a learned vector where a group has its role (MERGE-15). No second set of weights.
 - **Vectors are no longer multiplied before the encoder and the reader.** That was there because a vector of length 1 has very small numbers. They now have a normal size.
-- **Distances are divided by the square root of the size** (MODEL-5). Two random vectors are about 0.8 apart, at any size. Before, that was 1.4. So a margin of 0.2 is about 1.7 times as strict as it was.
+- **Distances are divided by the square root of the size** (MODEL-5). Two random vectors are about 0.8 apart, at any size. Before, that was 1.4.
 - **The projection has no limit** (READER-1). See the table.
 
-Ten made-up pairs with their features, two levels, a table that starts empty, at most 900 steps, eight seeds. "Learned" means that no pair gives any loss:
+Ten made-up pairs with their features, a margin of 0.2, two levels, a table that starts empty, at most 900 steps, eight seeds. "Learned" means that no pair gives any loss:
 
 | Projection | Learned, with a step size of 0.001 | With 0.003 |
 |---|---|---|
@@ -348,3 +348,39 @@ Ten made-up pairs with their features, two levels, a table that starts empty, at
 | **New merge, projection without a limit, as built** | 8 of 8 (192 to 675 steps) | 5 of 8 |
 
 So the new merge learns the ten pairs, but not faster. With the larger step size all versions become unreliable. This says nothing about language or about new labels.
+
+### 8.12 Design decisions as experiments (26 December 2026)
+
+**Settled by Valentin:** design checks become part of the library instead of one-time scripts. Every part can be swapped for another version, so that a design decision is an explicit experiment. Made-up data is not always the best way to find out whether something works.
+
+**What there is already.** Every part has a protocol, and `[vary]` in a settings file gives one run for every combination of its lists. So a comparison needs no new machinery, only more versions to choose from. It looks like this:
+
+```toml
+name = "merge"
+answers = "RQ1"
+
+[vary]
+"model.merge" = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
+seed = [0, 1, 2, 3, 4]
+```
+
+**What it takes (proposal):**
+
+- **Every version is a named class next to the others,** with a setting that chooses it. All versions of a part pass the same tests for what the part promises.
+- **Real data decides which version works better.** The result is a table from recorded runs, and the rule for the decision is written in the settings file before running.
+- **Made-up data only for what can be known exactly.** That a token which its features explain keeps its vector is a promise in a spec, with a test.
+- **A script in `design_checks/` is deleted** once its comparison is a settings file or its claim is a test. The results stay in `docs/design-checks.md`, because the paper refers to them. Until a comparison has run on real data, the paper says that the evidence is made-up data.
+
+| Decision | Versions | Setting | Scripts it replaces |
+|---|---|---|---|
+| Merge | Gated average, added and scaled to length 1, R-GCN, no groups | New | `fusion`, `groups`, `feature_count`, `scale` |
+| Range of the projection | No limit, tanh | New | |
+| Margin | 0, 0.2 | Exists | |
+| Levels of features | 0, 1, 2 | Exists | `depth` |
+| Mixing tasks | Adaptive, uniform, by size | Exists | `sampling` |
+| Identity | Half key and half value, added | New | `identity` |
+| How a task is placed | Token with a position, mixed with the encoded word | New | `query` |
+| The rest | Per script: move, turn into a test, or drop | | `amount`, `combine`, `dropout`, `generate`, `negation`, `placeholders`, `positions`, `roles`, `spans`, `spectrum` |
+
+**Open: which real data is quick enough.** SICK without a graphics card takes about 1.6 minutes per round for one run. In 8 rounds, no version got clearly past always giving the same answer, before or after the changes of 26 December. So a comparison on SICK needs the laptop. Word pairs from Wordnet are much shorter texts, and could serve for a first look.
+

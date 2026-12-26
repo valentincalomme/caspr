@@ -354,15 +354,17 @@ This is where describing labels pays off. In prototypical networks (Snell et al.
 
 ### 3.5.2 Learning Objective
 
-During training, the right answer $t_y$ should be nearer to the projection $z$ than any other candidate $t_j$. We use a margin loss in the tradition of Weston and Watkins (1999):
+During training, the right answer $t_y$ should be nearer to the projection $z$ than any other candidate $t_j$. Every candidate that is nearer than the right answer adds to the loss, by how much nearer it is:
 
-$$\mathcal{L} = \frac{1}{K-1} \sum_{j \neq y} \max\big(0,\; d(z, t_y) - d(z, t_j) + m\big)$$
+$$\mathcal{L} = \sum_{j \neq y} \max\big(0,\; d(z, t_y) - d(z, t_j)\big)$$
 
-Here $d$ is the distance, $m$ a small margin, and $K$ the number of candidates. The sum is divided by the number of wrong candidates, so that a task with many labels does not weigh more than one with few. Once the right answer is nearest by that margin, the loss is zero, and the model stops learning from this example. In a model with many tasks this is useful: tasks that have been mastered no longer pull on the shared parameters.
+Here $d$ is the distance. If the right answer is at 0.9 and two wrong ones are at 0.5 and 0.7, the loss is 0.4 + 0.2. Each pair in the wrong order is thus a signal of its own. A task with many candidates gives more signals from the same example, and an ordering in tiers gives more still (Section 3.5.3).
+
+Once the right answer is nearest, the loss is zero, and the model stops learning from this example. It does not matter by how much, because the prediction is the same. This differs from the loss of Weston and Watkins (1999), which also sums over all wrong classes but asks for a margin. A margin makes a prediction more pronounced, and may make it more robust. Leaving it out may prevent overfitting, because training on an example ends as soon as it is right. Which of the two matters more is a question for the experiments. In a model with many tasks this is useful: tasks that have been mastered no longer pull on the shared parameters.
 
 As in collaborative filtering, both sides move. The projection moves toward the right answer, and the answer toward the texts it fits. Through its features, so do all related answers. Figure 3.10 shows the effect.
 
-![**Figure 3.10.** What training does, in two dimensions. Left: the right answer, Dutch, is further away than German. Right: the right answer is nearest, and all wrong answers lie further away by at least the margin, so the loss is zero. Positions are invented.](figures/fig_3_10_training.png)
+![**Figure 3.10.** What training does, in two dimensions. Left: the right answer, Dutch, is further away than German. Right: the right answer is nearest, so the loss is zero. Positions are invented.](figures/fig_3_10_training.png)
 
 ### 3.5.3 Orderings
 

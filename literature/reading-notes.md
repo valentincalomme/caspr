@@ -473,7 +473,7 @@ What the cited papers say, and what it means for CASPr. Last updated 26 December
 ### Joachims (2002) and Weston and Watkins (1999), margin losses
 - **Joachims:** every known preference becomes a constraint, with its own slack. Equal to classifying differences.
 - **Weston and Watkins:** the right class must beat every other class by a margin, and the slack is summed over all wrong classes.
-- **For CASPr:** our loss is closest to Weston and Watkins, including the sum over wrong classes that we marked as Revisit. Joachims covers the ordered tiers.
+- **For CASPr:** our loss is closest to Weston and Watkins, including the sum over wrong classes, but without their margin. Joachims covers the ordered tiers.
 
 ### Mrkšić et al. (2015), dialogue across domains
 - **What:** generic symbols for slots and values, next to the original words. One shared model first, then tuning per slot.

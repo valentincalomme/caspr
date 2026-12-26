@@ -52,7 +52,7 @@ def test_save_and_load_a_model(tmp_path: Path) -> None:
         model=loaded.model,
         examples=[Example(request=in_spanish, answer=entailment)],
         vocabulary=vocabulary,
-        objective=RankingHinge(margin=0.2),
+        objective=RankingHinge(),
         course=RoundsByLength([in_spanish.input.length], batch_size=1, seed=0),
         rules=[],
         settings=FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.05),

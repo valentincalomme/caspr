@@ -46,7 +46,7 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
 | Should the projection stay between -1 and 1, like the labels? | Built without a limit, because runs got stuck with a tanh. `docs/research.md`, 3.6 | Section 3, the objective |
-| How large is the margin now? | Still 0.2. Distances are now per number, which makes the same margin about 1.7 times as strict for random vectors | Experiment A |
+| Does a margin help on new examples? | There is none now. It is a setting, to be compared on real data | Experiment A |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |
 | Is the list of languages of MASSIVE and XNLI right? | From general knowledge, to be checked | Section 4 |
@@ -59,6 +59,7 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Which meaning does a noun with several get? | Built with the most common one, and leaving such nouns out as the other setting. `specs/data/lexicon.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
+| Which real data is quick enough to compare versions of a part? | SICK needs a graphics card. Word pairs may do for a first look. `docs/implementation.md`, 8.12 | Every design decision |
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
 
 ## Known limits of what we have

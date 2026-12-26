@@ -46,7 +46,7 @@ def small_training(*, rounds: int) -> Training:
         model=model,
         examples=examples,
         vocabulary=vocabulary,
-        objective=RankingHinge(margin=0.2),
+        objective=RankingHinge(),
         course=RoundsByLength([example.request.input.length for example in examples], batch_size=4, seed=0),
         rules=[NothingLeftToLearn()],
         settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.05),

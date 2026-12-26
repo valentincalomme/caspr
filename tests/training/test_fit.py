@@ -30,7 +30,7 @@ from caspr.training.stopping import MaxExamples, NothingLeftToLearn, StopRule
 EXAMPLES = ten_pairs(build=SegmentInput())
 LENGTHS = [example.request.input.length for example in EXAMPLES]
 VOCABULARY = Vocabulary.of(token for example in EXAMPLES for token in example.request.tokens())
-HINGE = RankingHinge(margin=0.2)
+HINGE = RankingHinge()
 
 
 def tiny_model(*, dropout: float = 0.0, symbols: int = len(VOCABULARY)) -> CasprModel:

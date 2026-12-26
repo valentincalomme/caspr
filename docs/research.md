@@ -276,14 +276,15 @@ Paper: 3.3.3.
 ### 3.6 Learning objective (Settled)
 Paper: 3.5.
 
-- Ranking hinge: the correct target must be nearer than all others, by one small flat margin. Then loss and gradient are zero.
-- The sum over the wrong candidates is divided by their number, so that tasks with many labels don't weigh more.
+- **No margin (Valentin, 26 December).** If the correct target is the nearest, loss and gradient are zero, however small the difference. Otherwise the loss is the sum of how much nearer each closer target is. This replaces a small flat margin.
+- **Why:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions to test. The margin stays a setting.
+- **The sum is not divided by the number of wrong candidates (Valentin, 26 December).** Every pair in the wrong order is a signal. More candidates, or tiers, give more signals. The consequence: a task with many labels weighs more while it is still wrong.
 - Precedence extends this to tiers: earlier tiers nearer than later ones, no order inside a tier.
 - Reciprocal distance is for reporting only.
 - **A new label:** tune its own value first, and leave the shared features alone. Placing it by averaging its examples is a condition in experiment C. That sets a vector directly, while label embeddings are computed from features.
 
 **Revisit**
-- With zero margin, all targets on one point also gives zero loss.
+- Without a margin, all targets on one point also gives zero loss. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
 - Vectors no longer have length 1 (26 December, 3.1), so length counts in the distance as well. That fits Snell et al. (2017), who found Euclidean distance clearly better than cosine (68.2 vs 51.5 with five examples).
 - **Projections are not limited (26 December, built, open).** Labels lie between -1 and 1, but the projection can lie outside that. With a tanh on the projection, 2 of 8 runs got stuck on ten made-up pairs, and in the simplified check 77 to 81% of its numbers ended up at the edges. Without a limit nothing stops it from growing. Options: leave it, a small penalty, or a tanh. See `docs/implementation.md`, 8.11.
 
