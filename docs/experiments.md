@@ -81,6 +81,9 @@ Train on the existing tasks, then add a held-out language or task. Measure the n
 | 4 | Train tokens and model | All |
 | 5 | Retrain everything from scratch | All |
 
+- **Step 2 starts from projections (Valentin, 26 December).** Texts in the new language pass through the model, and the average of their projections becomes the start of its embedding. What has to be solved for that is in `docs/implementation.md`, 8.13.
+- **An extra condition that this allows:** a new model on features that were already learned. It shows how much of what was learned is in the features, and how much in the model.
+
 - Examples per new class: 0, 10, 100, 1,000. Step 2 onwards needs at least one.
 - Imbalance: add the new task next to existing ones that have 10 or 100 times more data.
 - **How often the new task is drawn (Settled, 25 December).** Every task has a minimum share, so that it isn't forgotten. A task with less data than a threshold gets that share as a fixed one, and the adaptive sampler doesn't watch it.

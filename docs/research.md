@@ -230,6 +230,7 @@ Paper: 3.3.4 and 3.4.
 - The encoder runs once and never sees the task.
 - **A task is a token placed on the text with a start and an end,** the only form. It can be put on any interval, also one that no token declares. No function combines it with the text.
 - Cross-attention gives one projected vector, and the nearest label, character or position wins. Classification, tagging, segmentation, generation and extraction differ only in where the task is placed, the task token and the comparison set.
+- **Features have their own size (Valentin, 26 December, not built).** Tokens are embedded and merged at the size of the features. One dense layer, which is always there, takes them to the size of the model. The projection goes back to the size of the features, and is compared with the targets there. So embeddings can be compared without the model, features that were learned earlier can be used in a new model, and a new value can start from averaged projections. See `docs/implementation.md`, 8.13.
 - **Tasks about two separate places,** such as whether "she" is "Anna", are future work. In generation, tasks are placed where the next characters will come (used in 8.17).
 
 **Rejected:** mixing in the encoded vector of the place it is about. With rotary positions that vector no longer says where it is, and in the check mixing learned slower and failed a new task with a frozen encoder (8.2).

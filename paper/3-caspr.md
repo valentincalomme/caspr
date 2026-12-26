@@ -263,6 +263,8 @@ A placeholder does need a length. Without one, two neighboring placeholders woul
 
 The tokens of the input are read by a standard transformer encoder. It does not know which task will follow. This has a practical advantage, since the input is encoded once and any number of tasks can use it. It also has a consequence for the features: their gates cannot depend on the task. What matters for one task and not for another has to be decided when the task reads the encoded input.
 
+The encoder does not have to be as wide as the features. Tokens are embedded and merged at one size, and a dense layer brings them to the size of the encoder. This keeps what is known about tokens apart from the network that reads them. Embeddings that were learned with one model can therefore serve as the start of another.
+
 ## 3.4 Performing a Task
 
 ### 3.4.1 A Task Is a Token on the Text
@@ -346,7 +348,7 @@ This mirrors what features do for tokens. Tokens are connected through what is d
 
 ### 3.5.1 The Nearest Candidate
 
-An answer is chosen by comparing the projection with every candidate, and taking the nearest. Candidates are tokens too, so their vectors are computed from their features in the same way as those of the input. The distance is divided by the square root of the size of a vector, so that it means the same in a small and a large model. Vectors are not scaled to a fixed length, so both their direction and their length count.
+An answer is chosen by comparing the projection with every candidate, and taking the nearest. Candidates are tokens too, so their vectors are computed from their features in the same way as those of the input. The projection is therefore brought back to the size of the features, and compared with the candidates there. Two labels can thus also be compared with each other, without any text. The distance is divided by the square root of the size of a vector, so that it means the same in a small and a large model. Vectors are not scaled to a fixed length, so both their direction and their length count.
 
 There is no output layer with a fixed number of classes. The candidates are declared with the task, which can be used with all labels, a selection of them, or labels that did not exist during training.
 

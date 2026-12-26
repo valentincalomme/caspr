@@ -389,3 +389,125 @@ Two are ready to run: `experiments/margin.toml` and `experiments/projection.toml
 
 **Open: which real data is quick enough.** SICK without a graphics card takes about 1.6 minutes per round for one run. In 8 rounds, no version got clearly past always giving the same answer, before or after the changes of 26 December. So a comparison on SICK needs the laptop. Word pairs from Wordnet are much shorter texts, and could serve for a first look.
 
+
+### 8.13 The configuration of a run (26 December 2026)
+
+Spec: `specs/experiments/configuration.md`. **Not built.** Until then, the settings of 8.4 and `use` in the files of `experiments/` hold.
+
+**Settled by Valentin:**
+
+- **A run has four parts:** the model (its architecture), the features (as data), the tasks with the way they are sampled, and the training (how long, when it stops, logging, checkpoints and metrics).
+- **Features and model can start from a checkpoint.** A new one is the default. With a checkpoint, the other settings of that part are not needed.
+- **Any part can be frozen,** such as the encoder or the reader.
+- **Features have their own size.** A dense layer always connects them with the model, as a connector. Targets are compared at the size of the features, so that embeddings can be compared without the model. See the research doc, 3.3.
+- **Features say what happens to new values:** whether there is a limit, or not. They also say how many levels are followed.
+- **Subtables for the details,** such as `[model.encoder]`, and one for every file with features.
+- **Override changes a value,** and something with another name makes several runs. The name is open; `[sweep]` is the proposal.
+
+One file with everything in it:
+
+```toml
+seed = 0
+
+[features]
+size = 64
+levels = 2
+
+[features.merge]
+kind = "gated"
+
+[features.new_values]
+kind = "open"             # or "limited", with at_most
+
+[features.files.characters]
+path = "characters.toml"
+
+[features.files.languages]
+path = "languages.toml"
+shuffled = true           # the control of experiment A, for this file only
+
+[model]
+size = 128
+dropout = 0.2
+projection = "no limit"
+
+[model.encoder]
+kind = "transformer"
+layers = 4
+heads = 4
+
+[model.reader]
+kind = "attention"
+layers = 2
+heads = 4
+
+[tasks.sampler]
+kind = "adaptive"
+steps = 50
+watched = 64
+watch_from = 640
+minimum_share = 0.33
+
+[tasks.named.entailment]
+kind = "sentence pairs"
+data = "sick"
+language = "en"
+segments = "all"
+examples = "all"          # or a number
+
+[training]
+rounds = 100
+batch_size = 32
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.0
+
+[training.stop.learned]
+kind = "nothing left to learn"
+
+[training.metrics]
+every = 5                 # rounds
+
+[training.logging]
+kind = "mlflow"
+```
+
+An experiment names a file per part, and says what differs:
+
+```toml
+name = "margin"
+answers = "nothing"
+depth = "short"
+features = "default"      # features/default.toml
+model = "small"
+tasks = "sick"
+training = "until_learned"
+
+[override]
+model.dropout = 0.1
+
+[sweep]
+training.margin = [0.0, 0.2]
+seed = [0, 1, 2]
+```
+
+A new model on features that were learned earlier, where only new values learn:
+
+```toml
+[features]
+checkpoint = "runs/models/3f2a.pt"
+frozen = "known"          # or true, or false
+```
+
+**What follows from it:**
+
+- **The merge belongs to the features,** because its gates are learned together with the embeddings.
+- **The separate merge without features can go.** Without files there are no features, and the gated merge then gives the plain identity (MERGE-3).
+- **A list in double brackets has no names,** so files with features and rules to stop are tables with a name. An override can then point at one of them.
+- **A model from a checkpoint only fits its own features,** because the dense layers were learned for that space.
+- **Logging, metrics and checkpoints don't count** for whether a run was already done.
+
+**A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
+
+- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, which is an argument for limiting the projection. It is also inaccurate where the token itself has a small share.
+- Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. To be measured, not assumed.

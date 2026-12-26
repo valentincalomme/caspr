@@ -15,7 +15,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | 5 to 7. Results, conclusions, future work | Only the shape, in `docs/research.md` |
 | Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
 | Literature | 129 sources, 128 read with a reading tool that can't see figures |
-| Design | Settled, apart from the open points below |
+| Design | Settled, apart from the open points below. Not built yet: features with their own size, and the new configuration of a run (`docs/implementation.md`, 8.13) |
 | Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private). The merge on it is the earlier one, until it is published again |
@@ -58,6 +58,9 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Which meaning does a noun with several get? | Built with the most common one, and leaving such nouns out as the other setting. `specs/data/lexicon.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
+| What is the name for settings that make several runs? | Proposal: `[sweep]`, next to `[override]` for changing a value. `specs/experiments/configuration.md` | Building the configuration |
+| Where does a metric belong, and how is a checkpoint named? | Proposal: the metric belongs to the task. `specs/experiments/configuration.md` | Building the configuration |
+| Which experiment needs a limit on new values? | None so far. `docs/implementation.md`, 8.13 | Building the configuration |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Which real data is quick enough to compare versions of a part? | SICK needs a graphics card. Word pairs may do for a first look. `docs/implementation.md`, 8.12 | Every design decision |
 | Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
