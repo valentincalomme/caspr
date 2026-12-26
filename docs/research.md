@@ -323,13 +323,13 @@ Not in the paper yet.
 **The task for meaning is trained with concepts as answers (Settled, 26 December)**
 - It gets the abstract concept out of a text: "dog" and "hond" both have `concept:dog` as the nearest candidate. It is an ordinary task, trained along with the others.
 - **The goal:** things that mean the same are close, whatever the language.
-- The word lists have what is needed for words in English and Dutch. When asking, hide the feature that says what the word means, because it is the answer.
+- The word lists have what is needed for nouns in English and Dutch. Verbs such as "run" are not in them yet. When asking, hide the feature that says what the word means, because it is the answer.
 - **Watch out: the loss doesn't ask for the goal itself.** Without a margin it is satisfied once `concept:dog` is the nearest concept, so "dog" and "hond" can both be right and still lie apart. Measure it: is the projection of "dog" nearer to that of "hond" than to those of other words?
 - **Rejected:** not training it at all, which gives the average of the known tasks.
 
 **Open: what is the answer for a whole sentence?** No list has a concept for "a dog runs".
 1. Train on words and short phrases only, and measure whether sentences follow.
-2. Several right answers, `concept:dog` and `concept:run`, nearer than all others. This is an ordering in tiers (3.6), so nothing new, but "a dog bites a man" and "a man bites a dog" get the same answer.
+2. Several right answers, `concept:dog` and `concept:run`, nearer than all others. This is an ordering in tiers (3.6), which is designed but not built, and has no experiment so far (3.9). A limit: "a dog bites a man" and "a man bites a dog" get the same answer.
 3. Pairs of texts, where a sentence is nearer to its translation than to other sentences. The candidates are then projections instead of tokens, which is new.
 
 **To read in full before citing:** Alain and Bengio (2016) on linear probes, Denouden et al. (2018) on autoencoders that miss unusual input, Sun et al. (2022) on the distance to the nearest known examples.
