@@ -369,4 +369,31 @@ Valentin's requirements: none or many features give similar lengths, features on
 - **"Only adjust" can't be a fixed limit.** If features can never outweigh the token itself, new labels fail, because features are all they have.
 - **The fixed part costs a lot here:** 41 against 18 with our design. It is there to tell unknown values apart (`docs/implementation.md`, 8.9). In the library a new value gets its own row after one example, which this check doesn't have.
 - **What the test favors:** lengths carry no meaning in the made-up data, so nothing can be gained from using them.
-- **Limits:** ranges overlap widely. In the untrained part a feature can equal x. In CASPr the key half of a feature differs from that of the token unless both have the same key.
+- **Limits:** ranges overlap widely.
+
+**Every number between -1 and 1.** Valentin made two points precise: "explained" means that the token equals the combined value of its features, not that each feature equals it. And if every number is limited, the whole space can be used. So tables and network outputs stay free, and a tanh limits every number of the final vector. Starting values are spread evenly over the range.
+
+A random point in this range, with 64 numbers, has length 4.61 on average and a spread of 0.26. So lengths are similar without being forced to be. With 2 numbers they are not: 0.76, with a spread of 0.28.
+
+m is the gated average `(x + sum(g a)) / (1 + sum(g))`. Without training, length by number of unrelated groups:
+
+| Merge | 0 | 4 | 64 | Moves if the gated average of four different features equals x |
+|---|---|---|---|---|
+| `tanh(x + sum(g a))` | 4.57 | 5.43 | 6.76 | 2.74 |
+| `tanh(m)` | 4.57 | 3.08 | 1.06 | 0 |
+| **`tanh(m, scaled to the length of x)`** | 4.57 | 4.51 | 4.27 | 0 |
+| tanh first, then average | 4.57 | 2.49 | 0.77 | 0 |
+
+With training, set up as above. Accuracy in % on new labels, ten seeds. Known labels are at 92 to 96 everywhere:
+
+| Merge | No fixed part, all groups matter | Fixed part, all groups matter | Fixed part, some don't matter |
+|---|---|---|---|
+| `tanh(x + sum(g a))` | 44 (29-69) | 20 (9-31) | 12 (3-31) |
+| `tanh(m)` | 29 (16-46) | 20 (9-28) | 10 (2-20) |
+| **`tanh(m, scaled to the length of x)`** | 43 (31-66) | 19 (8-26) | 11 (1-24) |
+| tanh first, then average | 15 (6-30) | 12 (4-19) | 4 (0-14) |
+
+- The range alone doesn't stop an average from shrinking, and adding pushes numbers against the edges: with 64 groups, 59% are beyond 0.9.
+- Scaled back, tanh does as well as our current design (41, 18 and 9), and meets all of the requirements.
+- The range also helps the average without scaling: 29 against 1. Why was not tested.
+- The checks spread starting values evenly. In training they can move. The average length of labels stayed within 12% of a random point.

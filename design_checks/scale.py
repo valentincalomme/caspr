@@ -10,6 +10,8 @@ Then the same on a dense graph with loops, merged again and again.
 
 Part 2, training. Labels with none to five groups of features, as in groups.py. New labels have at least three.
 Labels and texts are compared by distance. "unit" also scales the text vector to length 1, the others leave it free.
+"box" keeps every number between two limits with tanh, for labels and texts, with random points spread evenly over that range:
+  box, add; box, average; box, own    merged as above, then squashed.   box, inside    squashed first, then averaged
   average, band   like "average, own", with the length of x kept between 0.5 and 1.5
 Usage: python scale.py [geometry] [equal|unequal ...] [only=...;...] [apart=1]
 """
@@ -19,7 +21,12 @@ torch.set_num_threads(1)
 D, S, NEW, SYM, M = 64, 48, 8, 3, 4; L = S + NEW
 SIZE = (6, 4, 4, 8, 8); G = len(SIZE); OFF = torch.tensor([0, 6, 10, 14, 22]); NV = 30
 APART = float(next((a[6:] for a in sys.argv if a.startswith("apart=")), 1)); SHARE = dict(equal=[.18] * 5, unequal=[.55, .175, 0., .175, 0.])
+B = (3 / D) ** .5                                         # half the width of the box, so that a random point in it has length 1
+squash = lambda u: B * torch.tanh(u / B)
 def merge(how, x, a, g):                                    # x: (tokens, D), a and g: (tokens, groups, D). An absent group has gate 0
+    if how.startswith("box"):                               # "box, inside" averages points in the box. The others merge first and squash last
+        if how == "box, inside": return merge("average", squash(x), squash(a), g)
+        return squash(merge({"box, add": "add", "box, average": "average", "box, own": "average, own"}[how], x, a, g))
     t = x + (g * a).sum(1); own = x.norm(dim=-1, keepdim=True)
     if how.startswith("average"): t = t / (1 + g.sum(1))
     if how.startswith("half"): t = x + .5 * (g * (a - x[:, None])).sum(1) / (1 + g.sum(1))
@@ -34,6 +41,13 @@ def geometry():
         for n in (0, 1, 4, 16, 64):
             t = merge(how, x, u(T, n), gate.expand(T, 1, D).repeat(1, n, 1)); row.append(f"{n}: {t.norm(dim=-1).mean():.2f} ({F.cosine_similarity(t, x).mean():.2f})")
         same = merge(how, x, x[:, None].repeat(1, 4, 1), torch.rand(T, 4, D, generator=g)); print(f"{how:13}| " + " | ".join(row) + f" | same {(same - x).norm(dim=-1).mean():.2f}")
+    print("box: numbers between -1 and 1. length by number of unrelated groups, and distance moved if the features differ but their gated average is x")
+    pt = lambda *s: B * torch.atanh(1.98 * torch.rand(*s, D, generator=g) - .99); y = pt(T)
+    for how in ("box, add", "box, average", "box, own", "box, inside"):
+        row = [f"{n}: {(merge(how, y, pt(T, n), torch.rand(T, 1, D, generator=g).repeat(1, n, 1)) / B).norm(dim=-1).mean():.2f}" for n in (0, 1, 4, 16, 64)]
+        w, a = torch.rand(T, 4, D, generator=g), pt(T, 4); z = squash(a) if how == "box, inside" else a; z = (w * z).sum(1) / w.sum(1)
+        if how == "box, inside": z = B * torch.atanh((z / B).clamp(-.999999, .999999))
+        print(f"{how:13}| " + " | ".join(row) + f" | explained {((merge(how, z, a, w) - squash(z)) / B).norm(dim=-1).mean():.2f}")
     print("dense graph: 200 tokens, 8 random neighbors each, gates 0.5. length, and (average similarity between two tokens), by level")
     x = u(200); x = x - x.mean(0); nb = torch.randint(0, 200, (200, 8), generator=g); half = torch.full((200, 8, D), .5)
     for keep in (True, False):                             # keep: every level starts from the identity again. Otherwise from the level before
@@ -58,14 +72,15 @@ def texts(v, w, y, g, share, n=32):                        # what an absent grou
     return torch.where(src < G, val * SYM + s, torch.where(src == G, (NV + y[:, None]) * SYM + s, noise))
 class Model(nn.Module):
     def __init__(s, how):
-        super().__init__(); s.how = how; H = D // 2; e = lambda n, d: nn.Parameter(torch.randn(n, d) * D ** -.5)
-        s.K, s.V, s.O, s.X = e(G + 1, H), e(NV, H), e(L, H), e((NV + L) * SYM, D); s.gate = nn.Parameter(torch.zeros(G, D)); s.fixed = torch.randn(NEW, H) * D ** -.5; s.read = nn.Sequential(nn.Linear(D, 4 * D), nn.GELU(), nn.Linear(4 * D, D))
+        super().__init__(); s.how = how; H = D // 2; box = lambda n, d: B * torch.atanh(1.98 * torch.rand(n, d) - .99)
+        e = lambda n, d: nn.Parameter(box(n, d) if how.startswith("box") else torch.randn(n, d) * D ** -.5)
+        s.K, s.V, s.O, s.X = e(G + 1, H), e(NV, H), e(L, H), e((NV + L) * SYM, D); s.gate = nn.Parameter(torch.zeros(G, D)); s.fixed = box(NEW, H) if how.startswith("box") else torch.randn(NEW, H) * D ** -.5; s.read = nn.Sequential(nn.Linear(D, 4 * D), nn.GELU(), nn.Linear(4 * D, D))
     def labels(s, v, w):                                   # a new label has the average of the known values, plus a fixed part of its own unless apart=0
         own = torch.cat([s.O[:S], s.O[:S].mean(0, keepdim=True) + APART * s.fixed]); x = torch.cat([s.K[G:].expand(L, -1), own], -1)
         if s.how.endswith("band"): n = x.norm(dim=-1, keepdim=True); x = x * n.clamp(.5, 1.5) / n
         a = torch.cat([s.K[:G][None].expand(L, G, -1), ((w / w.sum(2, keepdim=True).clamp(min=1e-9))[..., None] * s.V[v + OFF[None, :, None]]).sum(2)], -1)
         return merge(s.how, x, a, torch.sigmoid(s.gate) * (w.sum(2) > 0)[..., None])
-    def text(s, x): t = s.read(s.X[x].mean(1) * x.shape[1] ** .5); return F.normalize(t, dim=-1) if s.how.endswith("unit") else t
+    def text(s, x): t = s.read(s.X[x].mean(1) * x.shape[1] ** .5); return F.normalize(t, dim=-1) if s.how.endswith("unit") else squash(t) if s.how.startswith("box") else t
 def near(t, l): return -.5 * ((t[:, None] - l[None]) ** 2).sum(-1)      # for length 1 this ranks and trains exactly like similarity
 def one(arg, steps=1500):
     how, share, seed = arg; v, w, g = world(seed); torch.manual_seed(seed); m = Model(how); o = torch.optim.AdamW(m.parameters(), 2e-3)
