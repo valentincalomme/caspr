@@ -141,6 +141,7 @@ On the trained model from C, including its new language or task. No weights chan
 - **S5. Attention between queries.** One related and one unrelated set of questions, off and on. This also shows steering by asking an extra question. Pairs suit this: ask "translation?" and "same kind of thing?" about the same two words. Off everywhere else.
 - **S6. Layers on top of a trained model (proposal, 26 December).** What they are is in the research doc, 3.8. The model is saved and never changes, so no extra training of CASPr is needed. Two small parts:
   - **Prediction layer.** Train one on a task CASPr knows, and one on a task it doesn't. Compare with the nearest label where there is one, and with step 3 of experiment C, which also leaves the model as it is and trains tokens only.
+    - For the unknown task, read the projection of a task token that is only described, and that of the general task for meaning. As a control, use a task token without any features.
   - **Autoencoder.** Train one per task, once on the data of the model and once on other data. Show the error on ordinary texts, and on texts that are unusual on purpose, such as another language. Compare with the distance to the nearest known projections, which needs no training. Use held-out examples as the ordinary ones, because the model has already learned from its training examples.
   - Report how unusual and how often wrong separately. The two need not go together.
 

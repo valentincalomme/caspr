@@ -305,18 +305,25 @@ Not in the paper yet.
 - **Autoencoder, one per task:** learns to rebuild the projections of known examples. A large error means that a projection is unusual. This is separate from the distances to the targets.
 - **Unusual doesn't mean wrong.** Never present the error as the chance of a mistake.
 - **The autoencoder can be trained on your own data,** also if the model wasn't. Unusual then means unusual for that data. It needs no labels.
+- **The model doesn't have to know the task.** The autoencoder only tells usual projections from unusual ones, whatever the task is.
 
 **Watch out**
 - A prediction layer has a fixed list of answers. New labels and steering through the features of labels only work with distances. The features of the task and the input still count, because they change the projection.
 - With fixed targets, choosing the nearest is itself a linear classifier on the projection, with weights that follow from the features. A linear prediction layer only makes those weights free. On a task that CASPr already knows, the difference in score shows what describing the labels costs or gains.
-- A layer can only use what the projection contains. In 8.2, a frozen encoder with only a new task token to train learned a new question badly (at most 16%).
+- A layer can only use what the projection contains. Whether the projection of a task that is only described contains enough is not tested. In 8.2, training only a new task token was not enough (at most 16%), but there was no trained layer on top.
 - An autoencoder can also rebuild unusual input well, and then misses it.
 - Stopping the gradient is known from linear probes, so it is not a contribution.
 
-**Open: which projection does a new task read?** A projection only exists once a task is asked. For a task that CASPr knows, it is that task's own. For a new one:
-1. the projection of the known task that is closest;
-2. the projections of several known tasks, side by side;
-3. a new task token that is described by features, and not trained.
+**Which projection a layer reads (Settled, 26 December)**
+- **A task CASPr knows:** the projection of that task.
+- **A new task:** a new task token, described by features and not trained. By the rule for new values (3.1) it starts from the average of the known tasks, and its features set it apart.
+- **Otherwise a general task for meaning,** the null task. Its projection says what a text means, without asking anything specific. This is how embeddings are traditionally compared.
+- **Rejected:** the projection of the closest known task, or of several known tasks side by side.
+
+**Open: how does the task for meaning learn what meaning is?**
+1. Not at all. With nothing declared, it is the unknown task, so the average of the known ones.
+2. As a task with concepts as candidates: "dog" is nearest to `concept:dog`. This uses the mechanism as it is, but only covers words and short phrases.
+3. As a task on pairs: a text is nearer to its translation or paraphrase than to other texts. This covers sentences, but the candidates are then projections of texts instead of tokens, which is new.
 
 **To read in full before citing:** Alain and Bengio (2016) on linear probes, Denouden et al. (2018) on autoencoders that miss unusual input, Sun et al. (2022) on the distance to the nearest known examples.
 
