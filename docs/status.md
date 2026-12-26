@@ -45,7 +45,7 @@ Getting clearly above 74.5% with word pairs, and then with WordNet, is now in mi
 | How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
-| What is the answer of the task for meaning for a whole sentence? | Train on words only, several concepts, or pairs of texts | S6, and `docs/research.md`, 3.8 |
+| Does the signal between sentences need a margin? | No margin as everywhere else, or a margin for this signal only | S7, and `docs/research.md`, 3.6 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Licences of SIB-200 and Breaking NLI | To be looked up | Experiments A and C |

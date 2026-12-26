@@ -23,6 +23,7 @@ Labels: **Settled**, **Open**, **Parked**, as in the research doc.
 | S4 | Structure before any training | showcase |
 | S5 | Attention between queries | showcase |
 | S6 | Layers on top of a trained model (proposal) | showcase |
+| S7 | Signals between inputs | showcase |
 
 ## 2. Core experiments
 
@@ -144,6 +145,12 @@ On the trained model from C, including its new language or task. No weights chan
     - For the unknown task, read the projection of a task token that is only described, and that of the general task for meaning. As a control, use a task token without any features.
   - **Autoencoder.** Train one per task, once on the data of the model and once on other data. Show the error on ordinary texts, and on texts that are unusual on purpose, such as another language. Compare with the distance to the nearest known projections, which needs no training. Use held-out examples as the ordinary ones, because the model has already learned from its training examples.
   - Report how unusual and how often wrong separately. The two need not go together.
+- **S7. Signals between inputs (idea of Valentin, details are a proposal, 26 December).** Shows that two inputs can teach the model something together, without a new mechanism. See the research doc, 3.6.
+  - **Words:** the task for meaning with concepts only, and with the signal between inputs in a part of the batches. Same examples, same compute. Measure how often the nearest Dutch word to "dog" is "hond", for concepts that were not in training.
+  - **Sentences:** the same measure on translated sentences, for example from Tatoeba or MASSIVE. Compare a model trained on words only with one that also saw pairs of sentences.
+  - **Control:** the same signal with shuffled pairs.
+  - **Report the spread of the projections,** to catch that all of them end up on one point.
+  - Keep all translations of a sentence in the same split.
 
 ## 4. Tasks and data
 

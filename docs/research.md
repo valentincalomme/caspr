@@ -285,6 +285,23 @@ Paper: 3.5.
 
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 
+**Signals between inputs (Settled as an idea, 26 December)**
+- Two inputs can teach the model something together, next to what each learns from its own target. The projection of "dog" should be nearer to that of "hond" than to those of words that don't mean dog.
+- This follows from the design, because projections and targets are compared by distance in the same space. The loss keeps its form, with the projections of other inputs as candidates.
+- It is an extra signal, and not needed for every training example.
+- **Words:** the task for meaning (3.8) has both signals, the concept and the other inputs with the same concept.
+- **Sentences:** only the signal between inputs, from translations or sentences that mean the same. A sentence has no concept as its target.
+- Shown in S7. Learning from pairs of inputs is well known, such as in SetFit (Tunstall et al., 2022). Don't claim it as new. What to show is that it needs no separate mechanism.
+
+**Open: does the signal between sentences need a margin?** Without one, the loss is also zero when all sentences lie on one point. For words, the concepts keep them apart. For sentences nothing does, apart from other tasks.
+1. No margin, as everywhere else, and measure the spread of the projections.
+2. A margin for this signal only.
+
+**Watch out**
+- Compare projections of the same task only. The language of "dog" and "hond" differs, so for that task they should not be close.
+- Words with the same or nearly the same meaning can end up in one batch as wrong candidates. For words the concept tells, for sentences nothing does.
+- Pairs have to be in the same batch, which the samplers don't arrange yet.
+
 ### 3.7 Training on many tasks (Settled: adaptive)
 Paper: 3.7. Code: `docs/implementation.md`, 8.3.
 
@@ -324,13 +341,10 @@ Not in the paper yet.
 - It gets the abstract concept out of a text: "dog" and "hond" both have `concept:dog` as the nearest candidate. It is an ordinary task, trained along with the others.
 - **The goal:** things that mean the same are close, whatever the language.
 - The word lists have what is needed for nouns in English and Dutch. Verbs such as "run" are not in them yet. When asking, hide the feature that says what the word means, because it is the answer.
-- **Watch out: the loss doesn't ask for the goal itself.** Without a margin it is satisfied once `concept:dog` is the nearest concept, so "dog" and "hond" can both be right and still lie apart. Measure it: is the projection of "dog" nearer to that of "hond" than to those of other words?
+- **Being nearest to the concept is not enough.** "dog" and "hond" can both be right and still lie apart. That is what the signal between inputs is for (3.6).
 - **Rejected:** not training it at all, which gives the average of the known tasks.
 
-**Open: what is the answer for a whole sentence?** No list has a concept for "a dog runs".
-1. Train on words and short phrases only, and measure whether sentences follow.
-2. Several right answers, `concept:dog` and `concept:run`, nearer than all others. This is an ordering in tiers (3.6), which is designed but not built, and has no experiment so far (3.9). A limit: "a dog bites a man" and "a man bites a dog" get the same answer.
-3. Pairs of texts, where a sentence is nearer to its translation than to other sentences. The candidates are then projections instead of tokens, which is new.
+**Sentences (Settled, 26 December):** they are compared with the projections of sentences that mean the same, such as translations, and not with a concept (3.6). Rejected: several concepts as the answer for one sentence.
 
 **To read in full before citing:** Alain and Bengio (2016) on linear probes, Denouden et al. (2018) on autoencoders that miss unusual input, Sun et al. (2022) on the distance to the nearest known examples.
 
