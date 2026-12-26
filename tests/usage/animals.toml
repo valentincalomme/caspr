@@ -14,6 +14,7 @@ layers = 1
 reader_layers = 1
 heads = 2
 dropout = 0.0
+projection = "no limit"   # or "tanh"
 merge = { kind = "gated" }
 
 [sampler]

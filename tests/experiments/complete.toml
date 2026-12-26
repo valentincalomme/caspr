@@ -1,0 +1,43 @@
+# Every setting in one file. The tests change one thing at a time
+name = "complete"
+answers = "nothing"
+depth = "short"
+
+[data]
+language = "en"
+segments = "all"        # "last" hides the first sentence, as a control
+
+[data.features]
+kind = "none"           # or "default", or "shuffled" as a control. Both need the gated merge
+levels = 2              # how far features of features are followed, if there are any
+
+[data.word_pairs]
+kind = "none"           # or "few words", or "real words"
+
+[model]
+size = 128
+layers = 4
+reader_layers = 2
+heads = 4
+dropout = 0.2
+projection = "no limit"  # or "tanh", which keeps it in the range of the targets
+
+[model.merge]
+kind = "identity"       # or "gated"
+
+[sampler]
+kind = "everything"     # every example once per round, or "uniform", "by size", "adaptive"
+
+[training]
+rounds = 100
+batch_size = 32
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.0            # how much nearer the right answer has to be. 0: nearest is enough
+look_every = 5          # rounds between two looks at the development pairs
+
+[[stop]]
+kind = "nothing left to learn"
+
+[vary]
+seed = [0]

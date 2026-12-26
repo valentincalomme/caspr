@@ -24,7 +24,7 @@ VOCABULARY = Vocabulary.of(token for example in WITH_FEATURES for token in examp
 
 def settings(merge: IdentitySettings | GatedSettings) -> ModelSettings:
     """A tiny model."""
-    return ModelSettings(size=16, layers=1, reader_layers=1, heads=2, dropout=0.1, merge=merge)
+    return ModelSettings(size=16, layers=1, reader_layers=1, heads=2, dropout=0.1, projection="no limit", merge=merge)
 
 
 GATED = settings(GatedSettings(kind="gated"))

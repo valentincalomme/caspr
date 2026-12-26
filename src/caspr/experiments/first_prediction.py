@@ -25,7 +25,9 @@ def learn_by_heart(
 ) -> tuple[Predictor, Outcome]:
     """Train a model that is just large enough for ten examples, until none gives any loss."""
     vocabulary = Vocabulary()  # training adds what it meets
-    settings = ModelSettings(size=64, layers=2, reader_layers=1, heads=4, dropout=0.0, merge=merge)
+    settings = ModelSettings(
+        size=64, layers=2, reader_layers=1, heads=4, dropout=0.0, projection="no limit", merge=merge
+    )
     model = build_model(settings, vocabulary, seed=seed)
     outcome = Training(
         model=model,

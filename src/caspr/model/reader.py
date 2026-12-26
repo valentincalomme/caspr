@@ -19,20 +19,24 @@ class Reader(Protocol):
 
 
 class AttentionReader(nn.Module):
-    """Attention from the tasks to the input. The tasks don't see each other."""
+    """Attention from the tasks to the input. The tasks don't see each other.
 
-    def __init__(self, *, size: int, layers: int, heads: int, dropout: float) -> None:
+    With `limited`, every number of a projection lies between -1 and 1, like those of the targets.
+    """
+
+    def __init__(self, *, size: int, layers: int, heads: int, dropout: float, limited: bool = False) -> None:
         """Make every layer separately, so that none share weights."""
         super().__init__()
         self.layers = nn.ModuleList(_Layer(size=size, heads=heads, dropout=dropout) for _ in range(layers))
         self.out = nn.Sequential(nn.LayerNorm(size), nn.Linear(size, size))
+        self.limited = limited
 
     @override
     def forward(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places) -> Tensor:
         for layer in self.layers:
             tasks = layer(tasks, task_places, encoded, places)
         projections: Tensor = self.out(tasks)
-        return projections
+        return projections.tanh() if self.limited else projections
 
 
 class _Layer(nn.Module):

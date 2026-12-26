@@ -1,0 +1,26 @@
+[data]
+language = "en"
+segments = "all"
+word_pairs.kind = "none"
+features = { kind = "default", levels = 2 }
+
+[model]
+layers = 1
+reader_layers = 1
+dropout = 0.0
+projection = "no limit"   # or "tanh"
+merge = { kind = "gated" }
+
+[sampler]
+kind = "everything"     # every example once per round
+
+[training]
+rounds = 2
+batch_size = 4
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.0
+look_every = 1
+
+[[stop]]
+kind = "nothing left to learn"

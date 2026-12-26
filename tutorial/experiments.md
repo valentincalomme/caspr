@@ -24,6 +24,7 @@ layers = 1
 reader_layers = 1
 heads = 2
 dropout = 0.0
+projection = "no limit"   # or "tanh"
 merge = { kind = "gated" }
 
 [sampler]
@@ -68,9 +69,49 @@ A setting that is missing or misspelled is an error that names it. There are no 
 
 <!-- code: tests/usage/test_experiments.py:mistake -->
 ```python
-with pytest.raises(ValueError, match=r"missing: runs\[0\]\.training\.margin"):
+with pytest.raises(ValueError, match=r"training\.margin: Field required"):
     read_experiment(path)
 ```
+
+## Share settings between experiments
+
+Settings that belong together go in a file in the folder `parts`, next to the experiments. This is `parts/model/small.toml`:
+
+<!-- code: tests/usage/parts/model/small.toml -->
+```toml
+[model]
+size = 16
+heads = 2
+```
+
+An experiment names the files that it uses. Under `[vary]`, each file gives its own runs:
+
+<!-- code: tests/usage/sizes.toml -->
+```toml
+name = "sizes"
+answers = "nothing"
+depth = "short"
+use = ["animals"]                             # parts/animals.toml: everything but the size
+
+[vary]
+use = ["model/small", "model/large"]          # parts/model/small.toml and parts/model/large.toml
+seed = [0, 1]
+```
+
+<!-- code: tests/usage/test_experiments.py:reuse -->
+```python
+experiment = read_experiment(folder / "sizes.toml")
+
+assert experiment.varied == ("model.size", "model.heads", "seed")
+assert [(run.model.size, run.model.heads, run.seed) for run in experiment.runs] == [
+    (16, 2, 0),
+    (16, 2, 1),
+    (64, 4, 0),
+    (64, 4, 1),
+]
+```
+
+What the experiment gives itself comes before what is in the files it uses. If two of those files give the same setting, that is an error.
 
 ## Run it
 

@@ -66,7 +66,13 @@ def build_model(settings: ModelSettings, vocabulary: Vocabulary, *, seed: int) -
     return CasprModel(
         merge=_merge(settings, symbols=len(vocabulary)),
         encoder=TransformerEncoder(size=size, layers=settings.layers, heads=heads, dropout=dropout),
-        reader=AttentionReader(size=size, layers=settings.reader_layers, heads=heads, dropout=dropout),
+        reader=AttentionReader(
+            size=size,
+            layers=settings.reader_layers,
+            heads=heads,
+            dropout=dropout,
+            limited=settings.projection == "tanh",
+        ),
     )
 
 

@@ -83,13 +83,29 @@ def test_read_an_experiment() -> None:
     # --8<-- [end:read]
 
 
+def test_reuse_settings() -> None:
+    """Settings that belong together are in one file, and an experiment can compare such files."""
+    folder = Path(__file__).parent
+    # --8<-- [start:reuse]
+    experiment = read_experiment(folder / "sizes.toml")
+
+    assert experiment.varied == ("model.size", "model.heads", "seed")
+    assert [(run.model.size, run.model.heads, run.seed) for run in experiment.runs] == [
+        (16, 2, 0),
+        (16, 2, 1),
+        (64, 4, 0),
+        (64, 4, 1),
+    ]
+    # --8<-- [end:reuse]
+
+
 def test_a_mistake_in_a_file_is_named(tmp_path: Path) -> None:
     """Nothing gets a silent default."""
     text = (Path(__file__).parent / "animals.toml").read_text(encoding="utf-8")
     path = tmp_path / "animals.toml"
     path.write_text(text.replace("margin = 0.0\n", ""), encoding="utf-8")
     # --8<-- [start:mistake]
-    with pytest.raises(ValueError, match=r"missing: runs\[0\]\.training\.margin"):
+    with pytest.raises(ValueError, match=r"training\.margin: Field required"):
         read_experiment(path)
     # --8<-- [end:mistake]
 

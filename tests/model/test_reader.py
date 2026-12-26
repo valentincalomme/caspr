@@ -56,3 +56,13 @@ def test_a_projection_is_not_limited(reader: AttentionReader, two_tasks: Places,
     for weights in reader.out[1].parameters():
         weights.data *= 10
     torch.testing.assert_close(reader(tasks, two_tasks, encoded, places), 10 * before)
+
+
+@pytest.mark.spec("READER-6")
+def test_a_projection_can_be_limited(reader: AttentionReader, two_tasks: Places, places: Places) -> None:
+    """It is the tanh of what the same weights give without a limit."""
+    limited = AttentionReader(size=16, layers=2, heads=2, dropout=0.0, limited=True)
+    limited.load_state_dict(reader.state_dict())
+    tasks, encoded = torch.randn(1, 2, 16), torch.randn(1, 4, 16)
+    free = reader(tasks, two_tasks, encoded, places)
+    torch.testing.assert_close(limited(tasks, two_tasks, encoded, places), free.tanh())

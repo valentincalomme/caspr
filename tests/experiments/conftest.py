@@ -51,7 +51,13 @@ def tiny() -> RunSettings:
             word_pairs=NoWordPairs(kind="none"),
         ),
         model=ModelSettings(
-            size=32, layers=1, reader_layers=1, heads=4, dropout=0.0, merge=IdentitySettings(kind="identity")
+            size=32,
+            layers=1,
+            reader_layers=1,
+            heads=4,
+            dropout=0.0,
+            projection="no limit",
+            merge=IdentitySettings(kind="identity"),
         ),
         sampler=EverythingSettings(kind="everything"),
         training=TrainingSettings(

@@ -1,0 +1,12 @@
+# Does it help to keep projections in the range of the targets? Which difference counts as better is still to be decided.
+name = "projection"
+answers = "nothing"
+depth = "short"
+use = ["data/sick", "model/small", "training/until_learned"]  # files in experiments/parts
+
+[model.merge]
+kind = "identity"
+
+[vary]
+model.projection = ["no limit", "tanh"]
+seed = [0, 1, 2]

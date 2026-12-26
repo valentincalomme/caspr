@@ -4,11 +4,15 @@ Spec: specs/experiments/settings.md
 """
 
 import itertools
+import json
 import tomllib
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal, Never, TypeAliasType, cast, get_args, get_origin, get_type_hints
+from typing import Annotated, Literal
+
+from pydantic import Field, TypeAdapter, ValidationError
+from pydantic_core import ErrorDetails
 
 from caspr.data.pairs import Language
 
@@ -58,7 +62,7 @@ class DataSettings:
     language: Language
     segments: Literal["all", "last"]
     features: FeatureSettings
-    word_pairs: NoWordPairs | FewWordPairs | RealWordPairs
+    word_pairs: Annotated[NoWordPairs | FewWordPairs | RealWordPairs, Field(discriminator="kind")]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -84,7 +88,8 @@ class ModelSettings:
     reader_layers: int
     heads: int
     dropout: float
-    merge: IdentitySettings | GatedSettings
+    projection: Literal["no limit", "tanh"]  # with a tanh, it stays in the range of the targets
+    merge: Annotated[IdentitySettings | GatedSettings, Field(discriminator="kind")]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -149,9 +154,9 @@ class RunSettings:
     seed: int
     data: DataSettings
     model: ModelSettings
-    sampler: EverythingSettings | FixedMixSettings | AdaptiveSettings
+    sampler: Annotated[EverythingSettings | FixedMixSettings | AdaptiveSettings, Field(discriminator="kind")]
     training: TrainingSettings
-    stop: tuple[NothingLeftSettings | LimitSettings, ...]
+    stop: tuple[Annotated[NothingLeftSettings | LimitSettings, Field(discriminator="kind")], ...]
 
     def __post_init__(self) -> None:
         """Refuse features that no part of the model can use."""
@@ -175,29 +180,66 @@ class Experiment:
 
 
 def read_experiment(path: Path) -> Experiment:
-    """Read a file, and work out all of its runs."""
+    """Read a file and the files that it uses, and work out all of its runs."""
     try:
-        return _experiment(tomllib.loads(path.read_text(encoding="utf-8")))
+        return _experiment(tomllib.loads(path.read_text(encoding="utf-8")), path.parent / "parts")
     except ValueError as error:
         msg = f"{path}: {error}"
         raise ValueError(msg) from error
 
 
-def _experiment(table: dict[str, object]) -> Experiment:
-    about: dict[str, object] = {name: table.pop(name) for name in ("name", "answers", "depth") if name in table}
-    varied = dict(_leaves(_table(table.pop("vary", {}), "vary")))
-    for name, values in varied.items():
-        if not isinstance(values, list) or not values or any(values.count(value) > 1 for value in values):
-            msg = f"vary.{name} needs a list of different values, got {values!r}"
-            raise ValueError(msg)
+def _experiment(own: dict[str, object], parts: Path) -> Experiment:
+    about: dict[str, object] = {name: own.pop(name) for name in ("name", "answers", "depth") if name in own}
+    shared = _used(own.pop("use", []), parts)
+    choices = {name: _choices(name, values) for name, values in _leaves(_table(own.pop("vary", {}), "vary"))}
+    files = [_used([name], parts) for name in choices.get("use", [])]
+    varied = [found for name in choices for found in (_differences(files) if name == "use" else [name])]
+    experiment = parse(Experiment, {**about, "varied": varied, "runs": []})
     runs = []
-    for values in itertools.product(*(cast("list[object]", values) for values in varied.values())):
-        run = table
-        for name, value in zip(varied, values, strict=True):
-            run = _with(run, name.split("."), value)
-        runs.append(run)
-    whole: dict[str, object] = {**about, "varied": list(varied), "runs": runs}
-    return parse(Experiment, whole, "")
+    for values in itertools.product(*choices.values()):
+        run = own
+        for name, value in zip(choices, values, strict=True):
+            for setting, chosen in _leaves(_used([value], parts)) if name == "use" else [(name, value)]:
+                run = _with(
+                    run, setting.split("."), chosen, f"'{setting}' is varied, so nothing else in this file can give it"
+                )
+        runs.append(parse(RunSettings, _over(shared, run)))
+    return replace(experiment, runs=tuple(runs))
+
+
+def _choices(name: str, values: object) -> list[object]:
+    if not isinstance(values, list) or not values or any(values.count(value) > 1 for value in values):
+        msg = f"vary.{name} needs a list of different values, got {values!r}"
+        raise ValueError(msg)
+    return values
+
+
+def _used(names: object, parts: Path) -> dict[str, object]:
+    """Put the settings of several files together. Two files that give the same setting would hide a choice."""
+    together: dict[str, object] = {}
+    for name in parse(tuple[str, ...], names, "use"):
+        path = parts / f"{name}.toml"
+        if not path.is_file():
+            msg = f"use: there is no file {path}"
+            raise ValueError(msg)
+        try:
+            table = tomllib.loads(path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            msg = f"{path}: {error}"
+            raise ValueError(msg) from error
+        for setting, value in _leaves(table):
+            together = _with(together, setting.split("."), value, f"'{setting}' is in two of the files that are used")
+    return together
+
+
+def _differences(tables: Sequence[Table]) -> list[str]:
+    """Return the settings that are not the same in all of these."""
+    flat = [dict(_leaves(table)) for table in tables]
+    return [
+        name
+        for name in dict(itertools.chain(*(table.items() for table in flat)))
+        if any(name not in table or table[name] != flat[0].get(name) for table in flat)
+    ]
 
 
 def _leaves(table: Table, path: str = "") -> Iterator[tuple[str, object]]:
@@ -208,67 +250,49 @@ def _leaves(table: Table, path: str = "") -> Iterator[tuple[str, object]]:
             yield f"{path}{name}", value
 
 
-def _with(table: dict[str, object], path: Sequence[str], value: object) -> dict[str, object]:
+def _with(table: Table, path: Sequence[str], value: object, twice: str) -> dict[str, object]:
     """Return a copy with one value added."""
     first, *rest = path
     if rest:
-        return {**table, first: _with(_table(table.get(first, {}), first), rest, value)}
+        return {**table, first: _with(_table(table.get(first, {}), first), rest, value, twice)}
     if first in table:
-        msg = f"'{first}' is varied, so it can't have a fixed value as well"
-        raise ValueError(msg)
+        raise ValueError(twice)
     return {**table, first: value}
 
 
+def _over(below: Table, above: Table) -> dict[str, object]:
+    """Put two tables together. The second one counts where both give a setting."""
+    together = {**below, **above}
+    for name, value in above.items():
+        if isinstance(value, dict) and isinstance(under := below.get(name), dict):
+            together[name] = _over(under, value)
+    return together
+
+
 def _table(value: object, where: str) -> dict[str, object]:
-    return value if isinstance(value, dict) else _refuse(value, where, "a table")
-
-
-def parse[T](kind: type[T], value: object, where: str) -> T:
-    """Turn what TOML gives into a dataclass, and refuse everything that doesn't fit exactly."""
-    return cast("T", _parse(kind, value, where))
-
-
-def _parse(kind: object, value: object, where: str) -> object:
-    if isinstance(kind, TypeAliasType):
-        return _parse(kind.__value__, value, where)
-    if get_origin(kind) is tuple:
-        items = value if isinstance(value, list) else _refuse(value, where, "a list")
-        return tuple(_parse(get_args(kind)[0], item, f"{where}[{place}]") for place, item in enumerate(items))
-    if options := [option for option in get_args(kind) if is_dataclass(option)]:
-        return _parse_table(_option(options, _table(value, where), where), _table(value, where), where)
-    if isinstance(kind, type) and is_dataclass(kind):
-        return _parse_table(kind, _table(value, where), where)
-    return _parse_simple(kind, value, where)
-
-
-def _parse_simple(kind: object, value: object, where: str) -> object:
-    if get_origin(kind) is Literal:
-        if isinstance(value, str) and value in get_args(kind):
-            return value
-        _refuse(value, where, f"one of {', '.join(map(repr, get_args(kind)))}")
-    if kind is float and type(value) is int:
-        return float(value)
-    return value if type(value) is kind else _refuse(value, where, f"of type {getattr(kind, '__name__', kind)}")
-
-
-def _option(options: Sequence[object], table: Table, where: str) -> type:
-    """Find the dataclass with this kind."""
-    by_kind = {name: option for option in options for name in get_args(get_type_hints(option)["kind"])}
-    found = by_kind.get(str(table.get("kind")))
-    return cast("type", found) if found else _refuse(dict(table), where, f"of a kind: {', '.join(map(repr, by_kind))}")
-
-
-def _refuse(value: object, where: str, expected: str) -> Never:
-    msg = f"{where} has to be {expected}, got {value!r}"
+    if isinstance(value, dict):
+        return value
+    msg = f"{where}: should be a table, got {value!r}"
     raise ValueError(msg)
 
 
-def _parse_table(kind: type, table: Table, where: str) -> object:
-    names = {field.name for field in fields(kind)}
-    prefix = f"{where}." if where else ""
-    for problem, wrong in (("missing", names - set(table)), ("unknown", set(table) - names)):
-        if wrong:
-            msg = f"{problem}: {', '.join(prefix + name for name in sorted(wrong))}"
-            raise ValueError(msg)
-    hints = get_type_hints(kind)
-    return kind(**{name: _parse(hints[name], value, prefix + name) for name, value in table.items()})
+def parse[T](kind: type[T], value: object, where: str = "") -> T:
+    """Turn what TOML gives into a dataclass, and refuse everything that doesn't fit exactly."""
+    try:
+        # As JSON, because only there a list may become a tuple without being loose about the rest
+        return TypeAdapter(kind).validate_json(json.dumps(value, default=str), strict=True, extra="forbid")
+    except ValidationError as error:
+        raise ValueError("; ".join(_problem(value, where, found) for found in error.errors())) from None
+
+
+def _problem(value: object, where: str, found: ErrorDetails) -> str:
+    """Name the place as it is in the file, and say what is wrong."""
+    place = where
+    for step in found["loc"]:
+        if isinstance(value, dict) and step not in value and step == value.get("kind"):
+            continue  # Pydantic adds which of several dataclasses it was reading
+        place += f"[{step}]" if isinstance(step, int) else f".{step}" if place else step
+        inside = dict(enumerate(value)) if isinstance(value, list) else value
+        value = inside.get(step) if isinstance(inside, dict) else None
+    got = "" if found["type"] in {"missing", "unexpected_keyword_argument", "value_error"} else f", got {value!r}"
+    return f"{place}: {found['msg'].removeprefix('Value error, ')}{got}".removeprefix(": ")

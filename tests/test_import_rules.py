@@ -25,6 +25,8 @@ ALLOWED = {
         "caspr.evaluation",
         "caspr.training",
         "caspr.tracking",
+        "pydantic",
+        "pydantic_core",
         "torch",
     },
 }

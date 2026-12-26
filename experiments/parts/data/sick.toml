@@ -1,0 +1,11 @@
+# English SICK, both sentences, without features or word pairs
+[data]
+language = "en"
+segments = "all"        # "last" hides the first sentence, as a control
+
+[data.features]
+kind = "none"           # or "default", or "shuffled" as a control. Both need the gated merge
+levels = 2              # how far features of features are followed, if there are any
+
+[data.word_pairs]
+kind = "none"           # or "few words", or "real words"

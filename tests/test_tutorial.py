@@ -61,7 +61,8 @@ def test_every_marked_part_is_shown() -> None:
     shown = {match for text in PAGES.values() for match in SHOWN.findall(text)}
     python = {(f"tests/usage/{path.name}", name) for path in USAGE if path.suffix == ".py" for name in sections(path)}
     files = {(f"tests/usage/{path.name}", "") for path in USAGE if path.suffix == ".toml"}
-    assert shown == python | files
+    assert python | files <= shown
+    assert all((ROOT / file).is_file() for file, _ in shown)
 
 
 def test_every_page_is_in_the_menu() -> None:

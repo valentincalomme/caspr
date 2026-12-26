@@ -106,7 +106,7 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 **Settled, 25 December 2026**
 - **Training and tracking:** plain PyTorch and MLflow (section 5).
 - **Python 3.15.** MLflow 3.19.0 and PyTorch 2.16.0 ran on 3.15.3 in our small test. On the beta 3.15.0b4 MLflow failed, so use a final version.
-- **An experiment is a TOML file,** read into frozen dataclasses. No extra dependency, and a file can be compared and logged as it is.
+- **An experiment is a TOML file,** read into frozen dataclasses. **Files can be shared (Valentin, 26 December 2026):** settings that belong together are in `experiments/parts/`, and an experiment names the ones it uses, or varies them. Pydantic checks the settings. It was already installed, because MLflow needs it. Hydra was the alternative. It would have replaced parts that already work, and its stable version doesn't list our version of Python.
 
 - **Tests cover everything,** not only `src/caspr`. Design checks become tests as well (8.7).
 
@@ -145,6 +145,7 @@ src/caspr/
   tracking/      the only place that imports MLflow
   experiments/   settings, build.py, train.py, run.py, table.py
 experiments/     one TOML file per experiment
+  parts/         settings that experiments share
 data/            manifest.toml is committed, the data itself is not
 tests/           same folders as src/caspr, and usage/ for the examples in tutorial/
 ```
@@ -358,11 +359,15 @@ So the new merge learns the ten pairs, but not faster. With the larger step size
 ```toml
 name = "merge"
 answers = "RQ1"
+depth = "short"
+use = ["data/sick", "model/small", "training/until_learned"]
 
 [vary]
-"model.merge" = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
+model.merge = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
 seed = [0, 1, 2, 3, 4]
 ```
+
+Two are ready to run: `experiments/margin.toml` and `experiments/projection.toml`, on SICK without features, with three seeds each. Neither has run.
 
 **What it takes (proposal):**
 
@@ -374,8 +379,8 @@ seed = [0, 1, 2, 3, 4]
 | Decision | Versions | Setting | Scripts it replaces |
 |---|---|---|---|
 | Merge | Gated average, added and scaled to length 1, R-GCN, no groups | New | `fusion`, `groups`, `feature_count`, `scale` |
-| Range of the projection | No limit, tanh | New | |
-| Margin | 0, 0.2 | Exists | |
+| Range of the projection | No limit, tanh | Exists, `experiments/projection.toml` | |
+| Margin | 0, 0.2 | Exists, `experiments/margin.toml` | |
 | Levels of features | 0, 1, 2 | Exists | `depth` |
 | Mixing tasks | Adaptive, uniform, by size | Exists | `sampling` |
 | Identity | Half key and half value, added | New | `identity` |

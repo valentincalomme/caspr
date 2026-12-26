@@ -28,7 +28,7 @@ On SICK, a neural network is not needed to get 74.5%: counting shared words and 
 **Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Specs of the parts are in `specs/`.
 
 **Next to the code:**
-1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`.
+1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/margin.toml` and `experiments/projection.toml`, the first two design decisions as experiments: six runs each.
 2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
 3. **Write Section 4.** It can start now.
 

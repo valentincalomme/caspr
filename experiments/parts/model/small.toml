@@ -1,0 +1,8 @@
+# The sizes of a small model. The numbers are not tuned
+[model]
+size = 128
+layers = 4
+reader_layers = 2
+heads = 4
+dropout = 0.2
+projection = "no limit"  # or "tanh", which keeps it in the range of the targets
