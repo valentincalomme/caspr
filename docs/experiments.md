@@ -22,6 +22,8 @@ Labels: **Settled**, **Open**, **Parked**, as in the research doc.
 | S3 | Target-to-target loss as an extra signal | showcase |
 | S4 | Structure before any training | showcase |
 | S5 | Attention between queries | showcase |
+| S6 | Layers on top of a trained model (proposal) | showcase |
+| S7 | Signals between inputs | showcase |
 
 ## 2. Core experiments
 
@@ -141,6 +143,17 @@ On the trained model from C, including its new language or task. No weights chan
 - **S3. Target-to-target loss.** Same data, one extra signal. LEAM has a simple version: every label vector must be classified as its own label. Watch the cost: in Bertinetto et al. (2020), making mistakes less severe raised the error rate itself (31.6% to 37.2%). Report both, and add a random hierarchy as control, as they did. Show the label space with and without it.
 - **S4. Structure before training.** Compare label distances in an untrained model, with and without features. No training needed. Shows that structure exists, not that it helps. A does that.
 - **S5. Attention between queries.** One related and one unrelated set of questions, off and on. This also shows steering by asking an extra question. Pairs suit this: ask "translation?" and "same kind of thing?" about the same two words. Off everywhere else.
+- **S6. Layers on top of a trained model (proposal, 26 December).** What they are is in the research doc, 3.8. The model is saved and never changes, so no extra training of CASPr is needed. Two small parts:
+  - **Prediction layer.** Train one on a task CASPr knows, and one on a task it doesn't. Compare with the nearest label where there is one, and with step 3 of experiment C, which also leaves the model as it is and trains tokens only.
+    - For the unknown task, read the projection of a task token that is only described, and that of the general task for meaning. As a control, use a task token without any features.
+  - **Autoencoder.** Train one per task, once on the data of the model and once on other data. Show the error on ordinary texts, and on texts that are unusual on purpose, such as another language. Compare with the distance to the nearest known projections, which needs no training. Use held-out examples as the ordinary ones, because the model has already learned from its training examples.
+  - Report how unusual and how often wrong separately. The two need not go together.
+- **S7. Signals between inputs (idea of Valentin, details are a proposal, 26 December).** Shows that two inputs can teach the model something together, without a new mechanism. See the research doc, 3.6.
+  - **Words:** the task for meaning with concepts only, and with the signal between inputs in a part of the batches. Same examples, same compute. Measure how often the nearest Dutch word to "dog" is "hond", for concepts that were not in training.
+  - **Sentences:** the same measure on translated sentences, for example from Tatoeba or MASSIVE. Compare a model trained on words only with one that also saw pairs of sentences.
+  - **Control:** the same signal with shuffled pairs.
+  - **No margin,** as everywhere else. Always train the signal together with other tasks, and report the spread of the projections, to catch that all of them end up on one point.
+  - Keep all translations of a sentence in the same split.
 
 ## 4. Tasks and data
 

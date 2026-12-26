@@ -292,6 +292,21 @@ Paper: 3.5.
 
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 
+**Signals between inputs (Settled as an idea, 26 December)**
+- Two inputs can teach the model something together, next to what each learns from its own target. The projection of "dog" should be nearer to that of "hond" than to those of words that don't mean dog.
+- This follows from the design, because projections and targets are compared by distance in the same space. The loss keeps its form, with the projections of other inputs as candidates.
+- It is an extra signal, and not needed for every training example.
+- **Words:** the task for meaning (3.8) has both signals, the concept and the other inputs with the same concept.
+- **Sentences:** only the signal between inputs, from translations or sentences that mean the same. A sentence has no concept as its target.
+- Shown in S7. Learning from pairs of inputs is well known, such as in SetFit (Tunstall et al., 2022). Don't claim it as new. What to show is that it needs no separate mechanism.
+
+**No margin here either (Settled, 26 December).** The loss is then also zero when all sentences lie on one point. For words, the concepts keep them apart. For sentences only the other tasks do, so S7 trains this signal together with other tasks and reports the spread of the projections.
+
+**Watch out**
+- Compare projections of the same task only. The language of "dog" and "hond" differs, so for that task they should not be close.
+- Words with the same or nearly the same meaning can end up in one batch as wrong candidates. For words the concept tells, for sentences nothing does.
+- Pairs have to be in the same batch, which the samplers don't arrange yet.
+
 ### 3.7 Training on many tasks (Settled: adaptive)
 Paper: 3.7. Code: `docs/implementation.md`, 8.3.
 
@@ -302,8 +317,41 @@ Paper: 3.7. Code: `docs/implementation.md`, 8.3.
 - **Which examples:** a separate set, not the validation set that we report or use for choosing models. Otherwise it influences training.
 - Compare with equal sampling and sampling by size. The three can be exchanged without touching the rest of the code (25 December).
 
-### 3.8 Confidence (Parked)
-Prediction, ranking and confidence are separate outputs. Worth a paragraph. No research question depends on it.
+### 3.8 Layers on top of a trained model (what they are is Settled, their place in the thesis is Open)
+Not in the paper yet.
+
+**Settled (Valentin, 26 December)**
+- **They come after CASPr, not in it.** They take a projection as input, and are meant for inference. Nothing flows back, so they change neither what CASPr is nor how it learns. Answering by distance stays the way CASPr predicts.
+- **What they show:** CASPr can be tuned for a specific task without changing the model at all.
+- **Prediction layer, one per task:** turns the projection into one score per answer, such as English, Dutch or French.
+- **Autoencoder, one per task:** learns to rebuild the projections of known examples. A large error means that a projection is unusual. This is separate from the distances to the targets.
+- **Unusual doesn't mean wrong.** Never present the error as the chance of a mistake.
+- **The autoencoder can be trained on your own data,** also if the model wasn't. Unusual then means unusual for that data. It needs no labels.
+- **The model doesn't have to know the task.** The autoencoder only tells usual projections from unusual ones, whatever the task is.
+
+**Watch out**
+- A prediction layer has a fixed list of answers. New labels and steering through the features of labels only work with distances. The features of the task and the input still count, because they change the projection.
+- With fixed targets, choosing the nearest is itself a linear classifier on the projection, with weights that follow from the features. A linear prediction layer only makes those weights free. On a task that CASPr already knows, the difference in score shows what describing the labels costs or gains.
+- A layer can only use what the projection contains. Whether the projection of a task that is only described contains enough is not tested. In 8.2, training only a new task token was not enough (at most 16%), but there was no trained layer on top.
+- An autoencoder can also rebuild unusual input well, and then misses it.
+- Stopping the gradient is known from linear probes, so it is not a contribution.
+
+**Which projection a layer reads (Settled, 26 December)**
+- **A task CASPr knows:** the projection of that task.
+- **A new task:** a new task token, described by features and not trained. By the rule for new values (3.1) it starts from the average of the known tasks, and its features set it apart.
+- **Otherwise a general task for meaning,** the null task. Its projection says what a text means, without asking anything specific. This is how embeddings are traditionally compared.
+- **Rejected:** the projection of the closest known task, or of several known tasks side by side.
+
+**The task for meaning is trained with concepts as answers (Settled, 26 December)**
+- It gets the abstract concept out of a text: "dog" and "hond" both have `concept:dog` as the nearest candidate. It is an ordinary task, trained along with the others.
+- **The goal:** things that mean the same are close, whatever the language.
+- The word lists have what is needed for nouns in English and Dutch. Verbs such as "run" are not in them yet. When asking, hide the feature that says what the word means, because it is the answer.
+- **Being nearest to the concept is not enough.** "dog" and "hond" can both be right and still lie apart. That is what the signal between inputs is for (3.6).
+- **Rejected:** not training it at all, which gives the average of the known tasks.
+
+**Sentences (Settled, 26 December):** they are compared with the projections of sentences that mean the same, such as translations, and not with a concept (3.6). Rejected: several concepts as the answer for one sentence.
+
+**To read in full before citing:** Alain and Bengio (2016) on linear probes, Denouden et al. (2018) on autoencoders that miss unusual input, Sun et al. (2022) on the distance to the nearest known examples.
 
 ### 3.9 Other decisions of 25 December 2026
 - **Where features come from (Settled):** existing resources where possible, some computed from the training data (such as how often a character occurs in a language), some defined by us (characters have many properties that no dataset lists), and some learned as a task (an apple is a fruit).
@@ -349,7 +397,7 @@ Written last. Three outcomes are worth preparing for:
 - Languages and tasks further away than those tested in RQ3.
 - Dropping groups of features during training, together with sometimes hiding a token's value (design check 8.13).
 - Negation as more than a sign: exceptions to inherited features, "probably not" (design check 8.12).
-- Confidence profiles and outlier detection.
+- Confidence profiles and outlier detection, beyond the autoencoder of 3.8.
 - Correcting attention after deployment.
 - Producing whole documents, and faster ways to produce long texts.
 - Code, music and other structured input.
