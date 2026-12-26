@@ -396,4 +396,4 @@ With training, set up as above. Accuracy in % on new labels, ten seeds. Known la
 - The range alone doesn't stop an average from shrinking, and adding pushes numbers against the edges: with 64 groups, 59% are beyond 0.9.
 - Scaled back, tanh does as well as our current design (41, 18 and 9), and meets all of the requirements.
 - The range also helps the average without scaling: 29 against 1. Why was not tested.
-- The checks spread starting values evenly. In training they can move. The average length of labels stayed within 12% of a random point.
+- The checks spread starting values evenly. In training they can move. With the version in bold, labels ended up 8 to 16% longer than a random point on average.
