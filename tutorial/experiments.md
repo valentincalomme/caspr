@@ -18,8 +18,8 @@ An experiment names one file for each. This is `animals.toml`, a tiny one that c
 <!-- code: tests/usage/animals.toml -->
 ```toml
 name = "animals"
-answers = "nothing"     # or the research question, such as "RQ1"
-depth = "short"
+answers = "nothing"     # the research question it gives evidence for: "RQ1" to "RQ4". "nothing": only a trial or a design choice
+depth = "short"         # how much evidence: "full" (5 seeds), "medium" (3 seeds) or "short" (only a hint)
 model = "tiny"          # model/tiny.toml
 tasks = "animals"       # tasks/animals.toml
 training = "short"      # training/short.toml
@@ -32,6 +32,8 @@ features = ["none", "default", "shuffled"]
 seed = [0, 1]
 ```
 
+- **`answers`** is the research question of the thesis that the experiment gives evidence for. `"nothing"` means that no claim rests on it, for example when it only helps to choose a setting.
+- **`depth`** is how much evidence it gives: `"full"`, `"medium"` or `"short"`. It is only a label for the table, and changes nothing about the runs. The number of seeds is set under `[sweep]`.
 - **`[override]`** changes a single setting of those files.
 - **`[sweep]`** gives one run for every combination: 3 kinds of features × 2 seeds = 6 runs. It can hold names of files, as here, or single settings, such as `training.margin`.
 

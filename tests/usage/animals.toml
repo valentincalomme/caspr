@@ -1,6 +1,6 @@
 name = "animals"
-answers = "nothing"     # or the research question, such as "RQ1"
-depth = "short"
+answers = "nothing"     # the research question it gives evidence for: "RQ1" to "RQ4". "nothing": only a trial or a design choice
+depth = "short"         # how much evidence: "full" (5 seeds), "medium" (3 seeds) or "short" (only a hint)
 model = "tiny"          # model/tiny.toml
 tasks = "animals"       # tasks/animals.toml
 training = "short"      # training/short.toml
