@@ -295,8 +295,30 @@ Paper: 3.7. Code: `docs/implementation.md`, 8.3.
 - **Which examples:** a separate set, not the validation set that we report or use for choosing models. Otherwise it influences training.
 - Compare with equal sampling and sampling by size. The three can be exchanged without touching the rest of the code (25 December).
 
-### 3.8 Confidence (Parked)
-Prediction, ranking and confidence are separate outputs. Worth a paragraph. No research question depends on it.
+### 3.8 Layers on top of a trained model (what they are is Settled, their place in the thesis is Open)
+Not in the paper yet.
+
+**Settled (Valentin, 26 December)**
+- **They come after CASPr, not in it.** They take a projection as input, and are meant for inference. Nothing flows back, so they change neither what CASPr is nor how it learns. Answering by distance stays the way CASPr predicts.
+- **What they show:** CASPr can be tuned for a specific task without changing the model at all.
+- **Prediction layer, one per task:** turns the projection into one score per answer, such as English, Dutch or French.
+- **Autoencoder, one per task:** learns to rebuild the projections of known examples. A large error means that a projection is unusual. This is separate from the distances to the targets.
+- **Unusual doesn't mean wrong.** Never present the error as the chance of a mistake.
+- **The autoencoder can be trained on your own data,** also if the model wasn't. Unusual then means unusual for that data. It needs no labels.
+
+**Watch out**
+- A prediction layer has a fixed list of answers. New labels and steering through the features of labels only work with distances. The features of the task and the input still count, because they change the projection.
+- With fixed targets, choosing the nearest is itself a linear classifier on the projection, with weights that follow from the features. A linear prediction layer only makes those weights free. On a task that CASPr already knows, the difference in score shows what describing the labels costs or gains.
+- A layer can only use what the projection contains. In 8.2, a frozen encoder with only a new task token to train learned a new question badly (at most 16%).
+- An autoencoder can also rebuild unusual input well, and then misses it.
+- Stopping the gradient is known from linear probes, so it is not a contribution.
+
+**Open: which projection does a new task read?** A projection only exists once a task is asked. For a task that CASPr knows, it is that task's own. For a new one:
+1. the projection of the known task that is closest;
+2. the projections of several known tasks, side by side;
+3. a new task token that is described by features, and not trained.
+
+**To read in full before citing:** Alain and Bengio (2016) on linear probes, Denouden et al. (2018) on autoencoders that miss unusual input, Sun et al. (2022) on the distance to the nearest known examples.
 
 ### 3.9 Other decisions of 25 December 2026
 - **Where features come from (Settled):** existing resources where possible, some computed from the training data (such as how often a character occurs in a language), some defined by us (characters have many properties that no dataset lists), and some learned as a task (an apple is a fruit).
@@ -342,7 +364,7 @@ Written last. Three outcomes are worth preparing for:
 - Languages and tasks further away than those tested in RQ3.
 - Dropping groups of features during training, together with sometimes hiding a token's value (design check 8.13).
 - Negation as more than a sign: exceptions to inherited features, "probably not" (design check 8.12).
-- Confidence profiles and outlier detection.
+- Confidence profiles and outlier detection, beyond the autoencoder of 3.8.
 - Correcting attention after deployment.
 - Producing whole documents, and faster ways to produce long texts.
 - Code, music and other structured input.
