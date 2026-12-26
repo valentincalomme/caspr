@@ -1,0 +1,10 @@
+# The control: the same facts, but every token gets those of another one
+size = 128
+levels = 2
+merge.kind = "gated"
+
+[files.characters]
+shuffled = true
+
+[files.languages]
+shuffled = true

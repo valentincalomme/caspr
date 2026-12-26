@@ -1,13 +1,12 @@
 """Tests of the identity of a token."""
 
-from dataclasses import replace
-
 import pytest
 import torch
 
 from caspr.core.vocabulary import ROWS
 from caspr.model.batch import FeatureIds, TokenIds
-from caspr.model.identity import IdentityMerge, symbol_table
+from caspr.model.identity import symbol_table
+from caspr.model.merge import GatedMerge, LearnedGates
 
 
 def ids(*pairs: tuple[int, int]) -> TokenIds:
@@ -33,7 +32,7 @@ def ids(*pairs: tuple[int, int]) -> TokenIds:
 @pytest.mark.spec("IDENTITY-1", "IDENTITY-2")
 def test_a_worked_example() -> None:
     """The first line of the table in 3.2.5: [1, 0, 0.6, 0.2], here with a tanh for every number."""
-    merge = IdentityMerge(symbols=2, size=4)
+    merge = GatedMerge(symbols=2, size=4, gates=LearnedGates(size=4))
     merge.embedding.weight.data = torch.tensor([[1.0, 0.0], [0.6, 0.2]])
     expected = torch.tensor([1.0, 0.0, 0.6, 0.2]).tanh()
     torch.testing.assert_close(merge(ids((0, 1)))[0, 0], expected)
@@ -43,7 +42,7 @@ def test_a_worked_example() -> None:
 def test_the_whole_space_is_used() -> None:
     """Every fifth of the range from -1 to 1 gets about a fifth of the numbers, and none lies outside."""
     torch.manual_seed(0)
-    vectors = IdentityMerge(symbols=2, size=20_000)(ids((0, 1)))
+    vectors = GatedMerge(symbols=2, size=20_000, gates=LearnedGates(size=20_000))(ids((0, 1)))
     assert vectors.abs().max() < 1
     assert (torch.histc(vectors, bins=5, min=-1, max=1) / 20_000).tolist() == pytest.approx([0.2] * 5, abs=0.02)
 
@@ -51,32 +50,14 @@ def test_the_whole_space_is_used() -> None:
 @pytest.mark.spec("IDENTITY-3")
 def test_a_symbol_is_the_same_as_key_and_as_value() -> None:
     """With the same symbol twice, both halves are equal."""
-    first, second = IdentityMerge(symbols=5, size=16)(ids((3, 3))).chunk(2, dim=-1)
+    first, second = GatedMerge(symbols=5, size=16, gates=LearnedGates(size=16))(ids((3, 3))).chunk(2, dim=-1)
     torch.testing.assert_close(first, second)
 
 
 def test_an_odd_size_is_refused() -> None:
     """It can't be split into two halves."""
     with pytest.raises(ValueError, match="has to be even"):
-        IdentityMerge(symbols=5, size=7)
-
-
-@pytest.mark.spec("IDENTITY-4")
-def test_a_token_with_features_is_refused() -> None:
-    """Ignoring what was declared would make experiment A meaningless without anyone noticing."""
-    plain, one = ids((0, 1), (0, 2)), torch.tensor([0])
-    declared = FeatureIds(
-        tokens=torch.tensor([1]),
-        polarities=torch.ones(1),
-        weights=torch.ones(1),
-        groups=one,
-        group_owners=one,
-        group_roles=one,
-        group_keys=one,
-        depth=1,
-    )
-    with pytest.raises(ValueError, match="tokens with features"):
-        IdentityMerge(symbols=5, size=16)(replace(plain, features=declared))
+        GatedMerge(symbols=5, size=7, gates=LearnedGates(size=7))
 
 
 def unknown(which: int, *, row: int = 1) -> int:

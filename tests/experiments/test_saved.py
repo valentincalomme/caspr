@@ -1,18 +1,35 @@
 """Tests of saving and loading a trained model."""
 
+from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 
 import pytest
 import torch
+from torch import Tensor
 
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import Declare
+from caspr.data.pairs import Dataset
 from caspr.data.rounds import RoundsByLength
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.experiments.build import build_model
-from caspr.experiments.saved import load_model, save_model
-from caspr.experiments.settings import GatedSettings, IdentitySettings, ModelSettings
+from caspr.experiments.saved import features_of, load_model, save_model, start_model
+from caspr.experiments.settings import (
+    AttentionSettings,
+    FeatureSettings,
+    FewWordSettings,
+    FileSettings,
+    GatedSettings,
+    ModelPart,
+    ModelSettings,
+    RunSettings,
+    SavedFeatureSettings,
+    SavedModelSettings,
+    TransformerSettings,
+)
+from caspr.experiments.train import Trained, prepare, train
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
 from caspr.training.fit import FitSettings, Training
@@ -22,28 +39,28 @@ WITH_FEATURES = [Declare(levels=2).example(example) for example in EXAMPLES]
 VOCABULARY = Vocabulary.of(token for example in WITH_FEATURES for token in example.request.tokens())
 
 
-def settings(merge: IdentitySettings | GatedSettings) -> ModelSettings:
-    """A tiny model."""
-    return ModelSettings(size=16, layers=1, reader_layers=1, heads=2, dropout=0.1, projection="no limit", merge=merge)
+FEATURES = FeatureSettings(size=12, levels=2, merge=GatedSettings(kind="gated"), files={})
+MODEL = ModelSettings(
+    size=16,
+    dropout=0.1,
+    projection="tanh",
+    encoder=TransformerSettings(kind="transformer", layers=1, heads=2),
+    reader=AttentionSettings(kind="attention", layers=1, heads=2),
+)
 
 
-GATED = settings(GatedSettings(kind="gated"))
-
-
-def random_predictor(of: ModelSettings) -> Predictor:
+@pytest.fixture
+def predictor() -> Predictor:
     """A model with other random weights than those that loading starts from."""
-    return Predictor(model=build_model(of, VOCABULARY, seed=7), vocabulary=VOCABULARY)
+    return Predictor(model=build_model(FEATURES, MODEL, VOCABULARY, seed=7), vocabulary=VOCABULARY)
 
 
 @pytest.mark.spec("SAVED-1", "SAVED-2")
-@pytest.mark.parametrize("of", [GATED, settings(IdentitySettings(kind="identity"))])
-def test_a_loaded_model_gives_the_same_distances(of: ModelSettings, tmp_path: Path) -> None:
-    """Nothing is passed to loading but the path. The gated model is also asked without features."""
-    predictor = random_predictor(of)
-    save_model(tmp_path / "new" / "model.pt", predictor, of)
+def test_a_loaded_model_gives_the_same_distances(predictor: Predictor, tmp_path: Path) -> None:
+    """Nothing is passed to loading but the path. It is asked with and without features."""
+    save_model(tmp_path / "new" / "model.pt", predictor, FEATURES, MODEL)
     loaded = load_model(tmp_path / "new" / "model.pt")
-    examples = [*EXAMPLES, *(WITH_FEATURES if of is GATED else [])]
-    requests = [example.request for example in examples]
+    requests = [example.request for example in (*EXAMPLES, *WITH_FEATURES)]
     assert loaded.predict_all(requests) == predictor.predict_all(requests)
     assert list(loaded.vocabulary) == list(VOCABULARY)
 
@@ -57,9 +74,9 @@ def test_a_file_with_code_in_it_is_refused(tmp_path: Path) -> None:
 
 
 @pytest.mark.spec("SAVED-4")
-def test_a_loaded_model_can_be_trained_further(tmp_path: Path) -> None:
+def test_a_loaded_model_can_be_trained_further(predictor: Predictor, tmp_path: Path) -> None:
     """Its weights change, and the file does not."""
-    save_model(tmp_path / "model.pt", random_predictor(GATED), GATED)
+    save_model(tmp_path / "model.pt", predictor, FEATURES, MODEL)
     loaded = load_model(tmp_path / "model.pt")
     outcome = Training(
         model=loaded.model,
@@ -73,3 +90,133 @@ def test_a_loaded_model_can_be_trained_further(tmp_path: Path) -> None:
     request = WITH_FEATURES[0].request
     assert outcome.progress.steps == 2
     assert loaded.predict(request) != load_model(tmp_path / "model.pt").predict(request)
+
+
+@pytest.fixture
+def checkpoint(predictor: Predictor, tmp_path: Path) -> str:
+    """The path of the model above."""
+    save_model(tmp_path / "old.pt", predictor, FEATURES, MODEL)
+    return str(tmp_path / "old.pt")
+
+
+def weights_of(predictor: Predictor) -> dict[str, Tensor]:
+    """A copy of all weights."""
+    return {name: weight.detach().clone() for name, weight in predictor.model.state_dict().items()}
+
+
+def changed(before: dict[str, Tensor], after: dict[str, Tensor]) -> set[str]:
+    """The parts of the model with other weights than before. A table that grew is compared up to its old size."""
+    return {
+        ".".join(name.split(".")[:2]) if name.startswith("merge") else name.split(".")[0]
+        for name, weight in after.items()
+        if not weight[: len(before[name])].equal(before[name])
+    }
+
+
+def train_with_words(settings: RunSettings, dataset: Dataset, *, rounds: int = 2) -> Trained:
+    """Add a task with languages and letters that the checkpoint doesn't know."""
+    words = FewWordSettings(kind="few words", metric="accuracy", relation="translation")
+    named = {**settings.tasks.named, "translation": words}
+    settings = replace(
+        settings,
+        tasks=replace(settings.tasks, named=named),
+        training=replace(settings.training, rounds=rounds),
+    )
+    return train(prepare(settings, read=lambda _: dataset), settings, look=lambda *_: None)
+
+
+EVERYTHING = {"merge.embedding", "merge.gates", "merge.itself", "connector", "encoder", "reader", "projector"}
+
+
+@pytest.mark.spec("CONFIG-13")
+def test_saved_features_can_be_used_in_a_new_model_of_another_size(
+    checkpoint: str, predictor: Predictor, tiny: RunSettings, tiny_model: ModelSettings
+) -> None:
+    """The vectors of tokens are those that were learned, and the rest is new."""
+    settings = replace(tiny, features=SavedFeatureSettings(checkpoint=checkpoint), model=replace(tiny_model, size=20))
+    start = start_model(settings)
+    tokens = [token for example in WITH_FEATURES for token in example.request.candidates]
+    assert start.predictor.embedder.embed_all(tokens).equal(predictor.embedder.embed_all(tokens))
+    assert (start.features, start.model.size) == (FEATURES, 20)
+
+
+@pytest.mark.spec("CONFIG-12")
+def test_a_whole_model_can_be_the_start(checkpoint: str, predictor: Predictor, tiny: RunSettings) -> None:
+    """Before training it answers as it did."""
+    whole = replace(
+        tiny,
+        features=SavedFeatureSettings(checkpoint=checkpoint),
+        model=SavedModelSettings(checkpoint=checkpoint),
+    )
+    start = start_model(whole)
+    requests = [example.request for example in WITH_FEATURES]
+    assert start.model == MODEL
+    assert start.predictor.predict_all(requests) == predictor.predict_all(requests)
+
+
+@pytest.mark.spec("CONFIG-12")
+def test_other_files_can_be_declared_on_saved_features(checkpoint: str) -> None:
+    """What is known is data, and not in the weights."""
+    files = {"languages": FileSettings()}
+    assert features_of(SavedFeatureSettings(checkpoint=checkpoint)) == FEATURES
+    assert features_of(SavedFeatureSettings(checkpoint=checkpoint, files=files, levels=1)) == replace(
+        FEATURES, files=files, levels=1
+    )
+
+
+@pytest.mark.spec("CONFIG-15", "CONFIG-16", "FIT-18")
+@pytest.mark.parametrize(
+    ("features", "model", "learning"),
+    [
+        ("no", (), EVERYTHING),
+        ("known", (), {"connector", "encoder", "reader", "projector"}),
+        ("all", (), {"connector", "encoder", "reader", "projector"}),
+        ("no", ("encoder", "reader"), EVERYTHING - {"encoder", "reader"}),
+        ("known", ("connector", "encoder", "reader", "projector"), set()),
+    ],
+)
+def test_what_is_frozen_stays_the_same(  # noqa: PLR0913, PLR0917, one fixture each
+    features: Literal["no", "known", "all"],
+    model: tuple[ModelPart, ...],
+    learning: set[str],
+    checkpoint: str,
+    tiny: RunSettings,
+    dataset: Dataset,
+) -> None:
+    """Also with weight decay, which changes weights without any gradient. New symbols learn, unless all are frozen."""
+    settings = replace(
+        tiny,
+        features=SavedFeatureSettings(checkpoint=checkpoint, frozen=features, files={"characters": FileSettings()}),
+        model=SavedModelSettings(checkpoint=checkpoint, frozen=model),
+    )
+    before = weights_of(load_model(Path(checkpoint)))
+    trained = train_with_words(settings, dataset)
+    after = weights_of(trained.predictor)
+    rows = trained.predictor.vocabulary.unknown_rows()
+    old = len(VOCABULARY)
+    # What is unknown under a key is the average of all that is known, so new values do move that
+    averages = sorted({row for row in rows.values() if row < old})
+    if features == "known":
+        after["merge.embedding.weight"][averages] = before["merge.embedding.weight"][averages]
+    assert changed(before, after) == learning
+    assert (len(trained.predictor.vocabulary) > old) == (features != "all")
+
+
+@pytest.mark.spec("CONFIG-16")
+def test_only_new_symbols_learn_when_the_known_ones_are_frozen(
+    checkpoint: str, tiny: RunSettings, dataset: Dataset
+) -> None:
+    """The second round still changes their rows, although nothing else in the model can learn."""
+    settings = replace(
+        tiny,
+        features=SavedFeatureSettings(checkpoint=checkpoint, frozen="known"),
+        model=SavedModelSettings(checkpoint=checkpoint, frozen=("connector", "encoder", "reader", "projector")),
+    )
+    one, two = (train_with_words(settings, dataset, rounds=rounds).predictor for rounds in (1, 2))
+    first, second = (weights_of(predictor)["merge.embedding.weight"] for predictor in (one, two))
+    assert first.shape == second.shape
+    differ = (first != second).any(dim=1).nonzero().flatten().tolist()
+    averages = set(two.vocabulary.unknown_rows().values())
+    assert differ
+    assert all(row >= len(VOCABULARY) or row in averages for row in differ)
+    assert any(row >= len(VOCABULARY) and row not in averages for row in differ)

@@ -12,7 +12,7 @@ from caspr.core.requests import Input, PlacedToken, Request
 from caspr.core.tokens import Feature, Key, Token
 from caspr.core.vocabulary import Symbol, Vocabulary
 from caspr.model.batch import TokenIds, make_batch
-from caspr.model.identity import IdentityMerge
+from caspr.model.identity import identities
 from caspr.model.merge import GatedMerge, LearnedGates
 
 SIZE = 16
@@ -179,10 +179,8 @@ def test_only_shares_of_gates_count() -> None:
 @pytest.mark.spec("MERGE-3")
 def test_without_features_only_the_identity_is_left() -> None:
     """The version without features in experiment A is the same model with nothing declared."""
-    merge, identity = merge_with(), IdentityMerge(symbols=len(VOCABULARY), size=SIZE)
-    identity.embedding = merge.embedding
-    tokens = ids(dutch(), LATIN, dutch())
-    assert torch.equal(merge(tokens), identity(tokens))
+    merge, tokens = merge_with(), ids(dutch(), LATIN, dutch())
+    assert torch.equal(merge(tokens), identities(merge.embedding, tokens).tanh()[tokens.where])
 
 
 @pytest.mark.spec("MERGE-4")

@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import torch
 from torch import Tensor
@@ -23,6 +23,7 @@ from caspr.objective.hinge import Objective
 from caspr.training.stopping import Progress, StopReason, StopRule, first_reason
 
 type OnRound = Callable[[int], None]
+type Symbols = Literal["all", "new", "none"]
 
 
 class Course(Protocol):
@@ -54,13 +55,18 @@ class Course(Protocol):
 
 @dataclass(frozen=True, kw_only=True)
 class FitSettings:
-    """How to train. The last round is always set, so that training ends."""
+    """How to train. The last round is always set, so that training ends.
+
+    `symbols` says whose embeddings learn: those of all symbols, only of those that were not in the vocabulary yet, or
+    none. With none, the vocabulary doesn't grow either, and what is new stays unknown.
+    """
 
     rounds: int
     seed: int
     learning_rate: float
     weight_decay: float
     clip: float = 1.0
+    symbols: Symbols = "all"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -128,21 +134,24 @@ class Training:
         self._started = time.monotonic()
         self._hours_before = 0.0  # in earlier parts of the same run
         self._find_known()
+        self._before = [table.weight.detach().clone() for table in self._tables()]  # to put back what may not change
         self._met: set[int] = set()  # the examples whose symbols are all in the vocabulary
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first
 
-    def run(self, *, on_round: OnRound = lambda _: None, checkpoint: Path | None = None) -> Outcome:
+    def run(
+        self, *, on_round: OnRound = lambda _: None, checkpoint: Path | None = None, save_every: int = 1
+    ) -> Outcome:
         """Train until a rule applies, or until the last round.
 
         `on_round` is called after every round, with its number, counting from 1. With a checkpoint, everything is
-        saved there after every round, and if the file is there already, training goes on from it.
+        saved there every `save_every` rounds, and if the file is there already, training goes on from it.
         """
         if checkpoint is not None and checkpoint.exists():
             self.load(checkpoint)
         while self.reason is None and self.rounds < self.settings.rounds:
             self.do_round()
             on_round(self.rounds)
-            if checkpoint is not None:
+            if checkpoint is not None and self.rounds % save_every == 0:
                 self.save(checkpoint)
         return Outcome(reason=self.reason or "rounds", progress=self.progress)
 
@@ -154,8 +163,9 @@ class Training:
         self.model.train()
         for positions in plan:
             self._step(self._lesson(positions))
-            self._meet(positions)
-            self._average()
+            if self.settings.symbols != "none":
+                self._meet(positions)
+                self._average()
             self.reason = first_reason(self.rules, self.progress)
             if self.reason is not None:
                 break
@@ -215,6 +225,7 @@ class Training:
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), settings.clip)
         self._scaler.step(self._optimizer)
         self._scaler.update()
+        self._put_back()
         self.progress = replace(
             progress,
             steps=progress.steps + 1,
@@ -222,6 +233,13 @@ class Training:
             characters=progress.characters + lesson.characters,
             hours=self._hours_before + (time.monotonic() - self._started) / 3600,
         )
+
+    def _put_back(self) -> None:
+        """Undo what the step did to symbols that may not learn. Also weight decay would change them."""
+        if self.settings.symbols != "all":
+            with torch.no_grad():
+                for table, before in zip(self._tables(), self._before, strict=True):
+                    table.weight[: len(before)] = before
 
     def _meet(self, positions: Sequence[int]) -> None:
         """Give what was new in these examples a place of its own. They were just trained on, as unknown."""

@@ -1,0 +1,9 @@
+[sampler]
+kind = "everything"     # every example once per round
+
+[named.entailment]
+kind = "sentence pairs"
+metric = "accuracy"
+data = "animals"
+language = "en"
+segments = "all"

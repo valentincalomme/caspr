@@ -2,11 +2,11 @@
 name = "margin"
 answers = "nothing"
 depth = "short"
-use = ["data/sick", "model/small", "training/until_learned"]  # files in experiments/parts
+features = "none"
+model = "small"
+tasks = "sick"
+training = "until_learned"
 
-[model.merge]
-kind = "identity"
-
-[vary]
+[sweep]
 training.margin = [0.0, 0.2]  # 0: training stops for a pair once the right answer is the nearest
 seed = [0, 1, 2]

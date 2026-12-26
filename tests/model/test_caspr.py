@@ -11,7 +11,7 @@ from caspr.model.batch import Places, TokenIds, make_batch
 from caspr.model.caspr import CasprModel
 from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
-from caspr.model.identity import IdentityMerge
+from caspr.model.merge import GatedMerge, LearnedGates
 from caspr.model.predictor import Prediction, Predictor
 from caspr.model.reader import AttentionReader
 
@@ -31,7 +31,7 @@ def request_with(*candidates: Token) -> Request:
 def random_model(*, dropout: float = 0.0) -> CasprModel:
     """A tiny model with random weights."""
     return CasprModel(
-        merge=IdentityMerge(symbols=len(VOCABULARY), size=12),
+        merge=GatedMerge(symbols=len(VOCABULARY), size=12, gates=LearnedGates(size=12)),
         connector=Connector(features=12, model=16),
         encoder=TransformerEncoder(size=16, layers=1, heads=2, dropout=dropout),
         reader=AttentionReader(size=16, layers=1, heads=2, dropout=dropout),

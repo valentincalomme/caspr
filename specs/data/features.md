@@ -40,7 +40,7 @@ Looks up what is known about a token, and declares it on every token of a reques
 
 ## Not included
 - Characters of other scripts than Latin, and similarities between languages. They are only more lines in a file, and Valentin's choice.
-- Which features a run of an experiment gets: `specs/experiments/settings.md`, SETTINGS-7. An experiment file has no silent defaults, so there the defaults are asked for by name.
+- Which features a run of an experiment gets: `specs/experiments/configuration.md`, CONFIG-10. Nothing is declared there unless a file is named.
 - Features of words. A word is a span that has to be found in the text first (issue 25).
 - Features computed from the training data.
 

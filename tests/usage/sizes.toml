@@ -1,8 +1,0 @@
-name = "sizes"
-answers = "nothing"
-depth = "short"
-use = ["animals"]                             # parts/animals.toml: everything but the size
-
-[vary]
-use = ["model/small", "model/large"]          # parts/model/small.toml and parts/model/large.toml
-seed = [0, 1]

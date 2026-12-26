@@ -1,0 +1,19 @@
+# Until no example gives any loss. The numbers are not tuned
+rounds = 100
+batch_size = 32
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.0            # how much nearer the right answer has to be. 0: nearest is enough
+
+[stop.learned]
+kind = "nothing left to learn"
+
+[metrics]
+every = 5               # rounds between two looks at the scores
+
+[checkpoints]
+every = 1               # rounds between two moments from which a run can go on
+
+[logging]
+kind = "mlflow"
+file = "runs/runs.db"

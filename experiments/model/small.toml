@@ -1,0 +1,14 @@
+# The numbers are not tuned
+size = 128
+dropout = 0.2
+projection = "tanh"     # in the range of the candidates, or "no limit"
+
+[encoder]
+kind = "transformer"
+layers = 4
+heads = 4
+
+[reader]
+kind = "attention"
+layers = 2
+heads = 4

@@ -90,19 +90,3 @@ def spread_evenly(*shape: int) -> Tensor:
 def identities(embedding: nn.Embedding, tokens: TokenIds) -> Tensor:
     """Return one vector per distinct token: half of it is the key, the other half the value."""
     return torch.cat([embedding(tokens.keys), embedding(tokens.values)], dim=-1)
-
-
-class IdentityMerge(nn.Module):
-    """The identity, with every number brought between -1 and 1. For tokens without features."""
-
-    def __init__(self, *, symbols: int, size: int) -> None:
-        """Only needs the embeddings of the symbols."""
-        super().__init__()
-        self.embedding = symbol_table(symbols=symbols, size=size)
-
-    @override
-    def forward(self, tokens: TokenIds) -> Tensor:
-        if len(tokens.features.tokens):
-            msg = "there are tokens with features, and this merge can't use them"
-            raise ValueError(msg)
-        return torch.tanh(identities(self.embedding, tokens))[tokens.where]

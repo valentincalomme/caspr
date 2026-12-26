@@ -1,0 +1,9 @@
+# What CASPr knows from the start
+size = 128
+levels = 2              # how far features of features are followed
+merge.kind = "gated"
+
+# Files that CASPr comes with need no path
+[files.characters]
+
+[files.languages]

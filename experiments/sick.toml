@@ -2,10 +2,10 @@
 name = "sick"
 answers = "nothing"
 depth = "short"
-use = ["data/sick", "model/small", "training/until_learned"]  # files in experiments/parts
+features = "none"
+model = "small"
+tasks = "sick"
+training = "until_learned"
 
-[model.merge]
-kind = "identity"       # or "gated"
-
-[vary]
+[sweep]
 seed = [0]

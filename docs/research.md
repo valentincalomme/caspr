@@ -230,7 +230,7 @@ Paper: 3.3.4 and 3.4.
 - The encoder runs once and never sees the task.
 - **A task is a token placed on the text with a start and an end,** the only form. It can be put on any interval, also one that no token declares. No function combines it with the text.
 - Cross-attention gives one projected vector, and the nearest label, character or position wins. Classification, tagging, segmentation, generation and extraction differ only in where the task is placed, the task token and the comparison set.
-- **Features have their own size (Valentin, 26 December, not built).** Tokens are embedded and merged at the size of the features. One dense layer, which is always there, takes them to the size of the model. The projection goes back to the size of the features, and is compared with the targets there. So embeddings can be compared without the model, features that were learned earlier can be used in a new model, and a new value can start from averaged projections. See `docs/implementation.md`, 8.13.
+- **Features have their own size (Valentin, 26 December).** Tokens are embedded and merged at the size of the features. One dense layer, which is always there, takes them to the size of the model. The projection goes back to the size of the features, and is compared with the targets there. So embeddings can be compared without the model, features that were learned earlier can be used in a new model, and a new value can start from averaged projections. See `docs/implementation.md`, 8.13.
 - **Tasks about two separate places,** such as whether "she" is "Anna", are future work. In generation, tasks are placed where the next characters will come (used in 8.17).
 
 **Rejected:** mixing in the encoded vector of the place it is about. With rotary positions that vector no longer says where it is, and in the check mixing learned slower and failed a new task with a frozen encoder (8.2).
@@ -287,7 +287,8 @@ Paper: 3.5.
 **Revisit**
 - Without a margin, all targets on one point also gives zero loss. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
 - Vectors no longer have length 1 (26 December, 3.1), so length counts in the distance as well. That fits Snell et al. (2017), who found Euclidean distance clearly better than cosine (68.2 vs 51.5 with five examples).
-- **Projections are not limited (26 December, built, open).** Labels lie between -1 and 1, but the projection can lie outside that. With a tanh on the projection, 2 of 8 runs got stuck on ten made-up pairs, and in the simplified check 77 to 81% of its numbers ended up at the edges. Without a limit nothing stops it from growing. Options: leave it, a small penalty, or a tanh. See `docs/implementation.md`, 8.11.
+- **Projections are limited by a tanh (Valentin, 26 December),** so that they lie in the same range as the labels, and an averaged projection can be turned back into an embedding. Without a margin, that did no harm on ten made-up pairs. No limit stays a setting to compare. See `docs/implementation.md`, 8.13.
+- **Without a margin, projections can lie far from their own target:** 1.3 on ten made-up pairs, where targets were 0.5 apart. With a margin of 0.2 it was 0.3. That may matter for placing a new label by averaging.
 
 **Hypothesis:** shared features already arrange related targets sensibly, so an explicit target-to-target loss adds little.
 

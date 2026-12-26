@@ -7,7 +7,6 @@ from caspr.data.features import Declare, DeclaredFeatures
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.experiments.first_prediction import learn_by_heart, main
-from caspr.experiments.settings import GatedSettings, IdentitySettings
 
 EXAMPLES = ten_pairs(build=SegmentInput())
 
@@ -15,7 +14,7 @@ EXAMPLES = ten_pairs(build=SegmentInput())
 @pytest.mark.parametrize("seed", range(3))
 def test_ten_examples_are_learned_by_heart(seed: int) -> None:
     """A model that can't do this has a mistake in it. Not a matter of one lucky seed."""
-    predictor, outcome = learn_by_heart(EXAMPLES, merge=IdentitySettings(kind="identity"), seed=seed, rounds=300)
+    predictor, outcome = learn_by_heart(EXAMPLES, seed=seed, rounds=300)
     assert outcome.reason == "nothing left to learn"
     assert all(predictor.predict(example.request).answer == example.answer for example in EXAMPLES)
 
@@ -29,7 +28,7 @@ def test_a_model_with_features_learns_them_too() -> None:
         | {vowel: (Feature(role=Token(role="is_a"), token=sound),)}
     )
     examples = [Declare(source=source, levels=2).example(example) for example in EXAMPLES]
-    _, outcome = learn_by_heart(examples, merge=GatedSettings(kind="gated"), seed=0, rounds=300)
+    _, outcome = learn_by_heart(examples, seed=0, rounds=300)
     assert outcome.reason == "nothing left to learn"
 
 

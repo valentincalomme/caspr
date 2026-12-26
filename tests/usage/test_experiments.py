@@ -1,5 +1,7 @@
 """Bringing your own data, and comparing models on it. Shown in tutorial/data.md and tutorial/experiments.md."""
 
+import shutil
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,7 @@ from caspr.data.splits import split_by_text
 # --8<-- [end:data-imports]
 # --8<-- [start:run-imports]
 from caspr.experiments.run import run_all
-from caspr.experiments.settings import read_experiment
+from caspr.experiments.settings import RunSettings, parse, read_experiment, to_toml
 from caspr.experiments.table import tables
 from caspr.experiments.version import Version
 from caspr.tracking.tracker import MemoryTracker
@@ -73,41 +75,39 @@ def test_bring_your_own_data() -> None:
 
 
 def test_read_an_experiment() -> None:
-    """Every combination of what is varied is one run."""
+    """Every combination of what is swept is one run."""
     folder = Path(__file__).parent
     # --8<-- [start:read]
     experiment = read_experiment(folder / "animals.toml")
 
-    assert experiment.varied == ("seed", "data.features.kind")
+    assert experiment.swept == ("features", "seed")
+    assert experiment.labels[0] == ("none", "0")
     assert len(experiment.runs) == 6
+    assert experiment.runs[0].training.batch_size == 2
     # --8<-- [end:read]
-
-
-def test_reuse_settings() -> None:
-    """Settings that belong together are in one file, and an experiment can compare such files."""
-    folder = Path(__file__).parent
-    # --8<-- [start:reuse]
-    experiment = read_experiment(folder / "sizes.toml")
-
-    assert experiment.varied == ("model.size", "model.heads", "seed")
-    assert [(run.model.size, run.model.heads, run.seed) for run in experiment.runs] == [
-        (16, 2, 0),
-        (16, 2, 1),
-        (64, 4, 0),
-        (64, 4, 1),
-    ]
-    # --8<-- [end:reuse]
 
 
 def test_a_mistake_in_a_file_is_named(tmp_path: Path) -> None:
     """Nothing gets a silent default."""
-    text = (Path(__file__).parent / "animals.toml").read_text(encoding="utf-8")
-    path = tmp_path / "animals.toml"
-    path.write_text(text.replace("margin = 0.0\n", ""), encoding="utf-8")
+    folder = tmp_path / "experiments"
+    shutil.copytree(Path(__file__).parent, folder)
+    path = folder / "animals.toml"
+    path.write_text(path.read_text(encoding="utf-8").replace("batch_size", "batchsize"), encoding="utf-8")
     # --8<-- [start:mistake]
-    with pytest.raises(ValueError, match=r"training\.margin: Field required"):
+    with pytest.raises(ValueError, match=r"training\.batchsize: Unexpected keyword argument"):
         read_experiment(path)
     # --8<-- [end:mistake]
+
+
+def test_write_a_run() -> None:
+    """All settings of one run in one text."""
+    experiment = read_experiment(Path(__file__).parent / "animals.toml")
+    # --8<-- [start:write]
+    text = to_toml(experiment.runs[0])
+
+    assert "[model.encoder]" in text
+    assert parse(RunSettings, tomllib.loads(text)) == experiment.runs[0]
+    # --8<-- [end:write]
 
 
 def test_do_all_runs(tmp_path: Path) -> None:
@@ -120,7 +120,7 @@ def test_do_all_runs(tmp_path: Path) -> None:
         version=Version(commit="none", code="tutorial", trial=False),
         tracker=tracker,
         folder=tmp_path,
-        read=lambda language: read_sentences(),  # noqa: ARG005, there is one language only
+        read=lambda settings: read_sentences(),  # noqa: ARG005, there is only one dataset
     )
     table = tables(experiment, tracker.finished(experiment.name))
 

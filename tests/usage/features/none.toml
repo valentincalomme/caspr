@@ -1,0 +1,5 @@
+size = 16
+levels = 1
+merge.kind = "gated"
+
+[files]

@@ -100,7 +100,7 @@ The same works for these:
 |---|---|---|
 | `InputBuilder` | `caspr.data.segments` | `SegmentInput`, `LastSegmentInput` |
 | `FeatureSource` | `caspr.data.features` | `DeclaredFeatures` |
-| `Merge` | `caspr.model.identity` | `IdentityMerge`, `GatedMerge` |
+| `Merge` | `caspr.model.identity` | `GatedMerge` |
 | `Gates` | `caspr.model.merge` | `LearnedGates` |
 | `Resize` | `caspr.model.connector` | `Connector`, `Projector` |
 | `Encoder` | `caspr.model.encoder` | `TransformerEncoder` |

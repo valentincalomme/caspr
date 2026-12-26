@@ -7,7 +7,6 @@ from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import default_features
 from caspr.model.embedder import TokenEmbedder
-from caspr.model.identity import IdentityMerge
 from caspr.model.merge import GatedMerge, LearnedGates
 
 # --8<-- [end:imports]
@@ -44,7 +43,9 @@ def test_the_vector_of_a_token() -> None:
     vocabulary = Vocabulary.of([dutch, german])
 
     torch.manual_seed(0)
-    embed = TokenEmbedder(merge=IdentityMerge(symbols=len(vocabulary), size=64), vocabulary=vocabulary)
+    embed = TokenEmbedder(
+        merge=GatedMerge(symbols=len(vocabulary), size=64, gates=LearnedGates(size=64)), vocabulary=vocabulary
+    )
 
     assert embed(dutch).shape == (64,)
     assert embed(dutch).abs().max() < 1

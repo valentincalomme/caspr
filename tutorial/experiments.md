@@ -4,54 +4,41 @@ An experiment is a file with settings. To compare two models you change the file
 
 ## The file
 
-This is `animals.toml`, a tiny one that compares three kinds of features with two seeds each:
+A run has four parts, and each has a file of its own:
+
+| Part | Folder | What it says |
+|---|---|---|
+| **Features** | `features/` | What is known about tokens, and the size of their vectors |
+| **Model** | `model/` | The encoder and the reader, and their size |
+| **Tasks** | `tasks/` | What to learn, from which data, and how the tasks are mixed |
+| **Training** | `training/` | How long, when to stop, and what to keep along the way |
+
+An experiment names one file for each. This is `animals.toml`, a tiny one that compares three kinds of features with two seeds each:
 
 <!-- code: tests/usage/animals.toml -->
 ```toml
 name = "animals"
 answers = "nothing"     # or the research question, such as "RQ1"
 depth = "short"
+model = "tiny"          # model/tiny.toml
+tasks = "animals"       # tasks/animals.toml
+training = "short"      # training/short.toml
 
-[data]
-language = "en"
-segments = "all"
-word_pairs.kind = "none"
-features.levels = 2     # how far features of features are followed
+[override]
+training.batch_size = 2
 
-[model]
-size = 16
-layers = 1
-reader_layers = 1
-heads = 2
-dropout = 0.0
-projection = "no limit"   # or "tanh"
-merge = { kind = "gated" }
-
-[sampler]
-kind = "everything"     # every example once per round
-
-[training]
-rounds = 2
-batch_size = 4
-learning_rate = 1e-3
-weight_decay = 0.05
-margin = 0.0
-look_every = 1
-
-[[stop]]
-kind = "nothing left to learn"
-
-[vary]
+[sweep]
+features = ["none", "default", "shuffled"]
 seed = [0, 1]
-data.features.kind = ["none", "default", "shuffled"]
 ```
 
-Everything under `[vary]` gets a list, and every combination becomes one run: 2 seeds × 3 kinds of features = 6 runs.
+- **`[override]`** changes a single setting of those files.
+- **`[sweep]`** gives one run for every combination: 3 kinds of features × 2 seeds = 6 runs. It can hold names of files, as here, or single settings, such as `training.margin`.
 
 <!-- code: tests/usage/test_experiments.py:run-imports -->
 ```python
 from caspr.experiments.run import run_all
-from caspr.experiments.settings import read_experiment
+from caspr.experiments.settings import RunSettings, parse, read_experiment, to_toml
 from caspr.experiments.table import tables
 from caspr.experiments.version import Version
 from caspr.tracking.tracker import MemoryTracker
@@ -61,57 +48,101 @@ from caspr.tracking.tracker import MemoryTracker
 ```python
 experiment = read_experiment(folder / "animals.toml")
 
-assert experiment.varied == ("seed", "data.features.kind")
+assert experiment.swept == ("features", "seed")
+assert experiment.labels[0] == ("none", "0")
 assert len(experiment.runs) == 6
+assert experiment.runs[0].training.batch_size == 2
 ```
 
 A setting that is missing or misspelled is an error that names it. There are no silent defaults.
 
 <!-- code: tests/usage/test_experiments.py:mistake -->
 ```python
-with pytest.raises(ValueError, match=r"training\.margin: Field required"):
+with pytest.raises(ValueError, match=r"training\.batchsize: Unexpected keyword argument"):
     read_experiment(path)
 ```
 
-## Share settings between experiments
+## The four parts
 
-Settings that belong together go in a file in the folder `parts`, next to the experiments. This is `parts/model/small.toml`:
+**Features.** Every file with features has its own table. The ones that CASPr comes with need no path. For your own, add `path = "my_features.toml"`.
 
-<!-- code: tests/usage/parts/model/small.toml -->
+<!-- code: tests/usage/features/default.toml -->
 ```toml
-[model]
 size = 16
+levels = 2              # how far features of features are followed
+merge.kind = "gated"
+
+[files.characters]      # comes with CASPr, so it needs no path
+[files.languages]
+```
+
+**Model.** Its size has nothing to do with that of the features. Dense layers connect the two.
+
+<!-- code: tests/usage/model/tiny.toml -->
+```toml
+size = 32
+dropout = 0.0
+projection = "tanh"     # in the range of the candidates, or "no limit"
+
+[encoder]
+kind = "transformer"
+layers = 1
+heads = 2
+
+[reader]
+kind = "attention"
+layers = 1
 heads = 2
 ```
 
-An experiment names the files that it uses. Under `[vary]`, each file gives its own runs:
+**Tasks.** Every task has a name, which comes back in the scores: `entailment/test`.
 
-<!-- code: tests/usage/sizes.toml -->
+<!-- code: tests/usage/tasks/animals.toml -->
 ```toml
-name = "sizes"
-answers = "nothing"
-depth = "short"
-use = ["animals"]                             # parts/animals.toml: everything but the size
+[sampler]
+kind = "everything"     # every example once per round
 
-[vary]
-use = ["model/small", "model/large"]          # parts/model/small.toml and parts/model/large.toml
-seed = [0, 1]
+[named.entailment]
+kind = "sentence pairs"
+metric = "accuracy"
+data = "animals"
+language = "en"
+segments = "all"
 ```
 
-<!-- code: tests/usage/test_experiments.py:reuse -->
+**Training.** The first rule under `stop` that applies ends the run.
+
+<!-- code: tests/usage/training/short.toml -->
+```toml
+rounds = 2
+batch_size = 4
+learning_rate = 1e-3
+weight_decay = 0.05
+margin = 0.0
+
+[stop.learned]
+kind = "nothing left to learn"
+
+[metrics]
+every = 1               # round
+
+[checkpoints]
+every = 1
+
+[logging]
+kind = "mlflow"
+file = "runs/runs.db"
+```
+
+All settings of a run can also be written as one text, and read back. Such a file is kept next to every trained model.
+
+<!-- code: tests/usage/test_experiments.py:write -->
 ```python
-experiment = read_experiment(folder / "sizes.toml")
+text = to_toml(experiment.runs[0])
 
-assert experiment.varied == ("model.size", "model.heads", "seed")
-assert [(run.model.size, run.model.heads, run.seed) for run in experiment.runs] == [
-    (16, 2, 0),
-    (16, 2, 1),
-    (64, 4, 0),
-    (64, 4, 1),
-]
+assert "[model.encoder]" in text
+assert parse(RunSettings, tomllib.loads(text)) == experiment.runs[0]
 ```
-
-What the experiment gives itself comes before what is in the files it uses. If two of those files give the same setting, that is an error.
 
 ## Run it
 
@@ -152,7 +183,7 @@ run_all(
     version=Version(commit="none", code="tutorial", trial=False),
     tracker=tracker,
     folder=tmp_path,
-    read=lambda language: read_sentences(),  # noqa: ARG005, there is one language only
+    read=lambda settings: read_sentences(),  # noqa: ARG005, there is only one dataset
 )
 table = tables(experiment, tracker.finished(experiment.name))
 

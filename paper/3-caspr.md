@@ -348,7 +348,7 @@ This mirrors what features do for tokens. Tokens are connected through what is d
 
 ### 3.5.1 The Nearest Candidate
 
-An answer is chosen by comparing the projection with every candidate, and taking the nearest. Candidates are tokens too, so their vectors are computed from their features in the same way as those of the input. The projection is therefore brought back to the size of the features, and compared with the candidates there. Two labels can thus also be compared with each other, without any text. The distance is divided by the square root of the size of a vector, so that it means the same in a small and a large model. Vectors are not scaled to a fixed length, so both their direction and their length count.
+An answer is chosen by comparing the projection with every candidate, and taking the nearest. Candidates are tokens too, so their vectors are computed from their features in the same way as those of the input. The projection is therefore brought back to the size of the features, kept between -1 and 1 like the candidates, and compared with them there. Two labels can thus also be compared with each other, without any text. The distance is divided by the square root of the size of a vector, so that it means the same in a small and a large model. Vectors are not scaled to a fixed length, so both their direction and their length count.
 
 There is no output layer with a fixed number of classes. The candidates are declared with the task, which can be used with all labels, a selection of them, or labels that did not exist during training.
 

@@ -10,7 +10,6 @@ from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import default_features
 from caspr.model.embedder import TokenEmbedder
-from caspr.model.identity import IdentityMerge
 from caspr.model.merge import GatedMerge, LearnedGates
 ```
 
@@ -42,7 +41,7 @@ assert vocabulary.value(new) != vocabulary.value(Token(character="ñ"))
 
 ## From a token to its vector
 
-A `TokenEmbedder` takes a token and returns its vector. It looks up the embeddings of the key and the value in one table, and a **merge** combines them with the features. The simplest merge is `IdentityMerge`, for tokens without features.
+A `TokenEmbedder` takes a token and returns its vector. It looks up the embeddings of the key and the value in one table, and a **merge** combines them with the features.
 
 <!-- code: tests/usage/test_vectors.py:identity -->
 ```python
@@ -50,7 +49,9 @@ dutch, german = Token(language="dutch"), Token(language="german")
 vocabulary = Vocabulary.of([dutch, german])
 
 torch.manual_seed(0)
-embed = TokenEmbedder(merge=IdentityMerge(symbols=len(vocabulary), size=64), vocabulary=vocabulary)
+embed = TokenEmbedder(
+    merge=GatedMerge(symbols=len(vocabulary), size=64, gates=LearnedGates(size=64)), vocabulary=vocabulary
+)
 
 assert embed(dutch).shape == (64,)
 assert embed(dutch).abs().max() < 1

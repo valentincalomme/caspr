@@ -106,7 +106,7 @@ Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation i
 **Settled, 25 December 2026**
 - **Training and tracking:** plain PyTorch and MLflow (section 5).
 - **Python 3.15.** MLflow 3.19.0 and PyTorch 2.16.0 ran on 3.15.3 in our small test. On the beta 3.15.0b4 MLflow failed, so use a final version.
-- **An experiment is a TOML file,** read into frozen dataclasses. **Files can be shared (Valentin, 26 December 2026):** settings that belong together are in `experiments/parts/`, and an experiment names the ones it uses, or varies them. Pydantic checks the settings. It was already installed, because MLflow needs it. Hydra was the alternative. It would have replaced parts that already work, and its stable version doesn't list our version of Python.
+- **An experiment is a TOML file,** read into frozen dataclasses. **Files can be shared (Valentin, 26 December 2026):** every part of a run has a folder with files, and an experiment names one of each (8.13). Pydantic checks the settings. It was already installed, because MLflow needs it. Hydra was the alternative. It would have replaced parts that already work, and its stable version doesn't list our version of Python.
 
 - **Tests cover everything,** not only `src/caspr`. Design checks become tests as well (8.7).
 
@@ -138,14 +138,14 @@ What a built part promises is in its spec, if it has one (8.6). This section has
 src/caspr/
   core/          tokens, features, inputs, requests, vocabulary, writing tokens out. Standard library only
   data/          sources, datasets, splits, features, word pairs, samplers. No torch
-  model/         merge, encoder, reader (the cross-attention), comparison with candidates
+  model/         merge, connector, encoder, reader (the cross-attention), projector, comparison with candidates
   objective/     ranking hinge
   evaluation/    metrics, and the reference scores such as word overlap
   training/      the training loop, checkpoints and the rules that end a run
   tracking/      the only place that imports MLflow
   experiments/   settings, build.py, train.py, run.py, table.py
 experiments/     one TOML file per experiment
-  parts/         settings that experiments share
+  features/ model/ tasks/ training/    the four parts of a run, one file per version
 data/            manifest.toml is committed, the data itself is not
 tests/           same folders as src/caspr, and usage/ for the examples in tutorial/
 ```
@@ -180,7 +180,7 @@ Three things are not classes:
 Specs: `specs/data/samplers.md` and `specs/data/mix.md`.
 
 ```toml
-[sampler]
+[tasks.sampler]
 kind = "adaptive"      # or "uniform", "by size", "everything", and later "replay"
 steps = 50             # between two looks, which is one round. The values of the design check (8.19), not tuned on real data
 minimum_share = 0.33   # of an equal share. Also the fixed share of a small task
@@ -204,7 +204,7 @@ Nothing here was tested on a graphics card.
 
 ### 8.4 Runs that can be tracked and repeated
 
-Specs: `specs/experiments/` and `specs/training/`. An experiment is one file, that names what it varies, and every combination becomes one run. `experiments/sick.toml` is a working example.
+Specs: `specs/experiments/` and `specs/training/`. An experiment is a file that names its parts and what it sweeps, and every combination becomes one run. `experiments/sick.toml` is a working example.
 
 - **A run can stop and continue without changing its result (Settled).** It continues from the last finished round, so at most one round is done again.
 - **A run stops for a reason, and the reason is recorded.** Several rules can be active, and the first one that applies stops the run.
@@ -280,7 +280,7 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 | Tokens and features took long lines of code, which Valentin found ugly | Built as Valentin chose: `Token(language="dutch")` or `Token("language:dutch")`, one method per common role such as `.similar_to(language="german", weight=0.8)`, a dictionary as the general form, and `Key("language")` to fill in the key once. `specs/core/tokens.md` |
 | `levels` was given to `Declare` and to `GatedMerge`, and nothing checked that they agree | Built, after Valentin's answer that embedding is recursive: the merge follows whatever a token holds, and only `Declare` limits it, with a maximum depth, see 8.10 |
 
-**Also open:** a model with `IdentityMerge`, the version without features, refuses a token that has some (IDENTITY-4). That is so that features are never ignored silently, but it is not "a prediction either way".
+Since 26 December there is one merge for tokens with and without features, so no model refuses a token anymore.
 
 ### 8.9 New symbols: an unknown value that is learned (Settled, 25 December 2026)
 
@@ -337,7 +337,7 @@ Valentin, 25 December 2026: tokens are recursive, so embedding them with their f
 - **The token has gates from the same equation.** It counts as one more source, with a learned vector where a group has its role (MERGE-15). No second set of weights.
 - **Vectors are no longer multiplied before the encoder and the reader.** That was there because a vector of length 1 has very small numbers. They now have a normal size.
 - **Distances are divided by the square root of the size** (MODEL-5). Two random vectors are about 0.8 apart, at any size. Before, that was 1.4.
-- **The projection has no limit** (READER-1). See the table.
+- **The projection has no limit.** See the table. Later that day it did get one, see 8.13.
 
 Ten made-up pairs with their features, a margin of 0.2, two levels, a table that starts empty, at most 900 steps, eight seeds. "Learned" means that no pair gives any loss:
 
@@ -354,16 +354,19 @@ So the new merge learns the ten pairs, but not faster. With the larger step size
 
 **Settled by Valentin:** design checks become part of the library instead of one-time scripts. Every part can be swapped for another version, so that a design decision is an explicit experiment. Made-up data is not always the best way to find out whether something works.
 
-**What there is already.** Every part has a protocol, and `[vary]` in a settings file gives one run for every combination of its lists. So a comparison needs no new machinery, only more versions to choose from. It looks like this:
+**What there is already.** Every part has a protocol, and `[sweep]` in a settings file gives one run for every combination of its lists. So a comparison needs no new machinery, only more versions to choose from. It looks like this:
 
 ```toml
 name = "merge"
 answers = "RQ1"
 depth = "short"
-use = ["data/sick", "model/small", "training/until_learned"]
+features = "default"
+model = "small"
+tasks = "sick"
+training = "until_learned"
 
-[vary]
-model.merge = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
+[sweep]
+features.merge = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
 seed = [0, 1, 2, 3, 4]
 ```
 
@@ -392,7 +395,7 @@ Two are ready to run: `experiments/margin.toml` and `experiments/projection.toml
 
 ### 8.13 The configuration of a run (26 December 2026)
 
-Spec: `specs/experiments/configuration.md`. **Not built.** Until then, the settings of 8.4 and `use` in the files of `experiments/` hold.
+Spec: `specs/experiments/configuration.md`. Built on 26 December. The warm start at the end is not.
 
 **Settled by Valentin:**
 
@@ -400,9 +403,12 @@ Spec: `specs/experiments/configuration.md`. **Not built.** Until then, the setti
 - **Features and model can start from a checkpoint.** A new one is the default. With a checkpoint, the other settings of that part are not needed.
 - **Any part can be frozen,** such as the encoder or the reader.
 - **Features have their own size.** A dense layer always connects them with the model, as a connector. Targets are compared at the size of the features, so that embeddings can be compared without the model. See the research doc, 3.3.
-- **Features say what happens to new values:** whether there is a limit, or not. They also say how many levels are followed.
+- **Features say how many levels are followed.** Later they may also set a limit on new values. No experiment needs one yet, and predictions are open to any value either way.
 - **Subtables for the details,** such as `[model.encoder]`, and one for every file with features.
-- **Override changes a value,** and something with another name makes several runs. The name is open; `[sweep]` is the proposal.
+- **Override changes a value,** and `[sweep]` makes several runs.
+- **The task says which metric to use,** and the training how often to measure.
+- **The projection is limited by a tanh,** so that it can be turned back into an embedding.
+- **MLflow stays (proposal of Claude).** It runs locally, exports charts as PNG or SVG and runs as CSV. Weights & Biases needs its web application to look at runs, as far as its documentation says. Trackio is lighter and local too, but still in beta. The tracker is a protocol, so another one is one class. Figures of the thesis are made from the recorded runs by our own script.
 
 One file with everything in it:
 
@@ -416,20 +422,18 @@ levels = 2
 [features.merge]
 kind = "gated"
 
-[features.new_values]
-kind = "open"             # or "limited", with at_most
-
-[features.files.characters]
-path = "characters.toml"
+[features.files.characters]    # comes with CASPr, so it needs no path
 
 [features.files.languages]
-path = "languages.toml"
 shuffled = true           # the control of experiment A, for this file only
+
+[features.files.mine]
+path = "my_features.toml"
 
 [model]
 size = 128
 dropout = 0.2
-projection = "no limit"
+projection = "tanh"       # or "no limit", to compare
 
 [model.encoder]
 kind = "transformer"
@@ -450,10 +454,10 @@ minimum_share = 0.33
 
 [tasks.named.entailment]
 kind = "sentence pairs"
+metric = "accuracy"
 data = "sick"
 language = "en"
 segments = "all"
-examples = "all"          # or a number
 
 [training]
 rounds = 100
@@ -468,8 +472,12 @@ kind = "nothing left to learn"
 [training.metrics]
 every = 5                 # rounds
 
+[training.checkpoints]
+every = 1
+
 [training.logging]
 kind = "mlflow"
+file = "runs/runs.db"
 ```
 
 An experiment names a file per part, and says what differs:
@@ -478,7 +486,7 @@ An experiment names a file per part, and says what differs:
 name = "margin"
 answers = "nothing"
 depth = "short"
-features = "default"      # features/default.toml
+features = "none"         # experiments/features/none.toml
 model = "small"
 tasks = "sick"
 training = "until_learned"
@@ -496,18 +504,32 @@ A new model on features that were learned earlier, where only new values learn:
 ```toml
 [features]
 checkpoint = "runs/models/3f2a.pt"
-frozen = "known"          # or true, or false
+frozen = "known"          # or "all", or "no"
+```
+
+A trained model, of which two parts stay as they are. It only fits the features from the same checkpoint:
+
+```toml
+[features]
+checkpoint = "runs/models/3f2a.pt"
+
+[model]
+checkpoint = "runs/models/3f2a.pt"
+frozen = ["encoder", "reader"]
 ```
 
 **What follows from it:**
 
 - **The merge belongs to the features,** because its gates are learned together with the embeddings.
-- **The separate merge without features can go.** Without files there are no features, and the gated merge then gives the plain identity (MERGE-3).
+- **There is one merge.** Without files there are no features, and it then gives the plain identity (MERGE-3).
 - **A list in double brackets has no names,** so files with features and rules to stop are tables with a name. An override can then point at one of them.
 - **A model from a checkpoint only fits its own features,** because the dense layers were learned for that space.
-- **Logging, metrics and checkpoints don't count** for whether a run was already done.
+- **Logging, metrics and checkpoints don't count** for whether a run was already done. The content of your own files with features and of a checkpoint does.
+- **What is frozen is one list,** because a model from a checkpoint has no tables such as `[model.encoder]`. A new part can't be frozen.
 
 **A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
 
-- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, which is an argument for limiting the projection. It is also inaccurate where the token itself has a small share.
-- Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. To be measured, not assumed.
+- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, so the projection is limited. It is inaccurate close to those limits, and where the token itself has a small share.
+- Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. On ten made-up pairs, with a tanh and eight seeds each, a projection ended up at 1.3 from its own target without a margin, and at 0.3 with a margin of 0.2, while targets were 0.5 apart. So a warm start may need a margin. **Open,** and a condition for experiment C.
+
+The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.

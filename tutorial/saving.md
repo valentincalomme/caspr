@@ -10,7 +10,13 @@ from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
 from caspr.experiments.build import build_model
 from caspr.experiments.saved import load_model, save_model
-from caspr.experiments.settings import GatedSettings, ModelSettings
+from caspr.experiments.settings import (
+    AttentionSettings,
+    FeatureSettings,
+    GatedSettings,
+    ModelSettings,
+    TransformerSettings,
+)
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
 from caspr.training.fit import FitSettings, Training
@@ -22,23 +28,22 @@ To load a model, the library has to build it again first. So a model that you wa
 ```python
 examples = ten_pairs(build=SegmentInput())
 vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
+features = FeatureSettings(size=32, levels=1, merge=GatedSettings(kind="gated"), files={})
 settings = ModelSettings(
     size=64,
-    layers=2,
-    reader_layers=1,
-    heads=4,
     dropout=0.0,
-    projection="no limit",
-    merge=GatedSettings(kind="gated"),
+    projection="tanh",
+    encoder=TransformerSettings(kind="transformer", layers=2, heads=4),
+    reader=AttentionSettings(kind="attention", layers=1, heads=4),
 )
-predictor = Predictor(model=build_model(settings, vocabulary, seed=0), vocabulary=vocabulary)
+predictor = Predictor(model=build_model(features, settings, vocabulary, seed=0), vocabulary=vocabulary)
 ```
 
 Train `predictor.model` as in [training](training.md), or not, and save it. The file holds the weights, the vocabulary and the settings, so loading only needs the path.
 
 <!-- code: tests/usage/test_saving.py:save -->
 ```python
-save_model(folder / "small.pt", predictor, settings)
+save_model(folder / "small.pt", predictor, features, settings)
 loaded = load_model(folder / "small.pt")
 
 request = examples[0].request

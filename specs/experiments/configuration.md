@@ -1,33 +1,33 @@
 ---
 id: CONFIG
 built: no
-code: src/caspr/experiments/configuration.py
+code: src/caspr/experiments/settings.py
 thesis: none
 needed for: all
 ---
 # Configuration of a run
 
 ## Purpose
-Describes a whole training run as four parts that can be saved, exchanged and compared: the features, the model, the tasks and the training. It replaces `specs/experiments/settings.md` once it is built. The reasons and a complete example are in `docs/implementation.md`, 8.13.
+Describes a whole training run as four parts that can be saved, exchanged and compared: the features, the model, the tasks and the training. It also reads experiments from files. The reasons and a complete example are in `docs/implementation.md`, 8.13.
 
 ## Promises
 
 **The parts**
 - **CONFIG-1** A run is its features, its model, its tasks, its training and a seed. Every setting belongs to exactly one of them.
 - **CONFIG-2** Every part can be written to TOML and read back, and is then equal to what it was.
-- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only two settings may be left out: `frozen`, which is then false, and `shuffled`, which is then false.
+- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `frozen`, and for a file with features `path` and `shuffled`.
 - **CONFIG-4** What describes a part has no torch in it. One place turns it into the part itself.
 
 **Files, overrides and sweeps**
 - **CONFIG-5** An experiment names a file for each part, or gives the part itself.
-- **CONFIG-6** `[override]` changes single settings of those files. A setting that doesn't exist there is an error.
+- **CONFIG-6** `[override]` changes single settings of those files, and can add what was left out, such as another task. A setting that doesn't exist is an error.
 - **CONFIG-7** `[sweep]` gives one run for every combination of its lists, always in the same order. A list can hold single settings or names of files.
-- **CONFIG-8** The same setting in `[override]` and in `[sweep]` is an error.
+- **CONFIG-8** What is swept can't be given in the same file as well, also not in `[override]`.
 
 **Features**
 - **CONFIG-9** Features have their own size. The model has another one, and neither depends on the other.
 - **CONFIG-10** Every file with features has a name of its own, and settings of its own.
-- **CONFIG-11** A limit on new values decides how many get an embedding that learns. A value beyond it is treated as an unknown one, so there always is a prediction.
+- **CONFIG-11** Dropped. A limit on new values comes when an experiment needs it (Valentin, 26 December).
 
 **Starting from something trained**
 - **CONFIG-12** Features and model can each start from a checkpoint. Then nothing that is already fixed by it can be given, such as sizes, and that is an error.
@@ -44,6 +44,6 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 - Going on after a run was broken off, which needs no setting: `specs/experiments/run.md`.
 
 ## Open questions
-- Is `[sweep]` the right name for what makes several runs?
-- Does a metric belong to the task, with how often it is measured in the training? That is the proposal, because a translation needs another metric than entailment.
 - How is a checkpoint named: by a path, or by the name of an experiment and a seed? A path is simpler. A name can be found again on another machine.
+- The amount of training data is not a setting yet. It comes with experiment A, together with the choice of which pairs are left out.
+- "Doesn't change which run it is" also holds for how often a run is measured. That is right as long as no rule for stopping looks at those scores.

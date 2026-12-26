@@ -1,75 +1,29 @@
-"""Reads an experiment from a file, and gives the settings of every run in it.
+"""Describes a run in four parts, and reads experiments from files.
 
-Spec: specs/experiments/settings.md
+Spec: specs/experiments/configuration.md
 """
 
 import itertools
 import json
+import re
 import tomllib
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Iterator, Mapping
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, TypeAdapter, ValidationError
+from pydantic import Discriminator, Field, Tag, TypeAdapter, ValidationError
 from pydantic_core import ErrorDetails
 
 from caspr.data.pairs import Language
 
+AS_NEW, AS_SAVED = "as new", "as checkpoint"  # what Pydantic calls the two ways to give a part
+PARTS = ("features", "model", "tasks", "training")
+
 type Table = Mapping[str, object]
-type WordTask = Literal["translation", "same kind", "is a"]
-
-
-@dataclass(frozen=True, kw_only=True)
-class NoWordPairs:
-    """Entailment only."""
-
-    kind: Literal["none"]
-
-
-@dataclass(frozen=True, kw_only=True)
-class FewWordPairs:
-    """Tasks about nine made-up concepts, to try things out."""
-
-    kind: Literal["few words"]
-    tasks: tuple[WordTask, ...]
-
-
-@dataclass(frozen=True, kw_only=True)
-class RealWordPairs:
-    """Tasks about common nouns. The first source in `dutch_from` that has Dutch words for a noun decides."""
-
-    kind: Literal["real words"]
-    tasks: tuple[WordTask, ...]
-    nouns: int
-    meaning: Literal["most common", "only"]
-    dutch_from: tuple[Literal["conceptnet", "wordnet"], ...]
-    at_most: int
-
-
-@dataclass(frozen=True, kw_only=True)
-class FeatureSettings:
-    """What is declared about tokens: nothing, what CASPr knows by default, or the same facts swapped as a control."""
-
-    kind: Literal["none", "default", "shuffled"]
-    levels: int  # how far features of features are followed
-
-
-@dataclass(frozen=True, kw_only=True)
-class DataSettings:
-    """Which texts, and how much of them the model sees."""
-
-    language: Language
-    segments: Literal["all", "last"]
-    features: FeatureSettings
-    word_pairs: Annotated[NoWordPairs | FewWordPairs | RealWordPairs, Field(discriminator="kind")]
-
-
-@dataclass(frozen=True, kw_only=True)
-class IdentitySettings:
-    """The merge without features."""
-
-    kind: Literal["identity"]
+type RelationName = Literal["translation", "same kind", "is a"]
+type MetricName = Literal["accuracy"]
+type ModelPart = Literal["connector", "encoder", "reader", "projector"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -80,28 +34,123 @@ class GatedSettings:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ModelSettings:
-    """The parts of the model, and their sizes."""
+class FileSettings:
+    """A file with features. Without a path, it is the one with this name that CASPr comes with."""
 
-    size: int
-    layers: int
-    reader_layers: int
-    heads: int
-    dropout: float
-    projection: Literal["no limit", "tanh"]  # with a tanh, it stays in the range of the targets
-    merge: Annotated[IdentitySettings | GatedSettings, Field(discriminator="kind")]
+    path: str | None = None
+    shuffled: bool = False  # every token gets the features of another one, as a control
 
 
 @dataclass(frozen=True, kw_only=True)
-class TrainingSettings:
-    """How to train."""
+class FeatureSettings:
+    """What is known about tokens, and how it becomes one vector per token."""
 
-    rounds: int
-    batch_size: int
-    learning_rate: float
-    weight_decay: float
-    margin: float
-    look_every: int
+    size: int
+    levels: int  # how far features of features are followed
+    merge: GatedSettings
+    files: Mapping[str, FileSettings]  # none is fine: then nothing is declared
+
+    def __post_init__(self) -> None:
+        """Refuse a number of levels that would leave out what the files say."""
+        if self.levels < 1:
+            msg = f"levels has to be at least 1, got {self.levels}"
+            raise ValueError(msg)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SavedFeatureSettings:
+    """Embeddings and a merge that were learned earlier. Their size is in the checkpoint.
+
+    Without levels or files, those of the checkpoint are used.
+    """
+
+    checkpoint: str  # the path of a saved model
+    frozen: Literal["no", "known", "all"] = "no"  # with "known", only what is new learns
+    levels: int | None = None
+    files: Mapping[str, FileSettings] | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class TransformerSettings:
+    """A standard transformer encoder."""
+
+    kind: Literal["transformer"]
+    layers: int
+    heads: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AttentionSettings:
+    """A reader with attention from the tasks to the input."""
+
+    kind: Literal["attention"]
+    layers: int
+    heads: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ModelSettings:
+    """What reads the vectors of the tokens. Its size has nothing to do with that of the features."""
+
+    size: int
+    dropout: float
+    projection: Literal["tanh", "no limit"]  # with a tanh, it stays in the range of the candidates
+    encoder: TransformerSettings
+    reader: AttentionSettings
+
+
+@dataclass(frozen=True, kw_only=True)
+class SavedModelSettings:
+    """A model that was trained earlier. Everything about it is in the checkpoint."""
+
+    checkpoint: str  # the path of a saved model
+    frozen: tuple[ModelPart, ...] = ()
+
+
+def _new_or_saved(value: object) -> str:
+    return AS_SAVED if isinstance(value, dict) and "checkpoint" in value else AS_NEW
+
+
+type OneFeatures = Annotated[
+    Annotated[FeatureSettings, Tag(AS_NEW)] | Annotated[SavedFeatureSettings, Tag(AS_SAVED)],
+    Discriminator(_new_or_saved),
+]
+type OneModel = Annotated[
+    Annotated[ModelSettings, Tag(AS_NEW)] | Annotated[SavedModelSettings, Tag(AS_SAVED)], Discriminator(_new_or_saved)
+]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SentencePairSettings:
+    """Whether one sentence follows from another."""
+
+    kind: Literal["sentence pairs"]
+    metric: MetricName
+    data: str
+    language: Language
+    segments: Literal["all", "last"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FewWordSettings:
+    """One relation between nine made-up concepts, to try things out."""
+
+    kind: Literal["few words"]
+    metric: MetricName
+    relation: RelationName
+
+
+@dataclass(frozen=True, kw_only=True)
+class RealWordSettings:
+    """One relation between common nouns. The first source in `dutch_from` with Dutch words for a noun decides."""
+
+    kind: Literal["real words"]
+    metric: MetricName
+    relation: RelationName
+    nouns: int
+    meaning: Literal["most common", "only"]
+    dutch_from: tuple[Literal["conceptnet", "wordnet"], ...]
+    at_most: int
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -132,6 +181,23 @@ class AdaptiveSettings:
     minimum_share: float
 
 
+type OneTask = Annotated[SentencePairSettings | FewWordSettings | RealWordSettings, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TaskSettings:
+    """The tasks by name, and how they are mixed."""
+
+    sampler: Annotated[EverythingSettings | FixedMixSettings | AdaptiveSettings, Field(discriminator="kind")]
+    named: Mapping[str, OneTask]
+
+    def __post_init__(self) -> None:
+        """Refuse a run without anything to learn."""
+        if not self.named:
+            msg = "named needs at least one task"
+            raise ValueError(msg)
+
+
 @dataclass(frozen=True, kw_only=True)
 class NothingLeftSettings:
     """Stop when no training example gives any loss."""
@@ -147,99 +213,147 @@ class LimitSettings:
     limit: float
 
 
+type OneRule = Annotated[NothingLeftSettings | LimitSettings, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class EverySettings:
+    """Something that happens every so many rounds."""
+
+    every: int
+
+    def __post_init__(self) -> None:
+        """Refuse what can't be counted."""
+        if self.every < 1:
+            msg = f"every has to be at least 1, got {self.every}"
+            raise ValueError(msg)
+
+
+@dataclass(frozen=True, kw_only=True)
+class LoggingSettings:
+    """Where the records of runs are kept."""
+
+    kind: Literal["mlflow"]
+    file: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class TrainingSettings:
+    """How to train, when to stop, and what to keep along the way."""
+
+    rounds: int
+    batch_size: int
+    learning_rate: float
+    weight_decay: float
+    margin: float
+    stop: Mapping[str, OneRule]  # the first one that applies is the reason
+    metrics: EverySettings
+    checkpoints: EverySettings
+    logging: LoggingSettings
+
+
 @dataclass(frozen=True, kw_only=True)
 class RunSettings:
     """Everything that can differ between two runs."""
 
     seed: int
-    data: DataSettings
-    model: ModelSettings
-    sampler: Annotated[EverythingSettings | FixedMixSettings | AdaptiveSettings, Field(discriminator="kind")]
+    features: OneFeatures
+    model: OneModel
+    tasks: TaskSettings
     training: TrainingSettings
-    stop: tuple[Annotated[NothingLeftSettings | LimitSettings, Field(discriminator="kind")], ...]
 
     def __post_init__(self) -> None:
-        """Refuse features that no part of the model can use."""
-        if self.data.features.kind != "none" and isinstance(self.model.merge, IdentitySettings):
-            msg = f"data.features is '{self.data.features.kind}', and that needs model.merge of the kind 'gated'"
-            raise ValueError(msg)
-        if self.data.features.levels < 1:
-            msg = f"data.features.levels has to be at least 1, got {self.data.features.levels}"
+        """Refuse a trained model with other features, because it learned to read only its own."""
+        if isinstance(self.model, SavedModelSettings) and (
+            not isinstance(self.features, SavedFeatureSettings) or self.features.checkpoint != self.model.checkpoint
+        ):
+            msg = "a model from a checkpoint needs the features from the same checkpoint"
             raise ValueError(msg)
 
 
 @dataclass(frozen=True, kw_only=True)
 class Experiment:
-    """A file with settings: what it is for, and its runs."""
+    """What a file is for, and its runs. Each run has one label for everything that is swept."""
 
     name: str
     answers: Literal["RQ1", "RQ2", "RQ3", "RQ4", "nothing"]
     depth: Literal["full", "medium", "short"]
-    varied: tuple[str, ...]
+    swept: tuple[str, ...]
+    labels: tuple[tuple[str, ...], ...]
     runs: tuple[RunSettings, ...]
 
 
 def read_experiment(path: Path) -> Experiment:
-    """Read a file and the files that it uses, and work out all of its runs."""
+    """Read a file and the files that it names, and work out all of its runs."""
     try:
-        return _experiment(tomllib.loads(path.read_text(encoding="utf-8")), path.parent / "parts")
+        return _experiment(_read(path), path.parent)
     except ValueError as error:
         msg = f"{path}: {error}"
         raise ValueError(msg) from error
 
 
-def _experiment(own: dict[str, object], parts: Path) -> Experiment:
+def _experiment(own: dict[str, object], folder: Path) -> Experiment:
     about: dict[str, object] = {name: own.pop(name) for name in ("name", "answers", "depth") if name in own}
-    shared = _used(own.pop("use", []), parts)
-    choices = {name: _choices(name, values) for name, values in _leaves(_table(own.pop("vary", {}), "vary"))}
-    files = [_used([name], parts) for name in choices.get("use", [])]
-    varied = [found for name in choices for found in (_differences(files) if name == "use" else [name])]
-    experiment = parse(Experiment, {**about, "varied": varied, "runs": []})
-    runs = []
-    for values in itertools.product(*choices.values()):
-        run = own
-        for name, value in zip(choices, values, strict=True):
-            for setting, chosen in _leaves(_used([value], parts)) if name == "use" else [(name, value)]:
-                run = _with(
-                    run, setting.split("."), chosen, f"'{setting}' is varied, so nothing else in this file can give it"
-                )
-        runs.append(parse(RunSettings, _over(shared, run)))
-    return replace(experiment, runs=tuple(runs))
-
-
-def _choices(name: str, values: object) -> list[object]:
-    if not isinstance(values, list) or not values or any(values.count(value) > 1 for value in values):
-        msg = f"vary.{name} needs a list of different values, got {values!r}"
-        raise ValueError(msg)
-    return values
-
-
-def _used(names: object, parts: Path) -> dict[str, object]:
-    """Put the settings of several files together. Two files that give the same setting would hide a choice."""
-    together: dict[str, object] = {}
-    for name in parse(tuple[str, ...], names, "use"):
-        path = parts / f"{name}.toml"
-        if not path.is_file():
-            msg = f"use: there is no file {path}"
+    override = _table(own.pop("override", {}), "override")
+    sweep = dict(_leaves(_table(own.pop("sweep", {}), "sweep")))
+    for name, values in sweep.items():
+        if not isinstance(values, list) or not values or any(values.count(value) > 1 for value in values):
+            msg = f"sweep.{name} needs a list of different values, got {values!r}"
             raise ValueError(msg)
-        try:
-            table = tomllib.loads(path.read_text(encoding="utf-8"))
-        except ValueError as error:
-            msg = f"{path}: {error}"
-            raise ValueError(msg) from error
-        for setting, value in _leaves(table):
-            together = _with(together, setting.split("."), value, f"'{setting}' is in two of the files that are used")
-    return together
-
-
-def _differences(tables: Sequence[Table]) -> list[str]:
-    """Return the settings that are not the same in all of these."""
-    flat = [dict(_leaves(table)) for table in tables]
-    return [
-        name
-        for name in dict(itertools.chain(*(table.items() for table in flat)))
-        if any(name not in table or table[name] != flat[0].get(name) for table in flat)
+        # A part that is the name of a file can have settings that are swept
+        fixed = [
+            given for given, value in _leaves(own) if not (isinstance(value, str) and name.startswith(f"{given}."))
+        ]
+        if any(_overlap(name, given) for given in (*fixed, *dict(_leaves(override)))):
+            msg = f"'{name}' is swept, so nothing else in this file can give it"
+            raise ValueError(msg)
+    chosen = [
+        dict(zip(sweep, values, strict=True))
+        for values in itertools.product(*(_list(values) for values in sweep.values()))
     ]
+    labels = [[_label(value) for value in choice.values()] for choice in chosen]
+    experiment = parse(Experiment, {**about, "swept": list(sweep), "labels": labels, "runs": []})
+    return replace(experiment, runs=tuple(_run(own, override, choice, folder) for choice in chosen))
+
+
+def _run(own: Table, override: Table, choice: Table, folder: Path) -> RunSettings:
+    """Take the files first, then what is overridden, then what is swept."""
+    whole = {**own, **{name: value for name, value in choice.items() if "." not in name}}
+    for part in PARTS:
+        if isinstance(name := whole.get(part), str):
+            whole[part] = _read(folder / part / f"{name}.toml")
+    run = _over(whole, override)
+    for name, value in choice.items():
+        if "." in name:
+            run = _with(run, name.split("."), value)
+    return parse(RunSettings, run)
+
+
+def _read(path: Path) -> dict[str, object]:
+    if not path.is_file():
+        msg = f"there is no file {path}"
+        raise ValueError(msg)
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        msg = f"{path.name} can't be read: {error}"
+        raise ValueError(msg) from error
+
+
+def _list(values: object) -> list[object]:
+    return values if isinstance(values, list) else []
+
+
+def _label(value: object) -> str:
+    """Write a value in one cell of a table."""
+    if isinstance(value, dict):
+        return ", ".join(_label(inner) for inner in value.values())
+    return ", ".join(map(_label, value)) or "none" if isinstance(value, list) else str(value)
+
+
+def _overlap(one: str, other: str) -> bool:
+    """Say whether these are the same setting, or one is a part of the other."""
+    return f"{one}.".startswith(f"{other}.") or f"{other}.".startswith(f"{one}.")
 
 
 def _leaves(table: Table, path: str = "") -> Iterator[tuple[str, object]]:
@@ -250,14 +364,10 @@ def _leaves(table: Table, path: str = "") -> Iterator[tuple[str, object]]:
             yield f"{path}{name}", value
 
 
-def _with(table: Table, path: Sequence[str], value: object, twice: str) -> dict[str, object]:
-    """Return a copy with one value added."""
+def _with(table: Table, path: list[str], value: object) -> dict[str, object]:
+    """Return a copy with one value in another place."""
     first, *rest = path
-    if rest:
-        return {**table, first: _with(_table(table.get(first, {}), first), rest, value, twice)}
-    if first in table:
-        raise ValueError(twice)
-    return {**table, first: value}
+    return {**table, first: _with(_table(table.get(first, {}), first), rest, value) if rest else value}
 
 
 def _over(below: Table, above: Table) -> dict[str, object]:
@@ -289,10 +399,43 @@ def _problem(value: object, where: str, found: ErrorDetails) -> str:
     """Name the place as it is in the file, and say what is wrong."""
     place = where
     for step in found["loc"]:
-        if isinstance(value, dict) and step not in value and step == value.get("kind"):
+        if isinstance(value, dict) and step not in value and step in {value.get("kind"), AS_NEW, AS_SAVED}:
             continue  # Pydantic adds which of several dataclasses it was reading
         place += f"[{step}]" if isinstance(step, int) else f".{step}" if place else step
         inside = dict(enumerate(value)) if isinstance(value, list) else value
         value = inside.get(step) if isinstance(inside, dict) else None
     got = "" if found["type"] in {"missing", "unexpected_keyword_argument", "value_error"} else f", got {value!r}"
     return f"{place}: {found['msg'].removeprefix('Value error, ')}{got}".removeprefix(": ")
+
+
+def to_toml(
+    settings: RunSettings
+    | FeatureSettings
+    | SavedFeatureSettings
+    | ModelSettings
+    | SavedModelSettings
+    | TaskSettings
+    | TrainingSettings,
+) -> str:
+    """Write a run or one of its parts, such that it can be read again."""
+    return "\n".join(_lines(asdict(settings), "")).strip() + "\n"
+
+
+def _lines(table: Table, path: str) -> Iterator[str]:
+    """Write the values of a table first, because what comes after an inner table would belong to that."""
+    for name, value in table.items():
+        if not isinstance(value, dict) and value is not None:
+            yield f"{_key(name)} = {_written(value)}"
+    for name, value in table.items():
+        if isinstance(value, dict):
+            inner = f"{path}{_key(name)}"
+            yield from ("", f"[{inner}]", *_lines(value, f"{inner}."))
+
+
+def _key(name: str) -> str:
+    return name if re.fullmatch(r"[A-Za-z0-9_-]+", name) else _written(name)
+
+
+def _written(value: object) -> str:
+    """Write it as JSON, which is also TOML, apart from one character that has to be escaped."""
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")

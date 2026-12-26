@@ -1,0 +1,10 @@
+# English SICK, and nothing else
+[sampler]
+kind = "everything"     # every example once per round, or "uniform", "by size", "adaptive"
+
+[named.entailment]
+kind = "sentence pairs"
+metric = "accuracy"
+data = "sick"
+language = "en"
+segments = "all"        # "last" hides the first sentence, as a control

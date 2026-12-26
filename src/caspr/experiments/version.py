@@ -13,6 +13,7 @@ import torch
 from caspr.experiments.settings import RunSettings
 
 WATCHED = ("src", "experiments", "uv.lock", "data/manifest.toml")  # what can change a result
+ALONG_THE_WAY = tuple(f"training.{name}." for name in ("metrics", "checkpoints", "logging"))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -39,16 +40,19 @@ def _flat(value: object, path: str) -> Iterator[tuple[str, str]]:
     if isinstance(value, dict):
         for name, inner in value.items():
             yield from _flat(inner, f"{path}.{name}" if path else name)
-    elif isinstance(value, tuple) and value:
-        for place, inner in enumerate(value):
-            yield from _flat(inner, f"{path}.{place}")
     else:
-        yield path, "none" if value == () else str(value)
+        yield path, (", ".join(value) or "none") if isinstance(value, tuple) else str(value)
 
 
 def run_name(settings: RunSettings, code: str) -> str:
-    """Give the same name to the same settings, code and data."""
-    return hashlib.sha256(json.dumps([flat(settings), code], sort_keys=True).encode()).hexdigest()[:16]
+    """Give the same name to the same settings, code and data. What is only kept along the way doesn't count."""
+    counts = {name: value for name, value in flat(settings).items() if not name.startswith(ALONG_THE_WAY)}
+    # The files that CASPr comes with are part of the code. These are not
+    paths = [file.path for file in (settings.features.files or {}).values()]
+    paths += [part.checkpoint for part in (settings.features, settings.model) if hasattr(part, "checkpoint")]
+    for path in filter(None, paths):
+        counts[f"content of {path}"] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    return hashlib.sha256(json.dumps([counts, code], sort_keys=True).encode()).hexdigest()[:16]
 
 
 def current_version(root: Path) -> Version:
