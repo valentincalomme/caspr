@@ -237,7 +237,7 @@ Specs: `specs/data/`.
 
 ### 8.6 From code to thesis and back
 
-Parts that the thesis describes, or that hold a real choice, have a spec. It names its section of the thesis and the experiments that need it. Every promise has a number, and its tests name that number. The rules, and what `specs/check_specs.py` checks, are in `specs/README.md`. Experiment files name their research question with `answers`.
+Parts that the thesis describes, or that hold a real choice, have a spec. It names its section of the thesis and the experiments that need it. Every promise has a number, and its tests name that number. The rules, and what `specs/check_specs.py` checks, are in `specs/README.md`. The description of an experiment names its research question.
 
 ### 8.7 Tests
 
@@ -545,3 +545,57 @@ frozen = ["encoder", "reader"]
 - Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. On ten made-up pairs, with a tanh and eight seeds each, a projection ended up at 1.3 from its own target without a margin, and at 0.3 with a margin of 0.2, while targets were 0.5 apart. So a warm start may need a margin. **Open,** and a condition for experiment C.
 
 The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.
+
+### 8.14 Data and tasks in general (proposal of Claude, 26 December 2026, open)
+
+**Settled by Valentin:** SICK is a task like any other. The design has to work for all tasks, supervised and self-supervised.
+
+**What already works for any task: the model, the loss and training.** Checked on made-up examples in one model, with two seeds: entailment about two sentences (10 examples), the language of a text (4), the kind of a word within a text (8), and a hidden character, for which the text itself is the answer (19 examples, 16 candidates). All were learned by heart, without a change in the library. This says nothing about how well they generalize. Not checked: producing text, and matching with whole texts as candidates.
+
+**What doesn't: how data is read and configured.**
+
+| Now | Problem |
+|---|---|
+| A run can read one dataset of sentences, SICK | Every new dataset needs a change in the code that trains |
+| The split belongs to a task | Two tasks on the same texts could each make their own split. A test text of one is then a training text of the other |
+| A dataset is a list of pairs with one label | No room for one text with a label, words with labels, or a text without labels |
+| Stratified means by the label | Self-supervised tasks have no label, and tagging has many per text |
+| Word overlap is always computed as a reference | It only makes sense for two texts |
+| Examples are made once, before training | For hidden characters, one would like to hide others in every round |
+
+**Proposal:** data and task apart. Data is a source with one split. A task says what is asked about it, and turns each item into no, one or many examples.
+
+```toml
+[data.requests]
+source = "massive"
+languages = ["en", "nl"]
+split = { kind = "random", train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.intent]                  # supervised: one label per text
+data = "requests"
+kind = "label"
+field = "intent"
+train_items = 100
+
+[named.slots]                   # supervised: labels on words within the text
+data = "requests"
+kind = "spans"
+field = "slots"
+train_items = 100
+
+[named.hidden_characters]       # self-supervised: uses all training texts, also those without a label for intent
+data = "requests"
+kind = "hidden character"
+share = 0.15
+```
+
+- The split belongs to the data, so that all tasks on it share the same test texts.
+- The number of items belongs to the task. So a model can learn from 100 labels and all texts, which is the case of little data that the thesis is about.
+- A stratified split names the field that it keeps even.
+- A task names its metric and its references.
+
+**Open**
+- May texts in development or test be used by a self-supervised task? Proposal: no.
+- Are self-supervised examples made again in every round? Then "nothing left to learn" can't end training, because there are always new examples.
+- The same text can occur in two sources. Proposal: such texts get the same split everywhere, by splitting all sources together.
+- Which self-supervised tasks do we want? The documents name none so far.
