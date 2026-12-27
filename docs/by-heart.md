@@ -10,7 +10,7 @@ uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only xnl
 
 ## Learned by heart
 
-Of 256 checks, 250 were learned: a score of 100% with no loss left. The other six are below. "Steps" is how many it took, from the quickest language to the slowest.
+Of 278 checks, 268 were learned: a score of 100% with no loss left. The others are below, and three of them, French verbs, are not finished. "Steps" is how many it took, from the quickest language to the slowest.
 
 | Dataset | Task | Languages | Steps |
 |---|---|---|---|
@@ -18,6 +18,7 @@ Of 256 checks, 250 were learned: a score of 100% with no loss left. The other si
 | XNLI | `xnli_entailment` | en, fr, de, es, zh, ar, hi | 336 to 528 |
 | Breaking NLI | `one_word_entailment` | en | 392 |
 | MASSIVE | `intent` | all ten | 256 to 448 |
+| MASSIVE | `which_language` | all ten together | 624 |
 | MASSIVE | `slot` | all ten | 512 to 768 |
 | MASSIVE | `to_english` | nl, fr, de, es, zh, ja, ar, hi, fi | 18542 to 38775 |
 | MASSIVE | `to_dutch` | en, fr, de, es, zh, ja, ar, hi, fi | 23667 to 53200 |
@@ -46,6 +47,10 @@ Of 256 checks, 250 were learned: a score of 100% with no loss left. The other si
 | UniMorph | `plural` | en, de | 7216 to 12257 |
 | Universal Dependencies | `plural_from_treebank` | nl, fr | 4015 to 9471 |
 | UniMorph | `past_participle` | en, nl, fr, de | 3575 to 11858 |
+| UniMorph | `conjugation` | en, nl, de | 6696 to 12728 |
+| UniMorph | `subjunctive` | nl, de | 3672 to 8325 |
+| Universal Dependencies | `gender` | nl, fr, de, es, hi | 312 to 504 |
+| Universal Dependencies | `case` | de, fi, ar, hi, and pronouns in en, nl, es | 456 to 696 |
 | Rosetta Code | `programming_language` |  | 360 |
 | Rosetta Code | `same_problem` |  | 360 |
 | Rosetta Code | `program_part` |  | 360 |
@@ -74,6 +79,8 @@ The self-supervised tasks were done on the requests of MASSIVE:
 | Comparing answers in Dutch (HelpSteer3) | 13 samples instead of 32, all learned. There are only 22 Dutch comparisons with one turn and at most 1,000 characters per text |
 | The made-up word pairs for translation | 24 samples, all learned. There are no more |
 | Plurals in Dutch and French (UniMorph) | The files have no nouns in these languages. Their plurals come from Universal Dependencies, and those were learned |
+| French verbs: conjugation, subjunctive and conditional | Still running. Each verb has up to 24 forms to write, so it takes longer |
+| The subjunctive in English | UniMorph has none there |
 | English into English, Dutch into Dutch | Nothing to ask |
 | The order of segments | No dataset here has texts in a fixed order |
 
@@ -88,6 +95,7 @@ The self-supervised tasks were done on the requests of MASSIVE:
 
 ## What it doesn't check
 
+- **Two settings are mixed in this table.** Tasks with two or more texts were done again when texts got a number. The other checks were not repeated, because a single text always has the number 1.
 - **Texts are short.** The limit is 100 characters if there are enough of those, then 200, 400 and 800, and at last that of the settings. For tasks that write a text it starts at 20.
 - **Features** are those that CASPr knows by default: about characters and languages. No features of words are in it.
 - **Not every row had exactly the same samples to draw from.** While checking, the number of records to choose 32 from went from 256 to 2,048, because few Chinese and Japanese requests have spaces. Only the tasks that needed it were repeated.
