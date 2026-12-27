@@ -1,7 +1,7 @@
 # Many small steps on a few samples, until none gives any loss
 rounds = 150
 batch_size = 8
-learning_rate = 2e-3
+learning_rate = 5e-4   # higher, and it does not learn to write words
 weight_decay = 0.0
 epsilon = 0.001         # two distances that differ by less are not told apart
 

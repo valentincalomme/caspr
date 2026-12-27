@@ -9,4 +9,7 @@ training = "by_heart"
 size = 64
 
 [sweep]
-tasks = ["sick", "massive", "helpsteer", "about_text", "word_pairs"]
+tasks = [
+  "sick", "inference", "massive", "translation", "helpsteer", "opinions", "entities", "word_classes", "reading",
+  "word_pairs", "meanings", "inflection", "about_text", "programs",
+]

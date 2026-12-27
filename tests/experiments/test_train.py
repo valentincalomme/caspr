@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -219,8 +220,36 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, tiny:
     with pytest.raises(ValueError, match="'sick' doesn't provide the label topic, only: entailment, language"):
         module.load(described, frozenset({"topic"}))
     assert len(asked) == 2
-    with pytest.raises(ValueError, match="no source 'made up', only helpsteer2, helpsteer3, massive, sick"):
+    with pytest.raises(ValueError, match="no source 'made up', only breaking_nli, dbrd, helpsteer2"):
         module.load(tiny.tasks.data["pairs"], frozenset())
+    with pytest.raises(ValueError, match="'sick' is in en, nl, not in fr"):
+        module.load(replace(described, language="fr"), frozenset())
+
+
+@pytest.mark.parametrize("source", sorted(module.CORPORA))
+def test_every_dataset_can_be_opened_in_its_languages(source: str, tiny: RunSettings) -> None:
+    """Nothing is read yet, so a label that isn't there is refused first."""
+    for language in module.CORPORA[source].languages:
+        described = replace(tiny.tasks.data["pairs"], source=source, language=language)
+        with pytest.raises(ValueError, match="doesn't provide the label nonsense"):
+            module.load(described, frozenset({"nonsense"}))
+
+
+@pytest.mark.skipif("CASPR_DATA" not in os.environ, reason="needs all files, with the folder of the manifest")
+@pytest.mark.spec("TREEBANKS-3", "INFERENCE-2", "READING-5")
+@pytest.mark.parametrize("source", ["xnli", "treebanks", "xquad"])
+def test_nothing_is_dropped_from_the_real_files(
+    source: str, monkeypatch: pytest.MonkeyPatch, tiny: RunSettings
+) -> None:
+    """And in a dataset of translations, every language has the same splits."""
+    monkeypatch.setattr(module, "DATA", Path(os.environ["CASPR_DATA"]))
+    sizes = set()
+    for language in module.CORPORA[source].languages:
+        described = replace(tiny.tasks.data["pairs"], source=source, language=language)
+        dataset = module.load(described, frozenset())
+        assert not dataset.dropped
+        sizes.add(tuple(tuple(one.origin.position for one in records) for records in dataset.splits.values()))
+    assert len(sizes) == (len(module.CORPORA["treebanks"].languages) if source == "treebanks" else 1)
 
 
 @pytest.mark.spec("CONFIG-20")

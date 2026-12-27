@@ -3,7 +3,7 @@
 import tarfile
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -22,6 +22,9 @@ class Wordnet:
 
     nouns: Mapping[str, tuple[Meaning, ...]]
     broader: Mapping[str, tuple[str, ...]]
+    kinds: Mapping[str, str] = field(
+        default_factory=dict
+    )  # such as "animal". WordNet has 26 of them, and every concept is in one
 
     def words(self) -> dict[str, set[str]]:
         """Return the nouns of every concept."""
@@ -33,9 +36,10 @@ class Wordnet:
 
 
 def read_wordnet(path: Path) -> Wordnet:
-    """Read one language from the archive as it was downloaded. Only the English one says what is broader."""
+    """Read one language from the archive as it was downloaded. Only the English one has `broader` and `kinds`."""
     nouns: dict[str, tuple[Meaning, ...]] = {}
     broader: dict[str, tuple[str, ...]] = {}
+    kinds: dict[str, str] = {}
     for element in _elements(path):
         if element.tag == "LexicalEntry":
             lemma = element.find("Lemma")
@@ -45,9 +49,14 @@ def read_wordnet(path: Path) -> Wordnet:
                     Meaning(concept=_concept(sense.get("synset")), count=int(sense.findtext("Count") or 0))
                     for sense in element.findall("Sense")
                 )
-        elif above := [link for link in element.findall("SynsetRelation") if link.get("relType") == "hypernym"]:
-            broader[_concept(element.get("id"))] = tuple(_concept(link.get("target")) for link in above)
-    return Wordnet(nouns=nouns, broader=broader)
+            continue
+        concept = _concept(element.get("id"))
+        part_of_speech, _, kind = str(element.get("lexfile")).partition(".")
+        if part_of_speech == "noun":
+            kinds[concept] = kind.lower()
+        if above := [link for link in element.findall("SynsetRelation") if link.get("relType") == "hypernym"]:
+            broader[concept] = tuple(_concept(link.get("target")) for link in above)
+    return Wordnet(nouns=nouns, broader=broader, kinds=kinds)
 
 
 def _elements(path: Path) -> Iterator[ET.Element]:

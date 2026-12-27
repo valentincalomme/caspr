@@ -4,8 +4,10 @@ Spec: specs/data/records.md
 """
 
 import re
+import sys
+import unicodedata
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Literal
@@ -14,7 +16,12 @@ from caspr.core.requests import Rank
 from caspr.core.tokens import Token
 from caspr.data.splits import Split, SplitPlan, draw, split_by_text
 
-WORD = re.compile(r"\w+|[^\w\s]")
+# Chinese characters, and the two scripts that Japanese adds to them. These languages have no spaces between words
+UNSPACED = "\u3005\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+# Vowel signs in Hindi and Arabic, for example. Python doesn't count them as part of a word. The last two join letters
+MARKS = "".join(one for one in map(chr, range(sys.maxunicode + 1)) if unicodedata.category(one)[0] == "M")
+JOINED = f"{MARKS}\u200c\u200d"
+WORD = re.compile(rf"[{UNSPACED}]|[^\W{UNSPACED}](?:[^\W{UNSPACED}]|[{JOINED}])*|[^\w\s]")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -132,7 +139,7 @@ class Record:
         return tuple(label for label in self.labels if label.concept == concept)
 
     def words(self) -> list[At]:
-        """Return the place of every word. Punctuation counts as a word of its own."""
+        """Return the place of every word. Punctuation counts as a word, and so does every character of Chinese."""
         return [
             At(number, *found.span())
             for number, segment in enumerate(self.segments)
@@ -172,11 +179,13 @@ class Dataset:
 
     @cached_property
     def characters(self) -> tuple[str, ...]:
-        """Return every character that occurs, also in the texts of labels."""
-        records = self.records()
-        texts = {segment.text for record in records for segment in record.segments}
-        texts |= {label.answer.value for r in records for label in r.labels if isinstance(label.answer, Text)}
-        return tuple(sorted({character for text in texts for character in text}))
+        """Return every character that occurs in the texts."""
+        return _characters(segment.text for record in self.records() for segment in record.segments)
+
+    def written(self, concept: str, properties: frozenset[Token]) -> tuple[str, ...]:
+        """Return every character that occurs in labels with a text of this kind, such as translations into French."""
+        answers = (label.answer for record in self.records() for label in record.about(concept))
+        return _characters(one.value for one in answers if isinstance(one, Text) and properties <= one.properties)
 
     def report(self) -> str:
         """Count what is there and what is not."""
@@ -191,6 +200,10 @@ class Dataset:
         lines += [f"{split} {concept} {said}: {count}" for (split, concept, said), count in sorted(found.items())]
         gone = Counter(drop.reason for drop in self.dropped)
         return "\n".join([*lines, *(f"dropped, {reason}: {count}" for reason, count in sorted(gone.items()))])
+
+
+def _characters(texts: Iterable[str]) -> tuple[str, ...]:
+    return tuple(sorted({character for text in texts for character in text}))
 
 
 def divide(records: Sequence[Record], plan: SplitPlan, *, dropped: Sequence[Dropped] = ()) -> Dataset:

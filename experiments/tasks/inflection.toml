@@ -1,0 +1,22 @@
+# Write another form of a word, such as "dogs" for "dog"
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.words]
+source = "unimorph"
+language = "de"         # or en, nl, fr
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.plural]
+kind = "text"
+data = "words"
+concept = "form"
+expects = ["word_class:noun", "number:plural"]
+metric = "accuracy"
+
+[named.past_participle]
+kind = "text"
+data = "words"
+concept = "form"
+expects = ["form:participle", "tense:past"]
+metric = "accuracy"

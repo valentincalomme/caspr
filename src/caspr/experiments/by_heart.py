@@ -13,17 +13,30 @@ import argparse
 import random
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
+from typing import override
 
+from caspr.core.requests import Example, Input, PlacedToken
 from caspr.data.chains import Chain
-from caspr.data.records import Dataset, Language
-from caspr.evaluation.scores import MostCommonAnswer, accuracy
+from caspr.data.records import Dataset
 from caspr.experiments.build import build_annotator
-from caspr.experiments.settings import DataSettings, OnData, RunSettings, TaskOnData, TaskSettings, read_experiment
+from caspr.experiments.settings import (
+    DataSettings,
+    OnData,
+    RunSettings,
+    TaskOnData,
+    TextSettings,
+    read_experiment,
+)
 from caspr.experiments.train import CORPORA, Read, load, prepare, train
 
 SAMPLES = 32
-LIMITS = (300, 600)  # characters per text. Longer texts are only used if there are too few short ones
+LIMITS = (100, 200, 400, 800)  # characters per text. Longer texts are only used if there are too few short ones
+
+
+class NothingToAskError(Exception):
+    """The task has no answer in this language, such as a translation into English of an English text."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,50 +54,43 @@ class Result:
 
     name: str
     samples: int
+    answers: int  # different ones
     features: int  # different ones that were declared
     score: float
-    reference: float | None  # what always giving the most common answer scores, if the task has such an answer
     steps: int
     left: bool  # whether any comparison still gives loss
 
+    @property
+    def learned(self) -> bool:
+        """Whether the samples are known by heart. With one answer, there was nothing to learn."""
+        return self.samples == SAMPLES and self.answers > 1 and not self.left
+
+    @override
     def __str__(self) -> str:
         """Write one row of a table."""
-        usual = "" if self.reference is None else f"{self.reference:.0f}%"
-        cells = (self.name, self.samples, self.features, usual, f"{self.score:.0f}%", self.steps)
-        return f"| {' | '.join(map(str, cells))} | {'loss left' if self.left else 'by heart'} |"
+        said = "by heart" if self.learned else "loss left" if self.left else "too few samples or answers"
+        cells = (self.name, self.samples, self.answers, self.features, f"{self.score:.0f}%", self.steps, said)
+        return f"| {' | '.join(map(str, cells))} |"
 
 
-HEADER = """| Data, language and task | Samples | Features | Most common answer | Score | Steps | Result |
+HEADER = """| Data, language and task | Samples | Different answers | Features | Score | Steps | Result |
 |---|---|---|---|---|---|---|"""
 
 
 def checks(runs: Iterable[RunSettings]) -> Iterator[Check]:
-    """Take the tasks of all runs apart, in every language that their data has."""
+    """Take the tasks of all runs apart, in every language of their data. Those on the same data stay together."""
     for run in runs:
-        for name, task in run.tasks.named.items():
-            if not isinstance(task, OnData):
-                yield Check(
-                    name=f"words/{name}", task=name, settings=_with(run, replace(run.tasks, named={name: task}))
-                )
-                continue
-            data = run.tasks.data[task.data]
+        on_data = {name: task for name, task in run.tasks.named.items() if isinstance(task, OnData)}
+        for key, data in run.tasks.data.items():
             for language in CORPORA[data.source].languages:
-                yield Check(
-                    name=f"{data.source}/{language}/{name}",
-                    task=name,
-                    settings=_with(run, _alone(run.tasks, name, task, language)),
-                )
-
-
-def _with(run: RunSettings, tasks: TaskSettings) -> RunSettings:
-    return replace(run, tasks=tasks)
-
-
-def _alone(tasks: TaskSettings, name: str, task: TaskOnData, language: Language) -> TaskSettings:
-    """Keep one task in one language, and tell the model which language it is."""
-    data = replace(tasks.data[task.data], language=language)
-    known = tuple(dict.fromkeys((*task.known, "language")))
-    return replace(tasks, data={task.data: data}, named={name: replace(task, known=known)})
+                described = {key: replace(data, language=language)}
+                for name, task in on_data.items():
+                    if task.data == key:
+                        settings = replace(run, tasks=replace(run.tasks, data=described, named={name: task}))
+                        yield Check(name=f"{data.source}/{language}/{name}", task=name, settings=settings)
+        for name in run.tasks.named.keys() - on_data.keys():
+            settings = replace(run, tasks=replace(run.tasks, data={}, named={name: run.tasks.named[name]}))
+            yield Check(name=f"words/{name}", task=name, settings=settings)
 
 
 def do(check: Check, *, read: Read = load) -> Result:
@@ -93,60 +99,92 @@ def do(check: Check, *, read: Read = load) -> Result:
     task = settings.tasks.named[check.task]
     if isinstance(task, OnData):
         data = _short(task, settings.tasks.data[task.data], read)
-        chain = Chain(name=check.task, data=data, annotator=build_annotator(task))
-        # More records than needed, because some may turn out to give no example
-        counts = {f"{split}_records": min(8 * SAMPLES, len(chain.records(split))) for split in task.records()}
-        settings = _with(settings, replace(settings.tasks, named={check.task: replace(task, **counts)}))
+        task = _small(task, data)
+        settings = replace(settings, tasks=replace(settings.tasks, named={check.task: task}))
     made = prepare(settings, read=read if data is None else lambda *_: data)[check.task]
-    examples = made.splits["train"]
-    if len(examples) > SAMPLES:
-        examples = random.Random(settings.seed).sample(examples, SAMPLES)  # noqa: S311, this is not about secrets
+    examples = _agreeing(made.splits["train"])
+    if not isinstance(task, TextSettings):  # which writes a text in many examples, one for each character
+        rng = random.Random(settings.seed)  # noqa: S311, this is not about secrets
+        examples = rng.sample(examples, k=min(SAMPLES, len(examples)))
     made = replace(made, splits={"train": examples}, in_round=None)
     trained = train({check.task: made}, settings, look=lambda *_: None)
-    answers = [answer for example in examples for answer in example.answers()]
-    usual = MostCommonAnswer.learn(answers).token if answers else None
     return Result(
         name=check.name,
-        samples=len(examples),
+        samples=task.train_records if isinstance(task, TextSettings) and task.train_records != "all" else len(examples),
+        answers=len({str(target.right) for example in examples for target in example.targets}),
         features=len({feature for example in examples for token in example.tokens() for feature in token.features}),
         score=trained.score(made, "train"),
-        reference=None if usual is None else accuracy([usual] * len(answers), answers),
         steps=trained.outcome.progress.steps,
         left=trained.outcome.progress.loss_left,
     )
 
 
+def _small(task: TaskOnData, data: Dataset) -> TaskOnData:
+    """Use few records, and tell the model the language if it is known."""
+    known = (*task.known, "language") if "language" in data.concepts else task.known
+    chain = Chain(name=task.data, data=data, annotator=build_annotator(task))
+    # More than needed, because some may turn out to give no example
+    most = SAMPLES if isinstance(task, TextSettings) else 8 * SAMPLES
+    train, dev, test = (min(most, len(chain.records(split))) for split in ("train", "dev", "test"))
+    return replace(
+        task, known=tuple(dict.fromkeys(known)), train_records=train, dev_records=dev or "all", test_records=test
+    )
+
+
+def _agreeing(examples: Sequence[Example]) -> list[Example]:
+    """Leave out an example if an earlier one has another answer to the same input, because nobody can learn both."""
+    first: dict[tuple[Input, PlacedToken], str] = {}
+    found = []
+    for example in examples:
+        right = {(example.input, target.task): str(target.right) for target in example.targets}
+        if all(first.setdefault(asked, answer) == answer for asked, answer in right.items()):
+            found.append(example)
+    return found
+
+
 def _short(task: TaskOnData, described: DataSettings, read: Read) -> Dataset:
     """Read the data with a limit on the length of texts, and raise the limit until there are enough samples."""
     annotator = build_annotator(task)
-    limits = [limit for limit in LIMITS if described.longest is None or limit < described.longest]
-    for limit in limits:
-        data = read(replace(described, longest=limit), annotator.needs)
-        if len(Chain(name=described.source, data=data, annotator=annotator).records("train")) >= SAMPLES:
-            return data
-    return read(described, annotator.needs)
+
+    def usable(data: Dataset) -> int:
+        if not annotator.needs <= data.concepts:  # none of the texts that are this short has the label
+            return 0
+        return len(Chain(name=described.source, data=data, annotator=annotator).records("train"))
+
+    for longest in LIMITS:
+        if described.longest is None or longest < described.longest:
+            data = read(replace(described, longest=longest), annotator.needs)
+            if usable(data) >= SAMPLES:
+                return data
+    data = read(described, annotator.needs)
+    if not usable(data):
+        raise NothingToAskError
+    return data
 
 
 def main(arguments: Sequence[str] | None = None, *, read: Read = load, show: Callable[[str], None] = print) -> int:
-    """Do all checks and print a row for each. Returns how many samples could not be made or were not learned."""
+    """Do all checks and print a row for each. Returns how many went wrong."""
     parser = argparse.ArgumentParser(description="Checks whether every task can be learned by heart.")
     parser.add_argument("experiment", type=Path)
     parser.add_argument("--only", nargs="*", default=[""], help="the beginnings of the names of checks to do")
     given = parser.parse_args(arguments)
     show(HEADER)
-    problems = 0
+    wrong = 0
+    once = lru_cache(maxsize=len(LIMITS) + 1)(read)  # tasks on the same labels follow each other
     for check in checks(read_experiment(given.experiment).runs):
         if not check.name.startswith(tuple(given.only)):
             continue
         try:
-            result = do(check, read=read)
+            result = do(check, read=once)
+        except NothingToAskError:
+            show(f"| {check.name} | | | | | | nothing to ask |")
         except ValueError as error:
             show(f"| {check.name} | | | | | | {error} |")
-            problems += 1
+            wrong += 1
         else:
             show(str(result))
-            problems += result.left
-    return problems
+            wrong += not result.learned
+    return wrong
 
 
 if __name__ == "__main__":  # pragma: no cover, only starts the function above

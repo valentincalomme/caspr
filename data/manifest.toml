@@ -62,3 +62,216 @@ version = "f6d14577, the files as they were on 27 December 2026"
 sha256 = "cd0d8b6efd7869a44c1b5ff91701232062555829b3c838abfd770d7dab6c7861"
 licence = "CC BY 4.0"
 cite = "Wang et al. (2025), HelpSteer3-Preference, arXiv 2505.11475"
+
+[xnli]
+address = "https://huggingface.co/datasets/facebook/xnli/resolve/b8dd5d7af51114dbda02c0e3f6133f332186418e/"
+version = "b8dd5d7a, the files as they were on 27 December 2026"
+licence = "CC BY-NC 4.0"
+cite = "Conneau et al. (2018)"
+
+[xnli.files]
+"en/test-00000-of-00001.parquet" = "8f0fd1e105091e0f11cd37f9b2bc382f16de9949aa9471e1366b2605ba037167"
+"en/validation-00000-of-00001.parquet" = "42961a7b66dee147da655d78db8cbaac97b3dbcf898009acffec6cda2d80f2bf"
+"fr/test-00000-of-00001.parquet" = "5bfce918feee19f8070106963281e46ae801d03583dd0786b443c2f200607d62"
+"fr/validation-00000-of-00001.parquet" = "6f97d84263ac129e54cdeec7bde66b3da9f8b1ba42cfabd0d0b3c5ac7f442cc2"
+"de/test-00000-of-00001.parquet" = "c25f5695d21673dbe966bac7b3c6a1e2df369431976928565c3cc56838f5632b"
+"de/validation-00000-of-00001.parquet" = "68f6b30f13ba0fb92acf2567edd7cb1ec26a6b8b38c2274eb6f140fb7075f66e"
+"es/test-00000-of-00001.parquet" = "c0159c9a734d7d0683d20a9850adcf3e214a49179b6517fea5868744bfd99886"
+"es/validation-00000-of-00001.parquet" = "1913c1256f5b8761fba3f734e260d0b5e228a02ee31a8651ee915261cdf7c631"
+"zh/test-00000-of-00001.parquet" = "0588db7da3ed00a677dc6ac521e9b3e1c8ecf286ea0c2182b9a6a346b22c4645"
+"zh/validation-00000-of-00001.parquet" = "a028221cd83ff84d8dcebc6da36a123a1371bb98ab89b50d82eea31b12aeb68c"
+"ar/test-00000-of-00001.parquet" = "89521231aa5f8404c46fcc5d421a9453819ca48bb99590680fa31fb8c82cf8bd"
+"ar/validation-00000-of-00001.parquet" = "8df098db4682a6a97dc4a08be518b60e58112f0e32df2d4c4c933e34db577cd3"
+"hi/test-00000-of-00001.parquet" = "e946c50370a8fcc8cc58adb74a2625e5377f55c3f4ba821fd9d305c8d4b14c4e"
+"hi/validation-00000-of-00001.parquet" = "d4cdc8ab6ab3a086dd7bc624b531a518e25352eb2907fb335643c7545e994ee0"
+
+[breaking_nli]
+address = "https://raw.githubusercontent.com/BIU-NLP/Breaking_NLI/8a7658c1ce6b732f4e8af3b06560f1a13b8b18b0/breaking_nli_dataset.zip"
+version = "commit 8a7658c of BIU-NLP/Breaking_NLI"
+sha256 = "b209e8d4ab15bcd8a5fc76be1c70452e4e253a92eaccb1c66c0b1b973e445371"
+licence = "CC BY-SA 4.0"
+cite = "Glockner et al. (2018)"
+
+[dbrd]
+address = "https://huggingface.co/datasets/benjaminvdb/dbrd/resolve/cb7fa0318d6b21d654d734a5a13fa52bd1033fc6/plain_text/"
+version = "cb7fa031, the files as they were on 27 December 2026"
+licence = "CC BY-NC-SA 4.0"
+cite = "Van der Burgh and Verberne (2019)"
+
+[dbrd.files]
+"train-00000-of-00001.parquet" = "61d360f0db2475f5e03070377347d41350579a8034fc6fda9d1999cacb9e313f"
+"test-00000-of-00001.parquet" = "28ec1d27ebcbdbd17b0724baa54afcb74c365d2bb0f08f05e3f21c249a5e8d8a"
+
+[tweets]
+address = "https://huggingface.co/datasets/cardiffnlp/tweet_sentiment_multilingual/resolve/14b13edfbc4046892f6011d114c29c0f83170589/data/"
+version = "14b13edf, the files as they were on 27 December 2026"
+licence = "CC BY 3.0 and the terms of Twitter, according to its card"
+cite = "Barbieri et al. (2022), XLM-T"
+
+[tweets.files]
+"english/train.jsonl" = "96596c722cb8074ca0c8df1243a248fe265c49c1aa50ba79c14b24dd23303111"
+"english/validation.jsonl" = "dbb766902afc20d3d8cb7655a9c293484ec7ff9244811e4a4598b97f8a2522b7"
+"english/test.jsonl" = "cc0aecebfa381614cc14dfe13684f94558e4a28446a52c3acc2eb674694f7785"
+"french/train.jsonl" = "21282750ba58ccda3ff4c8c670879b585d97081375d2cee2fdfcce53ae608270"
+"french/validation.jsonl" = "fc81468da96c19da4a1aea39ac681e5202bfe2fe8fb2a5d0fe586df5c2d7431d"
+"french/test.jsonl" = "f9a053c514b0599c567ceb84493b6f9387e9c65ac2870dd5e324c346d963a918"
+"german/train.jsonl" = "56e69e898569d42511acfa1f5016fb8007bc9ffb1fbfa87530f19ccaef079f31"
+"german/validation.jsonl" = "08d79cbacc152219f57ce22ee42f118ef9ab5b1ebe0544144a7ed04d3498c003"
+"german/test.jsonl" = "9b1514c244f85cfd2fe79ffb204908fffe30ac3132e43262be49c07e80dbc298"
+"spanish/train.jsonl" = "46495c835f5ca2e23f58f602283d8bed0a380d1c247a5a033fe5b8647de82a27"
+"spanish/validation.jsonl" = "4fdfe3a351205acd41f5ed227977ec55f84a175d1d508f29efa72cdb04660b52"
+"spanish/test.jsonl" = "6cd7b62449ee93aa27c4bc9c8c4bbede4a6ce59e371e1b8abe7792cb1c8f5293"
+"arabic/train.jsonl" = "cb7ab607bc982c148bbcf966f2ecbe58c795c0d64ea787212ffe5dbdf8b06b71"
+"arabic/validation.jsonl" = "418e270eb5e96a20f4a0ea559663147bca084ab7852ba121d8375ebd0354687f"
+"arabic/test.jsonl" = "01f8313cd0dc0cfc1861ecb4dd980291fd716111099809c03dc90dc39d0069a0"
+"hindi/train.jsonl" = "8f5e65240b92f2f5bab49c31d6f32c633bbce054f3db60082e704e8fe6b322d8"
+"hindi/validation.jsonl" = "7bce67a7e593240086e82975c4fefe28cef8235260ab5fb98432b6b5b25dba9f"
+"hindi/test.jsonl" = "af4cfc1078e4b5cda6880831f09aa1bfbf41785b2433a364a20a8bac0a6f4cc1"
+
+[multipico]
+address = "https://huggingface.co/datasets/Multilingual-Perspectivist-NLU/MultiPICo/resolve/14d7fa07f36862b21d5c2536436bed4d0ade633b/multipico_anonimized.csv"
+version = "14d7fa07, the files as they were on 27 December 2026"
+sha256 = "d92595e88688a452cb396557a3b41cffec8dbbda0eff24ef20461049995134c8"
+licence = "CC BY 4.0"
+cite = "Casola et al. (2024)"
+
+[textdetox]
+address = "https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset/resolve/01907546324b0330d2d8b7669648cc18823323e5/data/"
+version = "01907546, the files as they were on 27 December 2026"
+licence = "OpenRAIL++"
+cite = "Dementieva et al. (2024)"
+
+[textdetox.files]
+"en-00000-of-00001.parquet" = "6891ad463c73b7591a86046ec79c3978bd62dcedeb7b8efc1a38f53bd5712b69"
+"fr-00000-of-00001.parquet" = "4d06cdc571f86c3728ea21241b3311d3de6bb9935c89f5e3774ecfd41a347204"
+"de-00000-of-00001.parquet" = "47acf7a5d1f172d8b897a6963e4578162595509b38aff3f1b1d1527765ab93ff"
+"es-00000-of-00001.parquet" = "1a09e4483fc879c495ac58c891016097ae36ba6c34d16c72b76f13eaf14a0c06"
+"zh-00000-of-00001.parquet" = "fa988b610450d3dd0031ad3b93fc7284da8e665a1a6558174a767c8edb37c696"
+"ja-00000-of-00001.parquet" = "d2ff4e0aea1e35120029f71cd972b0a66fcd69b86bbc537e5f3780c9f44eb797"
+"ar-00000-of-00001.parquet" = "2e3a3e0bc9956066305d46a4957496cea67a5a0d307a98c574507a787709ded9"
+"hi-00000-of-00001.parquet" = "36800d826a852194a2e3813f387826f4d84200a4151582bc4374c15aedc70402"
+
+[multinerd]
+address = "https://huggingface.co/datasets/Babelscape/multinerd/resolve/2814b78e7af4b5a1f1886fe7ad49632de4d9dd25/"
+version = "2814b78e, the files as they were on 27 December 2026. Without the training parts, which are much larger"
+licence = "CC BY-NC-SA 4.0"
+cite = "Tedeschi and Navigli (2022)"
+
+[multinerd.files]
+"val/val_en.jsonl" = "f4fd6ad17cfe5bb2b11e9f2a0d425074c67d975c930d0158945556e7ea5f6bfd"
+"test/test_en.jsonl" = "f89c5544643ec7223ca80c02ac4b50bdc3dab980f2e50d77ca8cae93d86e3428"
+"val/val_nl.jsonl" = "04f659db9ea64c076338f37d63ba65e4f942b8449a5470fbca81c13f40bd1d1d"
+"test/test_nl.jsonl" = "6447e1a944fd0746b10a39b44b916adcbda1f3f192a7e88cd81d5acb94ac961a"
+"val/val_fr.jsonl" = "45bdb9a7c46b13727a4160829a3964fb6d5793b8af620ede7e0139ae25340b11"
+"test/test_fr.jsonl" = "88b4fdac9a22cb369c559fd6cfe04b90d8978dd7bcf82e7e5bd9bcde96358b98"
+"val/val_de.jsonl" = "7d24943071f390fbdcb0a79c94b1b95c0321a49abdc37e46634843edf1b234b9"
+"test/test_de.jsonl" = "de50fe1a99faf5565303ae423661305b9b9a43e91397b63ee184540ac5063c18"
+"val/val_es.jsonl" = "d369af6d52e88e2982aaa91b035c20606b28bf84be26713ae82e72a72a075454"
+"test/test_es.jsonl" = "63d9de71b424831595952c97a67a4c789574c73bb7ed5fea9718874f88406a67"
+"val/val_zh.jsonl" = "0fd19bf6ee3ec4b149e336c0b9dd50b1f5e1ed88556ca443969fb257ce958757"
+"test/test_zh.jsonl" = "f547877ae3e986d868534a4db3731229013388102e5a6b5f1b793698499fdd94"
+
+[treebanks]
+address = "https://raw.githubusercontent.com/UniversalDependencies/"
+version = "release 2.16 of Universal Dependencies"
+licence = "CC BY-SA 4.0, but for Arabic CC BY-NC-SA 3.0 and for Hindi CC BY-NC-SA 4.0"
+cite = "De Marneffe et al. (2021)"
+
+[treebanks.files]
+"UD_English-EWT/r2.16/en_ewt-ud-train.conllu" = "3fb78e2b55482c8ee00caa653af436c88c9e5bc9a73ce26e4ae3ddc79d2b7e7b"
+"UD_English-EWT/r2.16/en_ewt-ud-dev.conllu" = "531a54ff90d6ab12201c5a50c3e78e6ddac4de69abc4bce5d275d3cd29efe2b6"
+"UD_English-EWT/r2.16/en_ewt-ud-test.conllu" = "e266e515a0a7547657ed3d90d9ba46487d6bd251f27ad4269d4e8a427c8555cd"
+"UD_Dutch-Alpino/r2.16/nl_alpino-ud-train.conllu" = "a3c88336fd735d67ce53eafd6e61450a40fc6cf4eee02c60df8acd75c7b26067"
+"UD_Dutch-Alpino/r2.16/nl_alpino-ud-dev.conllu" = "3d6ad878d8b7b362fd756da22ae230951233be1e5596743af772150c89ba346d"
+"UD_Dutch-Alpino/r2.16/nl_alpino-ud-test.conllu" = "f5b5000fcbb6745d42f7cccf3986bb2550f9b56a171b0d4808fb45d2df7972a2"
+"UD_French-GSD/r2.16/fr_gsd-ud-train.conllu" = "3682d4276e12f422816f86ee10fa0a0525eca750a8e502fd914e18511dd7695d"
+"UD_French-GSD/r2.16/fr_gsd-ud-dev.conllu" = "3e7531b645e5bd6fe37bb619cdd8292e87f5937e64cd8627b4094324eb830e6b"
+"UD_French-GSD/r2.16/fr_gsd-ud-test.conllu" = "5d1743c7a9ce2908943d4a430ed9a77755e2a8d7e32d42ee0f1d6a0b528f0be8"
+"UD_German-GSD/r2.16/de_gsd-ud-train.conllu" = "b01561c37fafa1b505630f69d173ca0c015a91e444a2cfe7aeca67288b1c77f2"
+"UD_German-GSD/r2.16/de_gsd-ud-dev.conllu" = "00431f2624cbbf66796c097a9303bbc8f8e8ca88ef35c4c5664aa396b2d674c9"
+"UD_German-GSD/r2.16/de_gsd-ud-test.conllu" = "bceb8e867ba3ee7f1449d44fb31538d63a514f07e6763e7d9a5ffe794407bed4"
+"UD_Spanish-GSD/r2.16/es_gsd-ud-train.conllu" = "6118dd7ae44a67a8a79acecf90c77a9f580961ff55417457e17ca3799adc2810"
+"UD_Spanish-GSD/r2.16/es_gsd-ud-dev.conllu" = "d5018974cb6a4adb03435f76ac4914a388f4fc763b35b6c4a6a2dc27874b0dff"
+"UD_Spanish-GSD/r2.16/es_gsd-ud-test.conllu" = "37612cb7cc13eab62e6f95b06504a31f252ecc56acb52a06d142bf872318b872"
+"UD_Chinese-GSDSimp/r2.16/zh_gsdsimp-ud-train.conllu" = "9074cc5dc86dc2a65d8c135a7feac97170321e4f73e629ef261f6b9fabd358da"
+"UD_Chinese-GSDSimp/r2.16/zh_gsdsimp-ud-dev.conllu" = "342a2969df6d6d08bdc25dbc067c93c86ab3099bb054a9921ae7067cbc2c53ad"
+"UD_Chinese-GSDSimp/r2.16/zh_gsdsimp-ud-test.conllu" = "573f59b799b499a920d2d5bdc0e3c1dbd7bcacf86bdece4334ecbd03e21b6150"
+"UD_Japanese-GSD/r2.16/ja_gsd-ud-train.conllu" = "7a64ebfde23f48c334157682ad9bdbbd2d12b3a95d5976dff24788a38b90f734"
+"UD_Japanese-GSD/r2.16/ja_gsd-ud-dev.conllu" = "1d53dd829cbb5ee1604746b2b2cf282ecf0922e6028dc95f9d19b0634c9625e2"
+"UD_Japanese-GSD/r2.16/ja_gsd-ud-test.conllu" = "980d24fb9b245880454c088938b8417c13066b169b4f9246a060e2ef8be0c2ac"
+"UD_Arabic-PADT/r2.16/ar_padt-ud-train.conllu" = "33e70c67550f9eb1979303f62bc8cd1f33ff1c48e09e97d87a4a42015e49f982"
+"UD_Arabic-PADT/r2.16/ar_padt-ud-dev.conllu" = "64554d1896bdd6a2605efda08fc37a467eda5607bb7cecd2956fd3b634185e0e"
+"UD_Arabic-PADT/r2.16/ar_padt-ud-test.conllu" = "5d898a41a309d677a87c3092f4c160e85c048a723095a395884d9b8a8aef8548"
+"UD_Hindi-HDTB/r2.16/hi_hdtb-ud-train.conllu" = "532b682d47cdeb460bb665f1c66b2405d659153ab2f298c429f06ed45c016386"
+"UD_Hindi-HDTB/r2.16/hi_hdtb-ud-dev.conllu" = "639f0ace31dbbea778e068cb89c0beaa37d1bfc4ae645dd2cb701747253ab951"
+"UD_Hindi-HDTB/r2.16/hi_hdtb-ud-test.conllu" = "ad5c21d8774847a3a0f5f4c1b85313222f8e5dda8874d6fde6880f9f46b02975"
+"UD_Finnish-TDT/r2.16/fi_tdt-ud-train.conllu" = "7f206fe05efcc567cc6429db7394736312edacfa50fd3cd4710195d96d67d872"
+"UD_Finnish-TDT/r2.16/fi_tdt-ud-dev.conllu" = "f42cfdc427116b8152ee012541c2f99d95cbc734e629c4eb5c80e20dd67edc0c"
+"UD_Finnish-TDT/r2.16/fi_tdt-ud-test.conllu" = "3317528f16ab74333dce44051971e1ed0d115c8ffa1359a20f3bddb8e63498ee"
+
+[squad_nl]
+address = "https://huggingface.co/datasets/GroNLP/squad-nl-v2.0/resolve/b6996d282a3b96138c8d7ebef146f15f7064c448/data/"
+version = "b6996d28, the files as they were on 27 December 2026"
+licence = "CC BY-SA 4.0"
+cite = "De Vries et al. (2023) for SQuAD-NL, Rajpurkar et al. (2016) for SQuAD, Artetxe et al. (2020) for the test part"
+
+[squad_nl.files]
+"train-00000-of-00001.parquet" = "b35ded01d5fee077ff1cd2a2979a46b942eae77eec42dd7fef149c29a3abcb13"
+"dev-00000-of-00001.parquet" = "df1e13ee6da9f7b0c29daf48363132fd815c309ee1585109a51e843b0ab0d4af"
+"test-00000-of-00001.parquet" = "9d16b2ddd75c6fea67bb96e9bafef962da2a14b3af86a2ca10de4f9dda6cfe3e"
+
+[xquad]
+address = "https://huggingface.co/datasets/google/xquad/resolve/51adfef1c1287aab1d2d91b5bead9bcfb9c68583/"
+version = "51adfef1, the files as they were on 27 December 2026"
+licence = "CC BY-SA 4.0"
+cite = "Artetxe et al. (2020)"
+
+[xquad.files]
+"xquad.en/validation-00000-of-00001.parquet" = "e769714c0b750622a2a70e3b5250f6040ef8578e859dff0b9faf4612287e0083"
+"xquad.de/validation-00000-of-00001.parquet" = "b52b5c144d88c0dc44096c26ecbc5a9b799416456a86e5aaa272171fb529c145"
+"xquad.es/validation-00000-of-00001.parquet" = "69b6ad587e2ebcb0b00105f6736661154f9b1ce95eaa581bcac240d6edfc11ce"
+"xquad.zh/validation-00000-of-00001.parquet" = "6d9033e82b2a1dbf67b66025e84fab9a44e13dc91401e4914a9529db784146f6"
+"xquad.ar/validation-00000-of-00001.parquet" = "5af9e1a441be52d406aa2cf095aadd319fb4173463f363ee79ff3049ce037d0f"
+"xquad.hi/validation-00000-of-00001.parquet" = "e6c7be8500401994d4812db12380239b4ca844c21b650ebdd393d4aba045177e"
+
+[unimorph-en]
+address = "https://raw.githubusercontent.com/unimorph/eng/66e0e9e8e2dcd196da081a25a48e5c1fe3d8b49b/eng"
+version = "commit 66e0e9e of unimorph/eng"
+sha256 = "20a191cefdc7cad6fa74b00f49d6f658684f17b14541aae372e5a3d5a8c15c67"
+licence = "CC BY-SA 3.0"
+cite = "McCarthy et al. (2020)"
+
+[unimorph-nl]
+address = "https://raw.githubusercontent.com/unimorph/nld/7654cbfbb81589d03f98231cec2e3ad21ee9e8aa/nld"
+version = "commit 7654cbf of unimorph/nld"
+sha256 = "86f3504cc426c9beffe8566406294f7f71505d46a2bba8773bdcf2e9c5a3d750"
+licence = "CC BY-SA 3.0"
+cite = "McCarthy et al. (2020)"
+
+[unimorph-fr]
+address = "https://raw.githubusercontent.com/unimorph/fra/f672f8cceb2d5f5a1e2241b5622c8845f8274635/fra"
+version = "commit f672f8c of unimorph/fra"
+sha256 = "4760fc36435a9ffba9b4de6f0787d8eca5b15022e6b141e3b242b129f0d88dcb"
+licence = "CC BY-SA 3.0"
+cite = "McCarthy et al. (2020)"
+
+[unimorph-de]
+address = "https://raw.githubusercontent.com/unimorph/deu/d226d2112d3490d8f04ece10d4538123d4297a39/deu"
+version = "commit d226d21 of unimorph/deu"
+sha256 = "8bc98487e3caf86188e2c072ebf2dc734f2ca35afef016bb399eb5a43e69d7c0"
+licence = "CC BY-SA 3.0"
+cite = "McCarthy et al. (2020)"
+
+[xl_wsd]
+address = "https://huggingface.co/datasets/deshanksuman/MWSD_XLWSD_SenseMapped/resolve/958fe63d1184f72f76ae497fe708d9e873fa9e3c/XLWSD_test.csv"
+version = "958fe63d, the files as they were on 27 December 2026. A copy by others of the test sets in German, French, Spanish and Italian"
+sha256 = "8e9df692581813486d5b233ecd2c9b490c0210d6ef0cd38586eda58a477e45d5"
+licence = "To be confirmed. The copy says Apache 2.0, and we could not read the page of the original"
+cite = "Pasini et al. (2021)"
+
+[rosetta_code]
+address = "https://huggingface.co/datasets/christopher/rosetta-code/resolve/11d8b38cbd90b0ae5bde304ae2d4ba5ace10af05/data/train-00000-of-00001-8b4da49264116bbf.parquet"
+version = "11d8b38c, the files as they were on 27 December 2026"
+sha256 = "6e0d28701ca7c24b56feda4601313d04ee3c743a674f2a97e0fcf0fcb0499835"
+licence = "GFDL 1.3"
+cite = "rosettacode.org"

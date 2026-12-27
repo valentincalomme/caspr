@@ -1,0 +1,16 @@
+# Is this word a noun, a verb, or something else?
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.sentences]
+source = "treebanks"
+language = "nl"         # or en, fr, de, es, zh, ja, ar, hi, fi
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.word_class]
+kind = "label"
+data = "sentences"
+concept = "word_class"
+asked_of = "stretch"    # because Chinese and Japanese have no spaces between words
+metric = "accuracy"

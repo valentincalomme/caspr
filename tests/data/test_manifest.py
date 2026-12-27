@@ -35,6 +35,26 @@ def test_an_incomplete_source_is_an_error(tmp_path: Path, change: str) -> None:
         read_manifest(tmp_path / "manifest.toml")
 
 
+def test_a_dataset_can_have_several_files(tmp_path: Path) -> None:
+    """Each has a checksum of its own, and the rest is the same for all."""
+    text = """[a]
+address = "https://example.org/v1/"
+version = "1"
+licence = "MIT"
+cite = "Nobody"
+
+[a.files]
+"en/test.txt" = "12"
+"nl/test.txt" = "34"
+"""
+    (tmp_path / "manifest.toml").write_text(text, encoding="utf-8")
+    found = read_manifest(tmp_path / "manifest.toml")
+    assert set(found) == {"a/en/test.txt", "a/nl/test.txt"}
+    assert found["a/nl/test.txt"] == SourceFile(
+        address="https://example.org/v1/nl/test.txt", version="1", sha256="34", licence="MIT", cite="Nobody"
+    )
+
+
 def test_a_file_is_downloaded_once(tmp_path: Path) -> None:
     """The second time, the file that is there is used, and it is what was downloaded."""
     asked: list[str] = []

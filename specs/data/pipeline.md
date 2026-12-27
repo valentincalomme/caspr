@@ -15,7 +15,7 @@ The way from a file or a feed to examples, in steps that can be exchanged: a sou
 **Source**
 - **PIPELINE-1** A source gives a number of raw records at a time, goes on where it stopped, and says when nothing will follow. If it has a length, every record can be looked up.
 - **PIPELINE-2** A source without a length is read up to a number of records, or until it has nothing right now. Reading never waits.
-- **PIPELINE-3** A table with commas or tabs and a file with a JSON object per line give the same raw records.
+- **PIPELINE-3** A table with commas or tabs, a file with a JSON object per line, and a parquet file give the same raw records.
 
 **Adapter and filter**
 - **PIPELINE-4** An adapter is data. It takes segments and labels from fields, computes them with a function, or gives every record the same label.

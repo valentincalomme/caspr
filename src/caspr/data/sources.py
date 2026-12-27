@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from pyarrow import parquet  # type: ignore[import-untyped]
+
 type Raw = Mapping[str, object]
 
 
@@ -82,6 +84,11 @@ def lines_source(path: Path) -> ListSource[Raw]:
             raise ValueError(msg)  # noqa: TRY004, the file is wrong and not the call
         records.append(record)
     return ListSource(records)
+
+
+def parquet_source(path: Path) -> ListSource[Raw]:
+    """Read a table in the format that most datasets on Hugging Face have."""
+    return ListSource(parquet.read_table(path).to_pylist())
 
 
 def collect[T](source: Source[T], *, at_most: int | None = None) -> list[T]:

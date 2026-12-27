@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 from caspr.core.requests import Rank
-from caspr.data.adapters import Adapter, Constant, Corpus, Derive, Take, TakeSegment, UnusableError
+from caspr.data.adapters import Adapter, Corpus, Derive, Take, TakeSegment, UnusableError, written_in
 from caspr.data.records import LANGUAGES, At, Choice, Language
 from caspr.data.sources import ListSource, Raw, lines_source
 
@@ -40,7 +40,7 @@ def helpsteer2(paths: Paths, *, language: Language) -> Corpus:
             segments=SEGMENTS,
             labels=(
                 *(Derive(into=criterion, function=_scores(criterion)) for criterion in CRITERIA),
-                Constant(into="language", answer=Choice(LANGUAGES[language])),
+                written_in(language),
             ),
         ),
     )
@@ -62,7 +62,7 @@ def helpsteer3(paths: Paths, *, language: Language) -> Corpus:
             labels=(
                 Derive(into="preference", function=_preference),
                 Take(key="domain", into="domain"),
-                Constant(into="language", answer=Choice(LANGUAGES[language])),
+                written_in(language),
             ),
         ),
     )

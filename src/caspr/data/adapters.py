@@ -7,7 +7,21 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from caspr.data.records import Answer, At, Choice, Dataset, Dropped, Label, Origin, Record, Segment, Text, divide
+from caspr.data.records import (
+    LANGUAGES,
+    Answer,
+    At,
+    Choice,
+    Dataset,
+    Dropped,
+    Label,
+    Language,
+    Origin,
+    Record,
+    Segment,
+    Text,
+    divide,
+)
 from caspr.data.sources import Raw, Source, collect
 from caspr.data.splits import SplitPlan
 
@@ -72,6 +86,11 @@ class Constant:
     def labels(self, _: Raw) -> Iterable[Label]:
         """Make the same label."""
         yield Label(self.into, self.answer, self.at)
+
+
+def written_in(language: Language) -> Constant:
+    """Say in which language every record is, for a dataset that is read in one language at a time."""
+    return Constant(into="language", answer=Choice(LANGUAGES[language]))
 
 
 @dataclass(frozen=True, kw_only=True)

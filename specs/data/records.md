@@ -18,6 +18,7 @@ One form for what every source gives: a text, or several that belong together, w
 - **RECORDS-5** What was dropped is counted with its reason.
 - **RECORDS-6** A label is about the whole record, a segment, or a stretch of one. A place that isn't in the text is an error.
 - **RECORDS-7** Every seed of a run can train on other records (Valentin, 26 December 2026). Two parts have nothing in common if each has at most half of the records, and four if each has at most a quarter. Above that they overlap.
+- **RECORDS-8** The words of a text are stretches of letters and digits, and every punctuation mark by itself. In Hindi and Arabic, vowel signs belong to the word. In Chinese and Japanese, which have no spaces between words, every character counts as a word.
 
 ## Not included
 - Turning records into examples: `specs/data/tasks.md`.
@@ -26,5 +27,6 @@ One form for what every source gives: a text, or several that belong together, w
 - A place in the text as an answer, such as "where is the answer to this question?". The design mentions it, but not which vectors the places would have.
 
 ## Open questions
+- **Is a character the right word in Chinese and Japanese?** Built this way so that slots, entities and answers can be asked there at all. The other option is a program that finds words, with its own mistakes and one more dependency.
 - **The same text in two sources** can still get two different splits. Splitting all sources together would solve that. It matters as soon as a run has two sources.
 - **The split is by percentage, with connected texts together.** The design proposed a hash of the text, which never changes when records are added, but can't keep a translation or a shared sentence together. Built as Valentin decided on 26 December 2026.

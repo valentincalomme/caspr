@@ -29,9 +29,14 @@ class Chain:
 
     @property
     def spaces(self) -> Spaces:
-        """The values that the data has, for tasks that don't list their candidates."""
+        """The values that the data has, for tasks that don't list their candidates.
+
+        For a text that has to be written, those are the characters of the input and of all texts like it.
+        """
         tasks = self.annotator.tasks
-        return {task.concept: self.data.values(task.concept) for task in tasks} | {"character": self.data.characters}
+        written = {one for task in tasks for one in self.data.written(task.concept, task.expects)}
+        characters = tuple(sorted({*self.data.characters, *written}))
+        return {task.concept: self.data.values(task.concept) for task in tasks} | {"character": characters}
 
     def records(self, split: Split) -> list[Record]:
         """Return the records of a split that can be used, before the texts are taken apart."""
