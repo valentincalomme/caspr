@@ -1,0 +1,9 @@
+name = "helpsteer"
+description = "One small model that judges the answers of language models, without features. The first look, and the numbers are not tuned."
+features = "none"
+model = "small"
+tasks = "helpsteer"
+training = "until_learned"
+
+[sweep]
+seed = [0]

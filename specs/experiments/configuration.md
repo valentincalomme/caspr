@@ -15,7 +15,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 **The parts**
 - **CONFIG-1** A run is its features, its model, its tasks, its training and a seed. Every setting belongs to exactly one of them.
 - **CONFIG-2** Every part can be written to TOML and read back, and is then equal to what it was.
-- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `frozen`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of records, `known`, `segments`, `references` and what is explained at `Task` in `src/caspr/data/tasks.py`.
+- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `longest`, `frozen`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of records, `known`, `segments`, `references` and what is explained at `Task` in `src/caspr/data/tasks.py`.
 - **CONFIG-4** What describes a part has no torch in it. One place turns it into the part itself.
 
 **Files, overrides and sweeps**
@@ -25,6 +25,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 - **CONFIG-8** What is swept can't be given in the same file as well, also not in `[override]`.
 - **CONFIG-19** Data and tasks are described apart. A task names the data that it is about, and several tasks can name the same. Data that no task names is not read.
 - **CONFIG-18** An experiment has a name and a description. The description says what it is for, and is recorded with every run.
+- **CONFIG-20** Data can have a `longest` text. A record with a longer one is dropped before the split is made, so another limit gives other splits.
 
 **Features**
 - **CONFIG-9** Features have their own size. The model has another one, and neither depends on the other.

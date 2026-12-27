@@ -4,6 +4,7 @@ Spec: specs/data/pipeline.md
 """
 
 import csv
+import gzip
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -67,9 +68,12 @@ def table_source(path: Path, *, delimiter: str = ",", quotes: bool = True) -> Li
 
 
 def lines_source(path: Path) -> ListSource[Raw]:
-    """Read a file with a JSON object on every line. Empty lines are skipped."""
+    """Read a file with a JSON object on every line, also if it is compressed with gzip. Empty lines are skipped."""
+    content = path.read_bytes()
+    if path.suffix == ".gz":
+        content = gzip.decompress(content)
     records = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+    for number, line in enumerate(content.decode("utf-8").split("\n"), start=1):
         if not line.strip():
             continue
         record = json.loads(line)

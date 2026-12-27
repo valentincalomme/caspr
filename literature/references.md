@@ -147,6 +147,7 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 - Gerstgrasser et al. (2024), Is Model Collapse Inevitable?, [2404.01413](https://arxiv.org/abs/2404.01413). Collapse is avoided when real data is kept. A counterpoint to Shumailov et al.
 - Glockner et al. (2018), Breaking NLI Systems with Sentences that Require Simple Lexical Inferences, [P18-2103](https://aclanthology.org/P18-2103). The lexical test set used by Chen et al. Cite it when we use the data.
 - FitzGerald et al. (2022), MASSIVE. Cite it when we use the data.
+- Wang et al. (2024), HelpSteer2, [2406.08673](https://arxiv.org/abs/2406.08673), and Wang et al. (2025), HelpSteer3-Preference, [2505.11475](https://arxiv.org/abs/2505.11475). Cite them when we use the data. Only the pages of the datasets were read.
 
 ## To add
 - Relative positions in attention: Shaw et al. (2018), [N18-2074](https://aclanthology.org/N18-2074). Characters and words in one sequence with positions for both: FLAT, Li et al. (2020), [2020.acl-main.611](https://aclanthology.org/2020.acl-main.611). Abstracts only, read before citing in Section 3.

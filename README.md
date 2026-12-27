@@ -31,7 +31,7 @@ uv run python -m caspr.experiments.speed                          # which graphi
 uv run python -m caspr.experiments.run experiments/sick.toml      # all runs of an experiment, then the table. Can be broken off and started again
 uv run python -m caspr.experiments.table experiments/sick.toml    # only the table, from the recorded runs
 uv run mlflow ui --backend-store-uri sqlite:///runs/runs.db       # look at the recorded runs in a browser
-CASPR_SICK=<path> CASPR_MASSIVE=<path> uv run pytest              # also checks the real files. They are in data/raw after a run
+CASPR_SICK=<path> CASPR_MASSIVE=<path> CASPR_HELPSTEER=data/raw uv run pytest    # also checks the real files, which are in data/raw after a run
 uv run --with torch design_checks/groups.py                       # one design check
 uvx zensical@0.1.8 serve                                          # the tutorial in a browser, at localhost:8000
 python specs/check_specs.py                                       # specs, and whether tests, code and thesis match them
