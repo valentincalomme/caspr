@@ -1,4 +1,4 @@
-# Judging the answers of language models in English: how correct, how long-winded, and which of two is better
+# Judging the answers of language models in English: five criteria, and which of two answers is better
 [sampler]
 kind = "everything"     # every example once per round
 
@@ -14,7 +14,7 @@ language = "en"         # or nl, fr, de, es, zh, ja, with far fewer
 longest = 1000          # 2,441 pairs of answers are left, and 984 with 500
 split = { train = 60, dev = 20, test = 20, seed = 0 }
 
-[named.correctness]     # helpfulness, coherence, complexity and verbosity work the same way
+[named.correctness]
 kind = "label"
 data = "scored"
 concept = "correctness" # a score from 0 to 4
@@ -28,6 +28,27 @@ concept = "correctness"
 low = "0"
 high = "4"
 metric = "pairs in order"
+
+[named.helpfulness]
+kind = "label"
+data = "scored"
+concept = "helpfulness"
+asked_of = "segment"
+metric = "accuracy"
+
+[named.coherence]
+kind = "label"
+data = "scored"
+concept = "coherence"
+asked_of = "segment"
+metric = "accuracy"
+
+[named.complexity]
+kind = "label"
+data = "scored"
+concept = "complexity"
+asked_of = "segment"
+metric = "accuracy"
 
 [named.verbosity]
 kind = "label"

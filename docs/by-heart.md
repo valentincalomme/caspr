@@ -10,7 +10,7 @@ uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only xnl
 
 ## Learned by heart
 
-Of 251 checks, 245 were learned: a score of 100% with no loss left. The other six are below. "Steps" is how many it took, from the quickest language to the slowest.
+Of 254 checks, 248 were learned: a score of 100% with no loss left. The other six are below. "Steps" is how many it took, from the quickest language to the slowest.
 
 | Dataset | Task | Languages | Steps |
 |---|---|---|---|
@@ -24,6 +24,9 @@ Of 251 checks, 245 were learned: a score of 100% with no loss left. The other si
 | HelpSteer2 | `correctness` | en | 848 |
 | HelpSteer2 | `more_correct` | en | 144 |
 | HelpSteer2 | `verbosity` | en | 760 |
+| HelpSteer2 | `helpfulness` | en | 1416 |
+| HelpSteer2 | `coherence` | en | 1024 |
+| HelpSteer2 | `complexity` | en | 848 |
 | HelpSteer3 | `preference` | en, fr, de, es, zh, ja | 128 to 584 |
 | DBRD | `review_sentiment` | nl | 432 |
 | Tweet Sentiment Multilingual | `tweet_sentiment` | en, fr, de, es, ar, hi | 392 to 512 |
