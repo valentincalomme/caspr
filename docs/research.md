@@ -221,6 +221,8 @@ Paper: 3.3.1 and 3.3.2.
 
 **Precedent:** images use rotary positions with two axes, half of the dimensions each (Heo et al., 2024). We found no paper that uses start and end as the two axes, after one short search. Don't claim it as new.
 
+**Revisit: positions per segment.** Valentin's document of 26 December (`docs/inputs-and-tasks.md`, section 2) starts at 0 in every segment, because the last character of one text and the first of the next would otherwise look like neighbors. That was rejected above. It needs a third item that names the segment, and a place for a task about the whole input. Neither has been worked out (its questions 1 to 5). With positions that run on, those questions don't come up.
+
 **Revisit:** Heo et al. let each head learn its own mix of the two axes. That was usually, not always, a little better, for about 0.01% extra parameters. In our case a mix of start and end can express the middle or the length.
 
 ### 3.3 Encoder and projection (Settled)
@@ -234,6 +236,12 @@ Paper: 3.3.4 and 3.4.
 - **Tasks about two separate places,** such as whether "she" is "Anna", are future work. In generation, tasks are placed where the next characters will come (used in 8.17).
 
 **Rejected:** mixing in the encoded vector of the place it is about. With rotary positions that vector no longer says where it is, and in the check mixing learned slower and failed a new task with a frozen encoder (8.2).
+
+**A task is a projection onto a space (Settled, from Valentin's document of 26 December).** Its label says what must be closer than what: once projected, the text must be closer to X than to Y. See `docs/inputs-and-tasks.md`, sections 1 to 6.
+- **Four kinds of answers (proposal):** a choice from a space, a text to write, a place in the input, and a rank that only says before or after. A place covers question answering and the head of a word.
+- **Candidates are what an answer is compared with,** not the only answers that exist.
+- **A generated text is a prediction, not an extra segment (Settled).** How the characters that were already written are kept apart from the input is open. The library now puts them in a segment of their own.
+- **The answer of a masked text is the text that was masked (Settled).** The library now asks for hidden characters one by one.
 
 **Relations between two texts (Settled as an idea, details open).** The input has two segments, the task covers both, and only the task changes. Examples are in the paper, 3.4.4.
 - One pair can hold several relations at once: "maandag" and "Monday" are a translation and the same kind of thing. So ask one yes/no task per relation, instead of forcing one label.
@@ -281,10 +289,12 @@ Paper: 3.5.
 - **Why:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions. A margin is not compared: there shouldn't be any in general (Valentin, 26 December).
 - **The sum is not divided by the number of wrong candidates (Valentin, 26 December).** Every pair in the wrong order is a signal. More candidates, or tiers, give more signals. The consequence: a task with many labels weighs more while it is still wrong.
 - Precedence extends this to tiers: earlier tiers nearer than later ones, no order inside a tier.
+- **Two kinds of relative labels (Settled, from Valentin's document of 26 December).** A label can rank answers for one text: a review with 4 stars is nearest to 4, then to 3 and 5, then 2, then 1. That gives 9 comparisons instead of 4. Or it can rank texts for one answer: "Brussels." is more correct than "Antwerp.". Which answers come close belongs to the label of an example, not to the task.
 - Reciprocal distance is for reporting only.
 - **A new label:** tune its own value first, and leave the shared features alone. Placing it by averaging its examples is a condition in experiment C. That sets a vector directly, while label embeddings are computed from features.
 
 **Revisit**
+- **The document of 26 December differs on two points settled earlier that day.** It lists "the loss is divided by the number of candidates" as decided, and its code has a margin of 0.05. Until Valentin says otherwise, there is no division and no margin.
 - Without a margin, all targets on one point also gives zero loss. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
 - Vectors no longer have length 1 (26 December, 3.1), so length counts in the distance as well. That fits Snell et al. (2017), who found Euclidean distance clearly better than cosine (68.2 vs 51.5 with five examples).
 - **Projections are limited by a tanh (Valentin, 26 December),** so that they lie in the same range as the labels, and an averaged projection can be turned back into an embedding. Without a margin, that did no harm on ten made-up pairs. No limit stays a setting to compare. See `docs/implementation.md`, 8.13.

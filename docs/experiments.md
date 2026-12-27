@@ -167,6 +167,11 @@ On the trained model from C, including its new language or task. No weights chan
 - **Open:** the dataset for each, in which languages, and which of them get full depth.
 - **Tension:** the supervisor prefers complex tasks over entity tagging. Entities and part of speech are now in the list, next to the harder tasks and not instead of them.
 
+**Judging the output of language models (proposal, from Valentin's document of 26 December).** A criterion such as correctness is a task, and "this answer is better than that one" is a label. It is a candidate for a third core experiment, next to NLI and generation. Sentence ordering and dependency parsing look better as showcases.
+- **Data named in the document:** HelpSteer3 for comparisons of answers, HelpSteer for scores on several criteria. Neither was checked here.
+- **To read before any claim:** TinyRM and other small reward models. Learning from comparisons is not new. What needs evidence is one model for many criteria, absolute and relative labels, and several languages.
+- **Watch out:** an answer of a language model can be far longer than the short texts we settled on.
+
 **Split of roles**
 - **Headline tasks** carry the results: NLI, then short translation.
 - **Self-supervised tasks** need no labels, only texts (list by Valentin, 26 December): hidden characters, and saying whether characters or words were shuffled, reversed, random, mistyped or dropped, and where spaces are missing. `specs/data/tasks.md`. Whether they reduce the data that other tasks need is a question for B.

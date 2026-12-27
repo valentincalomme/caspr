@@ -61,17 +61,47 @@ Section 8 proposes how. **Also:**
 
 ## 3. Data pipeline
 
-Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation is good: a new dataset touches the source or adapter, a new task touches the annotator.
+Valentin's design of 26 December 2026. The full text, with code that runs, is in `docs/inputs-and-tasks.md`, sections 7 to 15. **Each difference between datasets or tasks is handled in one place.**
+
+| Step | Takes | Gives | In the library now |
+|---|---|---|---|
+| **Source** | A file, a dataset, a generator or a live feed | Raw records | `sources.py` fetches one file and checks it. Reading it is part of `read_sick` |
+| **Adapter** | One raw record | One record: segments and labels | Not a step yet. Also part of `read_sick`. A record is called `Item` |
+| **Filter** | One record | Keep or drop | Not a step yet. What is dropped is counted with its reason |
+| **Annotator** | One record and one or more tasks | Examples | `Task` in `tasks.py`, one task per example |
+| **Chain** | One of each of the above | A stream of examples | A named task in the settings comes close: one dataset, one task |
+| **Sampler** | Chains and their weights | A mixed stream | Built, over named tasks |
+
+Before, this list had a Provider between Example and Sampler, without saying what it does. The chain stands in that place.
+
+**Settled (from Valentin's document)**
+- The chain is what gets scheduled. Tasks group chains for reporting.
+- The sampler doesn't care whether a weight is given, inferred or adaptive.
+- Seeds come from outside the source.
+- Live feeds are valid sources, even though they can't be repeated. Before, this section said "no live feeds".
+
+**Proposals in the document**
+- An adapter says which labels it provides, so that a missing one is an error before any data is read.
+- `otherwise` is the answer for words without a label, such as "none" for entities. Tagging needs that.
+- `given_away_by` lists the labels that would reveal an answer. The library now hides every feature with the key of the answer, and doesn't know about other labels that give it away.
+- Masking and shuffling are a step of the annotator that changes the record first.
+
+**What the library has, and the document leaves open** (its question numbers)
+- Texts that belong together share a split, also when they are a hypothesis or a translation (30): `specs/data/splits.md`.
+- Data starts again every round, in a new order, and self-supervised tasks make new examples (31).
+- Adaptive weights, with a minimum share (32): `specs/data/samplers.md`.
+- An item knows its source and line (33). An example doesn't.
+- Batches of different lengths (35), for one answer per example.
+
+**Differences to decide**
+- **Split.** The document uses a hash of the first segment, as a filter. The library uses percentages for a whole dataset (Settled, 26 December). Percentages need to know all items, so they don't work for a live feed. Recording the feed first solves that.
+- **Several tasks per example.** The document allows it, and attention between tasks needs it. The library has one task and one answer per example.
+- **Minimum share.** Per chain or per task? With one chain per language, a floor per chain gives a task with many languages more.
 
 **Keep**
-- Splits by text, so that no text is in two of them (`specs/data/splits.md`). See the experiments doc for official test sets and leakage.
-- An annotator yields zero, one or many examples, and gives the label plus optional precedence tiers.
+- An annotator yields zero, one or many examples.
 - Caching of deterministic steps.
 - One pair annotator, configured by relation, for translation, synonym, same kind, is a and NLI. It should not become five annotators.
-
-**Keep it small**
-- A local-file source and a Hugging Face source are probably enough. No live feeds.
-- One stable content key per example is enough for tracing.
 
 ## 4. Model code
 
@@ -231,7 +261,7 @@ Specs: `specs/data/`.
 - **Every example can be traced** to its source and line. All translations of one sentence are in the same split.
 
 **Not built yet**
-- **The Protocols `Source`, `Adapter` and `Filter`** of section 3. A source is one function that gives items (8.14). What section 3 calls an annotator is now a `Task`.
+- **`Source`, `Adapter`, `Filter` and `Chain`** of section 3. A source is now one function that gives items (8.14), and an annotator is a `Task`.
 - **Filters,** as functions that return the example or a reason. No experiment leaves out usable pairs so far.
 - **A general cache,** under a hash of input, settings and code version. Only what is read from ConceptNet is kept so far.
 

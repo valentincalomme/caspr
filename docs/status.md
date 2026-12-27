@@ -1,6 +1,6 @@
 # Status
 
-Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 26 December 2026.
+Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 27 December 2026.
 
 **Deadline:** about three months from now, and loose. **Machine:** Valentin's own laptop, a Dell XPS 15 with 32 GB of memory and a graphics card, probably with 4 GB.
 
@@ -39,7 +39,12 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Question | Options or proposal | Decides |
 |---|---|---|
 | Which datasets for the wider set of tasks? | Question answering, sentiment, translation, named entities, part of speech, toxicity, sarcasm. `docs/experiments.md`, section 4 | Every table with results |
-| Which steps does the data pipeline have, and what does a provider do? | The documents name Source, Adapter, Filter, Annotator, Example, Provider and Sampler, and don't explain Provider. `docs/implementation.md`, section 3 | Every new source |
+| Do positions run on across segments, or start at 0 in each? | Built and settled: they run on. The document of 26 December starts at 0 in each. `docs/research.md`, 3.2 | How the model reads two texts |
+| Is the loss divided by the number of candidates, and is there a margin? | Settled on 26 December: neither. The document of the same day has both. `docs/research.md`, 3.6 | The loss |
+| Can one example ask several tasks at once? | The document allows it, the library doesn't. `docs/implementation.md`, section 3 | Attention between tasks, S5 |
+| Is judging the output of language models a third core experiment? | Proposal in the document of 26 December. `docs/experiments.md`, section 4 | The scope of the thesis |
+| Does the weight of a feature move out of the feature? | Decided in the document: it stands next to the feature, in the token. The library has it inside `Feature`. To build | The interface for tokens |
+| The 37 questions in `docs/inputs-and-tasks.md` | The library answers five of them. `docs/implementation.md`, section 3 | Differs per question |
 | Are the three depths of evidence and the order of experiments right? | `docs/experiments.md`, section 4 | The whole plan |
 | Is "a dog runs" the running example? | It is used everywhere, but not confirmed | Paper, figures and slides |
 | Which graphics card, and how fast? | Run `caspr.experiments.speed` | Size of the models |
