@@ -6,7 +6,7 @@ CASPr (Character-Attentive Structured Projections) is Valentin's Master's thesis
 1. `docs/status.md`: where we are, what comes next, what is open. Always.
 2. The document of the layer you work on: `docs/research.md`, `docs/experiments.md` or `docs/implementation.md`. Results of design checks are in `docs/design-checks.md`.
 3. For code: `docs/plan.md`, the issue, and the spec of the part in `specs/`, if it has one.
-4. For paper text: the section itself in `paper/`, and `literature/reading-notes.md`.
+4. For paper text: the section itself in the [write-up Doc](https://claude.ai/artifact/W63wUi2yknFZC6H6bHzamA), with its comments, and `literature/reading-notes.md`. The Doc leads, and `paper/` holds the last version that was copied back.
 
 `paper/style-example.md` is the introduction of an old draft, and only shows the tone. Its content is outdated.
 
@@ -56,6 +56,7 @@ The exact wording is in `paper/1-introduction.md`, section 1.6.
 - When a design changes, check the three documents, the paper, the figures and the slides for text that is now wrong.
 
 ## Writing the paper
+- Write and edit in the Doc, not in `paper/`. When Valentin calls a section ready, copy it to `paper/` in a pull request, with its new figures and code snippets.
 - Academic but readable, in the tone of `paper/style-example.md`: an argued narrative, short paragraphs, third-level headings in long sections, small tables where prose would carry many numbers, bold lead-ins. "We" for the work, "the author" for personal experience. American spelling. Hedge what has not been shown.
 - One word for one thing. A **task** is what is asked about a text, and it is a token placed on it. Not a question or a query.
 - One running example: "a dog runs" entails "an animal runs". In use everywhere, not yet confirmed by Valentin.

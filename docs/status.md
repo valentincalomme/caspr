@@ -20,6 +20,8 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private). The merge on it is the earlier one, until it is published again |
 
+**Where the text is written (settled 27 December 2026):** in the [write-up Doc](https://claude.ai/artifact/W63wUi2yknFZC6H6bHzamA), which is private. `paper/` gets a section when Valentin calls it ready, so it can be behind. At the moment it is behind on Section 1.1, which no longer opens with the chatbots, on Figures 1.1, 1.2 and 2.1, and on two code snippets in 3.1.1 and 3.4.1. The slides and `docs/research.md` still tell the old opening.
+
 ## First look at one task
 On SICK, a neural network is not needed to get 74.8%: counting shared words and negations is enough. Always guessing the most common label gets 54.8%. **The bar is 74.8%.** That is with 60, 20 and 20 percent for training, development and test, a split in which no sentence is in both training and test. On an earlier split of the same kind, with half of the pairs in the test, our model got 60.3% after 12 rounds without a graphics card. That is too short to say where it ends. Details in `docs/experiments.md`, section 4.
 
