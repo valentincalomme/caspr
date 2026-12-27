@@ -13,7 +13,7 @@ from caspr.core.tokens import Token
 from caspr.data.adapters import Corpus
 from caspr.data.entities import multinerd
 from caspr.data.inference import TRANSLATED, breaking_nli, xnli
-from caspr.data.inflection import inflection
+from caspr.data.inflection import inflection, treebank_nouns
 from caspr.data.manifest import Files
 from caspr.data.meanings import noun_kinds, word_senses
 from caspr.data.opinions import dbrd, multipico, toxicity, tweets
@@ -239,6 +239,38 @@ def test_a_word_has_all_its_forms(tmp_path: Path) -> None:
     task = Task(concept="form", answer=Text, expects=frozenset({plural}))
     [(place, answer)] = task.places(record)
     assert (place, answer.value) == (None, "Hunde")
+
+
+def noun(form: str, lemma: str, number: str, tag: str = "", more: str = "") -> str:
+    """A line of a treebank."""
+    return f"1\t{form}\t{lemma}\tNOUN\tN|soort|{tag}\tNumber={number}{more}"
+
+
+@pytest.mark.spec("INFLECTION-4", "INFLECTION-5")
+def test_plurals_from_a_treebank(tmp_path: Path) -> None:
+    """Only "dag" is there in both numbers. What is left out would otherwise have been its most common plural."""
+    lines = [
+        noun("Dag", "dag", "Sing"),
+        noun("dag", "dag", "Plur"),
+        *[noun("Dagen", "dag", "Plur")] * 2,
+        *[noun("dagjes", "dag", "Plur", tag="mv|dim")] * 3,
+        *[noun("daagen", "dag", "Plur", more="|Typo=Yes")] * 3,
+        noun("kosten", "kost", "Plur"),
+        noun("monument", "monument", "Sing"),
+        noun("oorlogsmonument", "oorlog_monument", "Sing"),
+        noun("oorlogsmonumenten", "oorlog_monument", "Plur"),
+    ]
+
+    def file(name: str) -> Path:
+        path = tmp_path / name.rpartition("/")[2]
+        text = "\n".join(["# sent_id = 1", "# text = x", *lines]) if "train" in name else ""
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    [record] = read(treebank_nouns(file, language="nl"))
+    properties = frozenset({Token("word_class:noun"), Token("number:plural")})
+    assert record.segments[0].text == "dag"
+    assert record.about("form") == (Label("form", Text("dagen", properties)),)
 
 
 def senses(path: Path, language: str, words: str, concepts: str) -> Files:

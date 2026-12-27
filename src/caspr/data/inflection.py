@@ -1,9 +1,10 @@
-"""Reads the forms of words from UniMorph, such as the plural "dogs" of "dog".
+"""Reads the forms of words, such as the plural "dogs" of "dog", from UniMorph and from treebanks.
 
 Spec: specs/data/inflection.md
 """
 
-from collections.abc import Iterator, Mapping
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 
 from caspr.core.tokens import Token
@@ -11,8 +12,11 @@ from caspr.data.adapters import Adapter, Corpus, Derive, TakeSegment, written_in
 from caspr.data.manifest import Files
 from caspr.data.records import Language, Text
 from caspr.data.sources import ListSource, Raw
+from caspr.data.treebanks import sentences
 
 INFLECTED: Mapping[Language, str] = {"en": "eng", "nl": "nld", "fr": "fra", "de": "deu"}
+WITHOUT_NOUNS: tuple[Language, ...] = ("nl", "fr")  # in UniMorph
+UNUSUAL = frozenset({"Typo=Yes", "Abbr=Yes"})
 PROPERTIES: Mapping[str, tuple[Token, ...]] = {  # what isn't here is not used
     code: tuple(map(Token, tokens))
     for code, tokens in {
@@ -39,9 +43,18 @@ PROPERTIES: Mapping[str, tuple[Token, ...]] = {  # what isn't here is not used
 
 def inflection(file: Files, *, language: Language) -> Corpus:
     """Words of one language, each with all of its forms."""
+    return _corpus("unimorph", lambda: _words(file(f"unimorph-{language}")), language)
+
+
+def treebank_nouns(file: Files, *, language: Language) -> Corpus:
+    """Nouns that stand in a treebank both in the singular and in the plural, each with its plural."""
+    return _corpus("treebank_nouns", lambda: _nouns(sentences(file, language)), language)
+
+
+def _corpus(name: str, words: Callable[[], list[Raw]], language: Language) -> Corpus:
     return Corpus(
-        name="unimorph",
-        open=lambda: ListSource(_words(file(f"unimorph-{language}"))),
+        name=name,
+        open=lambda: ListSource(words()),
         adapter=Adapter(
             segments=(TakeSegment(key="word", into="word"),),
             labels=(Derive(into="form", function=_forms), written_in(language)),
@@ -57,6 +70,27 @@ def _words(path: Path) -> list[Raw]:
             word, form, kind = line.split("\t")[:3]
             found.setdefault(word, []).append((form, kind))
     return [{"word": word, "forms": forms} for word, forms in found.items()]
+
+
+def _nouns(found: Iterable[Raw]) -> list[Raw]:
+    """Take the plural that occurs most. A noun of several parts, a diminutive and a name don't count."""
+    singular: set[str] = set()
+    plurals: dict[str, Counter[str]] = {}
+    for sentence in found:
+        words = sentence["words"]
+        for _, form, noun, kind, tag, features in words if isinstance(words, list) else ():
+            has = set(features.split("|"))
+            if kind != "NOUN" or has & UNUSUAL or "dim" in tag.split("|") or not (noun.isalpha() and noun.islower()):
+                continue
+            if "Number=Sing" in has and form.lower() == noun:
+                singular.add(noun)
+            if "Number=Plur" in has:
+                plurals.setdefault(noun, Counter())[form.lower()] += 1
+    return [
+        {"word": noun, "forms": [(forms.most_common(1)[0][0], "N;PL")]}
+        for noun, forms in plurals.items()
+        if noun in singular
+    ]
 
 
 def _forms(raw: Raw) -> Iterator[tuple[Text, None]]:

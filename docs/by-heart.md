@@ -10,7 +10,7 @@ uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only xnl
 
 ## Learned by heart
 
-Of 254 checks, 248 were learned: a score of 100% with no loss left. The other six are below. "Steps" is how many it took, from the quickest language to the slowest.
+Of 256 checks, 250 were learned: a score of 100% with no loss left. The other six are below. "Steps" is how many it took, from the quickest language to the slowest.
 
 | Dataset | Task | Languages | Steps |
 |---|---|---|---|
@@ -44,6 +44,7 @@ Of 254 checks, 248 were learned: a score of 100% with no loss left. The other si
 | XL-WSD | `meaning` | en, nl, fr, de, es, zh, ja | 360 to 744 |
 | WordNet | `kind_of_thing` | en, nl | 400 to 440 |
 | UniMorph | `plural` | en, de | 7216 to 12257 |
+| Universal Dependencies | `plural_from_treebank` | nl, fr | 4015 to 9471 |
 | UniMorph | `past_participle` | en, nl, fr, de | 3575 to 11858 |
 | Rosetta Code | `programming_language` |  | 360 |
 | Rosetta Code | `same_problem` |  | 336 |
@@ -72,7 +73,7 @@ The self-supervised tasks were done on the requests of MASSIVE:
 |---|---|
 | Comparing answers in Dutch (HelpSteer3) | 13 samples instead of 32, all learned. There are only 22 Dutch comparisons with one turn and at most 1,000 characters per text |
 | The made-up word pairs for translation | 24 samples, all learned. There are no more |
-| Plurals in Dutch and French (UniMorph) | The files have no nouns in these languages |
+| Plurals in Dutch and French (UniMorph) | The files have no nouns in these languages. Their plurals come from Universal Dependencies, and those were learned |
 | English into English, Dutch into Dutch | Nothing to ask |
 | The order of segments | No dataset here has texts in a fixed order |
 

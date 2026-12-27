@@ -46,11 +46,9 @@ CLASSES = {
 
 def treebank(file: Files, *, language: Language) -> Corpus:
     """The sentences of one treebank per language."""
-    repository, start = TREEBANKS[language]
-    names = [f"treebanks/{repository}/r2.16/{start}-ud-{part}.conllu" for part in ("train", "dev", "test")]
     return Corpus(
         name="treebank",
-        open=lambda: ListSource([sentence for name in names for sentence in _sentences(file(name))]),
+        open=lambda: ListSource(list(sentences(file, language))),
         adapter=Adapter(
             name="name",
             segments=(TakeSegment(key="text", into="text"),),
@@ -60,12 +58,19 @@ def treebank(file: Files, *, language: Language) -> Corpus:
     )
 
 
+def sentences(file: Files, language: Language) -> Iterator[Raw]:
+    """Read all three parts. Every word has its number, form, lemma, class, own tag of the treebank, and features."""
+    repository, start = TREEBANKS[language]
+    for part in ("train", "dev", "test"):
+        yield from _sentences(file(f"treebanks/{repository}/r2.16/{start}-ud-{part}.conllu"))
+
+
 def _sentences(path: Path) -> Iterator[Raw]:
     """Read one sentence per block. Comments start with a #, and every other line is about a word."""
     for block in path.read_text(encoding="utf-8").split("\n\n"):
         lines = block.strip("\n").split("\n")
         comments = dict(line[2:].split(" = ", 1) for line in lines if line.startswith("# ") and " = " in line)
-        words = [tuple(line.split("\t")[:4]) for line in lines if line and not line.startswith("#")]
+        words = [tuple(line.split("\t")[:6]) for line in lines if line and not line.startswith("#")]
         if words:
             yield {"name": comments["sent_id"], "text": comments["text"], "words": words}
 
@@ -78,7 +83,7 @@ def _classes(raw: Raw) -> Iterator[tuple[Choice, At]]:
     """
     text, words = str(raw["text"]), raw["words"]
     at, inside = 0, 0
-    for number, form, _, kind in words if isinstance(words, list) else ():
+    for number, form, _, kind, *_ in words if isinstance(words, list) else ():
         first, _, last = number.partition("-")
         if "." in number or int(first) <= inside:  # a word that was left out, or a part of one that is found already
             continue

@@ -116,7 +116,7 @@ Each one adds a kind of answer or a language that the others lack. The words Cho
 Which languages have gender and case is general knowledge. Only the Dutch treebanks were checked for it.
 
 **The sources**
-- **UniMorph does have Dutch.** Its [2.0 paper](https://ar5iv.labs.arxiv.org/html/1810.11101) lists 4,993 words with 55,467 forms, next to 22,765 words for English, 7,535 for French, 15,060 for German, 5,460 for Spanish and 57,642 for Finnish. Our notes said that Dutch isn't mentioned, which is about the 3.0 paper. The Dutch file is CC BY-SA 3.0. Its rows are verbs and adjectives only, no nouns (looked at on 27 December).
+- **UniMorph does have Dutch.** Its [2.0 paper](https://ar5iv.labs.arxiv.org/html/1810.11101) lists 4,993 words with 55,467 forms, next to 22,765 words for English, 7,535 for French, 15,060 for German, 5,460 for Spanish and 57,642 for Finnish. Our notes said that Dutch isn't mentioned, which is about the 3.0 paper. The Dutch file is CC BY-SA 3.0. Its rows are verbs and adjectives only, no nouns (looked at on 27 December). Dutch and French plurals therefore come from Universal Dependencies.
 - **Wiktionary**, as extracted by kaikki.org: 138,944 Dutch words, with forms and labels such as gender. Licence of the extracted file: not found. The current Dutch file is marked as outdated in its form, so it may move.
 - **Universal Dependencies** marks gender, number, case and tense of words in sentences, annotated by hand for Dutch.
 - **CLDR** (49.1.0, Unicode licence) is what software uses to show dates and names. It is clean and has all ten languages. It also gives the gender of 157 or 158 units in Dutch, French and German.

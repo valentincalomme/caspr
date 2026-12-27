@@ -16,7 +16,7 @@ from caspr.data.entities import NAMED, multinerd
 from caspr.data.features import Declare
 from caspr.data.helpsteer import COMPARED, helpsteer2, helpsteer3
 from caspr.data.inference import TRANSLATED, breaking_nli, xnli
-from caspr.data.inflection import INFLECTED, inflection
+from caspr.data.inflection import INFLECTED, WITHOUT_NOUNS, inflection, treebank_nouns
 from caspr.data.manifest import Files, fetch, read_manifest
 from caspr.data.massive import LOCALES, massive
 from caspr.data.meanings import IN_SENTENCES, NOUNS, noun_kinds, word_senses
@@ -162,6 +162,7 @@ CORPORA: Mapping[str, Known] = {
     "sick": _known(COLUMNS, lambda file, language: sick(lambda: file("sick"), language=language)),
     "squad_nl": _known(("nl",), squad_nl),
     "textdetox": _known(TOXIC, toxicity),
+    "treebank_nouns": _known(WITHOUT_NOUNS, treebank_nouns),
     "treebanks": _known(TREEBANKS, treebank),
     "tweets": _known(TWEETS, tweets),
     "unimorph": _known(INFLECTED, inflection),

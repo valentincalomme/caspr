@@ -260,7 +260,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 ### Inflection (generative by nature)
 - Make a word plural, or give its past tense or base form. What to produce is a feature of the task: expects `number:plural`.
-- Data: UniMorph for English, French and German. Dutch is there too, with 4,993 words according to the UniMorph 2.0 paper (looked up 27 December, the file itself was not opened). Universal Dependencies is the other source.
+- Data: UniMorph for English, French and German. Dutch is there too, with 4,993 words according to the UniMorph 2.0 paper (looked up 27 December, the file itself was not opened). Dutch and French plurals come from Universal Dependencies, because UniMorph has no nouns there.
 - Short outputs with mostly one right answer, so a good first test for generation, before translation.
 - **Combining:** on made-up data, asking for French and plural at once fails if the two were never trained together (8.18). Test it with a few combinations in training, and with two steps.
 
