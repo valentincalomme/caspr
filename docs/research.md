@@ -294,7 +294,7 @@ Paper: 3.5.
 - **A new label:** tune its own value first, and leave the shared features alone. Placing it by averaging its examples is a condition in experiment C. That sets a vector directly, while label embeddings are computed from features.
 
 **Revisit**
-- **The document of 26 December differs on two points settled earlier that day.** It lists "the loss is divided by the number of candidates" as decided, and its code has a margin of 0.05. Until Valentin says otherwise, there is no division and no margin.
+- **The document of 26 December differs on two points settled earlier that day.** It lists "the loss is divided by the number of candidates" as decided, and its code has a margin of 0.05. There is no margin, because he said that there shouldn't be any in general. There is no division either, until he says otherwise.
 - Without a margin, all targets on one point also gives zero loss. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
 - Vectors no longer have length 1 (26 December, 3.1), so length counts in the distance as well. That fits Snell et al. (2017), who found Euclidean distance clearly better than cosine (68.2 vs 51.5 with five examples).
 - **Projections are limited by a tanh (Valentin, 26 December),** so that they lie in the same range as the labels, and an averaged projection can be turned back into an embedding. Without a margin, that did no harm on ten made-up pairs. No limit stays a setting to compare. See `docs/implementation.md`, 8.13.
