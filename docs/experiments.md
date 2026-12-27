@@ -291,6 +291,12 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 **Starting point (Settled):** the deadline is loose, and compute should not decide what the thesis says. The question is what each claim needs to be convincing. Not every ablation gets the full treatment, and then the text says so.
 
+**Added while writing Section 4 (proposals, 27 December 2026)**
+- The four amounts of training data are 100, 400, 1,500 and all.
+- The five tasks of B are inference, intents, judging answers, inflection, and relations between words.
+- The new task of C is a criterion for judging answers that was left out of training. When Dutch is the new language, word pairs and translations with Dutch are left out as well.
+- "The longer answer" is a simple reference for comparisons between answers.
+
 **Three depths of evidence**
 
 | Depth | Seeds | Amounts of data | Languages | What the thesis may say |

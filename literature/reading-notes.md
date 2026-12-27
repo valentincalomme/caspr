@@ -1,6 +1,6 @@
 # CASPr reading notes
 
-What the cited papers say, and what it means for CASPr. Last updated 26 December 2026. Full citations and links are in `literature/references.md`.
+What the cited papers say, and what it means for CASPr. Last updated 27 December 2026. Full citations and links are in `literature/references.md`.
 
 **How to use this file.** Look here before searching again. Part 1 holds the findings that affect our design. Part 2 holds the papers read in full. Part 3 holds the one source that could not be opened. Numbers were taken from the papers by a reading tool, so check a number against the paper before it goes into the thesis. Points marked "Idea" are suggestions, not decisions.
 
@@ -687,6 +687,21 @@ Four papers, read with the reading tool, after a short search. All but Dwivedi e
 - **Dwivedi et al. (2020), GatedGCN:** sigmoid gates divided by their sum over the neighbors, multiplied number by number. The node itself is added separately.
 - **Xu et al. (2016):** `g * structure + (1 - g) * text` for an entity in a knowledge graph, number by number. The gate is learned per entity, so a new entity has none.
 - **For CASPr:** our merge combines known parts: shares per number (DiSAN) and the token as one of the sources (GAT). What differs is that gates depend only on the kinds of token, role and feature, so they work for new tokens. This was not found in a short search, which does not show that it doesn't exist.
+
+### The datasets of Section 4 (27 December 2026)
+Ten papers, read with the reading tool, some from stored copies.
+
+- **Marelli et al. (2014), SICK:** 9,840 pairs from descriptions of images and videos, simplified by hand and then rewritten by rules. Ten judgments per pair, 84% agree with the majority on average. 57% neutral, 29% entailment, 14% contradiction. The authors see cues in the wording: 72% of the neutral cases among the contrasting pairs have a subject with "a", against 19% of the contradictions.
+- **Wijnholds and Moortgat (2021), SICK-NL:** translated with DeepL, 1,833 of 6,076 sentences corrected by hand. Labels taken over, not judged again. Word overlap 59% against 67% in English. All models do worse in Dutch, mBERT 84.5 against 87.0. On the official split, so not comparable with ours.
+- **Conneau et al. (2018), XNLI:** 7,500 pairs in ten genres, translated by professionals into 14 languages. Labels copied. Two people agreed with the English label in 85% of 100 cases, and 83% in French. Seeing only the hypothesis gives about 53%.
+- **Glockner et al. (2018), Breaking NLI:** 8,193 pairs that differ in one word: 7,164 contradiction, 982 entailment, 47 neutral. ESIM drops from 87.9 to 65.6, KIM from 88.6 to 83.5, and only looking words up in WordNet gives 85.8. The premises come from the training part of SNLI. The paper gives no license.
+- **FitzGerald et al. (2023), MASSIVE:** 51 languages, 60 intents, 55 slot types. Workers could translate or adapt a slot. XLM-R Base, averaged over languages: 85.1 on intents and 73.6 F1 on slots, and 70.6 and 50.3 when trained on English only.
+- **Bastianelli et al. (2020), SLURP:** the English source of MASSIVE. Crowd workers wrote what they would say to a home assistant, from 200 prompts.
+- **Wang et al. (2024), HelpSteer2:** 10,681 prompts, two answers each, five criteria from 0 to 4. Agreement after filtering: helpfulness 0.79, correctness 0.79, coherence 0.43, complexity 0.43, verbosity 0.55. Answers average 1,493 characters. English only.
+- **Wang et al. (2025b), HelpSteer3:** 40,476 comparisons on a scale of seven steps, 8,063 of them in 13 languages, 2.4% of those in Dutch. Agreement 0.89. The English reward model is more sensitive to the length of an answer.
+- **Postma et al. (2016), Open Dutch WordNet:** 117,914 concepts, 51,588 with a Dutch word. Mostly built automatically. In samples, 87% of the entries were right for words with one meaning and 76% for words with several.
+- **Bond and Foster (2013), Open Multilingual Wordnet:** wordnets linked through the concepts of the English one. Senses added from Wiktionary were 94% right on average, German 85%.
+- **For CASPr:** "the longer answer" is a reference to report when answers are compared. Coherence and complexity have weak labels. The errors in the Dutch wordnet become errors in our features.
 
 ### What the endings of long papers added
 - **BabyLM (Warstadt et al.):** several submissions with built-in linguistic structure or ordered training saw little or no gain. Evidence against us, and now in 2.2.
