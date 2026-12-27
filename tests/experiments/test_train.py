@@ -1,6 +1,7 @@
 """Tests of preparing tasks, training on them and measuring speed, on a few made-up pairs."""
 
 import itertools
+import json
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -12,6 +13,7 @@ from pydantic import TypeAdapter
 
 from caspr.core.requests import Rank
 from caspr.core.tokens import Token
+from caspr.data.helpsteer import CRITERIA
 from caspr.data.manifest import SourceFile
 from caspr.data.prepare import CHANGES
 from caspr.data.records import At, Choice, Dataset, Label, Segment, Text
@@ -217,8 +219,29 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, tiny:
     with pytest.raises(ValueError, match="'sick' doesn't provide the label topic, only: entailment, language"):
         module.load(described, frozenset({"topic"}))
     assert len(asked) == 2
-    with pytest.raises(ValueError, match="no source 'made up', only massive, sick"):
+    with pytest.raises(ValueError, match="no source 'made up', only helpsteer2, helpsteer3, massive, sick"):
         module.load(tiny.tasks.data["pairs"], frozenset())
+
+
+@pytest.mark.spec("CONFIG-20")
+def test_long_texts_can_be_left_out(monkeypatch: pytest.MonkeyPatch, tiny: RunSettings, tmp_path: Path) -> None:
+    """The limit holds for every single text, and says how many are dropped."""
+    lines = [
+        {"prompt": prompt, "response": response, **dict.fromkeys(CRITERIA, 3)}
+        for prompt, responses in (("Hi", ("Hey", "Hello")), ("Bye", ("Goodbye!", "See you")))
+        for response in responses
+    ]
+    path, empty = tmp_path / "train.jsonl", tmp_path / "validation.jsonl"
+    path.write_text("\n".join(map(json.dumps, lines)), encoding="utf-8")
+    empty.touch()
+    monkeypatch.setattr(module, "fetch", lambda source, _: path if "train" in source.address else empty)
+    described = replace(tiny.tasks.data["pairs"], source="helpsteer2", language="en")
+    assert len(module.load(described, frozenset({"correctness"})).records()) == 2
+    shorter = module.load(replace(described, longest=7), frozenset({"correctness"}))
+    assert [record.segments[0].text for record in shorter.records()] == ["Hi"]
+    assert [drop.reason for drop in shorter.dropped] == ["not 1 to 7 characters"]
+    with pytest.raises(ValueError, match="longest has to be at least 1, got 0"):
+        replace(described, longest=0)
 
 
 def on_data(kind: str, **own: object) -> OneTask:

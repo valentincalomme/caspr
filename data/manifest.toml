@@ -34,3 +34,31 @@ version = "1.1, 52 languages in one file of 40 MB. The English texts come from S
 sha256 = "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577"
 licence = "CC BY 4.0"
 cite = "FitzGerald et al. (2022) for MASSIVE, Bastianelli et al. (2020) for SLURP"
+
+[helpsteer2_train]
+address = "https://huggingface.co/datasets/nvidia/HelpSteer2/resolve/990b2711a36180dd19d9c94b8627844866f8982a/train.jsonl.gz"
+version = "990b2711, the files as they were on 27 December 2026"
+sha256 = "c0d7e91d738d42e8a08070db26c4c09a9c7631308e1f0fd380ff43d130c9f713"
+licence = "CC BY 4.0"
+cite = "Wang et al. (2024), HelpSteer2, arXiv 2406.08673"
+
+[helpsteer2_validation]
+address = "https://huggingface.co/datasets/nvidia/HelpSteer2/resolve/990b2711a36180dd19d9c94b8627844866f8982a/validation.jsonl.gz"
+version = "990b2711, the files as they were on 27 December 2026"
+sha256 = "610eeb5289494d613c4c0f70aade2df8df0b499f3a24e76d232f74e6909d010a"
+licence = "CC BY 4.0"
+cite = "Wang et al. (2024), HelpSteer2, arXiv 2406.08673"
+
+[helpsteer3_train]
+address = "https://huggingface.co/datasets/nvidia/HelpSteer3/resolve/f6d145777bcbde96137596340fab89793acd1031/preference/train.jsonl.gz"
+version = "f6d14577, the files as they were on 27 December 2026"
+sha256 = "32b52e1d378f8dab1e4c9ae549da49a5d6fc0875aeafe3f9139e6053beb906bb"
+licence = "CC BY 4.0"
+cite = "Wang et al. (2025), HelpSteer3-Preference, arXiv 2505.11475"
+
+[helpsteer3_validation]
+address = "https://huggingface.co/datasets/nvidia/HelpSteer3/resolve/f6d145777bcbde96137596340fab89793acd1031/preference/validation.jsonl.gz"
+version = "f6d14577, the files as they were on 27 December 2026"
+sha256 = "cd0d8b6efd7869a44c1b5ff91701232062555829b3c838abfd770d7dab6c7861"
+licence = "CC BY 4.0"
+cite = "Wang et al. (2025), HelpSteer3-Preference, arXiv 2505.11475"

@@ -1,0 +1,45 @@
+# Judging the answers of language models in English: how correct, how long-winded, and which of two is better
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.scored]
+source = "helpsteer2"
+language = "en"
+longest = 1000          # characters per text. 1,323 pairs of answers are left, and 468 with 500
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.compared]
+source = "helpsteer3"
+language = "en"         # or nl, fr, de, es, zh, ja, with far fewer
+longest = 1000          # 2,441 pairs of answers are left, and 984 with 500
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.correctness]     # helpfulness, coherence, complexity and verbosity work the same way
+kind = "label"
+data = "scored"
+concept = "correctness" # a score from 0 to 4
+asked_of = "segment"
+metric = "accuracy"
+
+[named.more_correct]    # the same space: only which answer is nearer to 4
+kind = "rank"
+data = "scored"
+concept = "correctness"
+low = "0"
+high = "4"
+metric = "pairs in order"
+
+[named.verbosity]
+kind = "label"
+data = "scored"
+concept = "verbosity"
+asked_of = "segment"
+metric = "accuracy"
+
+[named.preference]
+kind = "rank"
+data = "compared"
+concept = "preference"
+low = "worse"
+high = "better"
+metric = "pairs in order"
