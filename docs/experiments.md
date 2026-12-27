@@ -230,7 +230,9 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 - **Combining:** on made-up data, asking for French and plural at once fails if the two were never trained together (8.18). Test it with a few combinations in training, and with two steps.
 
 ### MASSIVE (supporting)
-16,521 public requests per language (11,514 for training, 2,033 for development, 2,974 for testing; counted 27 December), 60 intents, 55 slot types, CC BY 4.0. Source for matching, templates from marked slots, redaction (E3), and tasks with many labels.
+16,521 public requests per language (11,514 for training, 2,033 for development, 2,974 for testing; counted 27 December), 60 intents, 55 slot types, CC BY 4.0. These are the official parts, and we use our own split of 60, 20 and 20 percent, with all translations of a request together (`specs/data/massive.md`). Source for matching, templates from marked slots, redaction (E3), and tasks with many labels.
+
+**First look, not a result (27 December).** One tiny model (size 64, two layers) in Dutch, one seed, on a processor, with 2,000 training requests and 8 rounds. Intents: 11.8% on the test part, against 7.0% for always giving the most common one. Slots: 79.4% of the words, against 79.0%. With 100 requests and 40 rounds it learned 66% of the training intents, and scored 5.3% on the test part. So training works, and nothing can be said yet about how good it gets.
 
 ### How the core experiments use this
 

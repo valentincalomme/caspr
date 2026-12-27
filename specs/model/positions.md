@@ -22,4 +22,4 @@ Lets attention see where tokens start and end, and in which segment, by rotating
 - A mix of start and end that every head learns itself, which `docs/research.md`, 3.2 lists under Revisit.
 
 ## Open questions
-- **Which of the three?** To be chosen by Valentin. "Related" was the best on made-up data, and is what the settings use until then: `docs/design-checks.md`, 8.23.
+- **Which of the three?** To be chosen by Valentin. "Numbered" and "related" did equally well on made-up data, and "running on" failed one task: `docs/design-checks.md`, 8.23. A random number per segment also worked there, and is not built. The settings use "related" until then.

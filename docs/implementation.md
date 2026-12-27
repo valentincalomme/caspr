@@ -604,7 +604,7 @@ The model, the loss and training stay as they are.
 
 ```toml
 [data.requests]
-source = "massive"              # not built, an example of another source
+source = "massive"              # built: specs/data/massive.md
 language = "en"
 split = { train = 60, dev = 20, test = 20, seed = 0 }
 
@@ -631,7 +631,7 @@ metric = "accuracy"
 **Checked on made-up data:** one model learned thirteen tasks together, the removed one included (design check 8.22), and the library can produce text (8.21).
 
 **Not built yet**
-- **A second source.** Only SICK can be read, next to the word pairs.
+- **More sources.** SICK, MASSIVE and the word pairs can be read. The order of the next ones is in `docs/datasets.md`.
 
 **New examples in every round (Settled, 26 December).** A sentence gives many self-supervised examples: another typo, other hidden characters. So every round makes new ones.
 

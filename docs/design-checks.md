@@ -465,20 +465,28 @@ Two made-up tasks in one model of the library, with our own loss, one character 
 - **Limit:** the sentences come from a small pattern. This shows that the tasks can be learned together, not that they help each other. That is experiment B.
 
 ## 8.23 Telling segments apart (27 December 2026, `segments.py`)
-Three ways to give attention the segments (`specs/model/positions.md`), in the model of the library. One model learns three made-up tasks together: does "ab" stand inside one segment and not run over from one to the next, do two segments have the same letter at the third place, and which segment has the most a's (a rank). 3,000 texts per task, 64 numbers, 2 layers, 40 rounds, no margin. Three seeds, tested on 500 new texts per task, in %:
+Ways to give attention the segments (`specs/model/positions.md`), in the model of the library. One model learns three made-up tasks together: does "ab" stand inside one segment and not run over from one to the next, do two segments have the same letter at the third place, and which segment has the most a's (a rank). 3,000 texts per task, 64 numbers, 2 layers, 40 rounds, an epsilon of 0.001. Tested on 500 new texts per task, one number per seed, in %:
 
 | | "ab" inside one segment | Same letter at one place | Most a's, 2 or 3 segments | Most a's, 5 segments, never seen in training |
 |---|---|---|---|---|
-| Running on | 59, 61, 62 | 43, 53, 50 | 35, 33, 40 | 29, 26, 36 |
-| Numbered | 99, 61, 99 | 52, 53, 51 | 69, 36, 28 | 45, 33, 27 |
-| Related | 63, 100, 100 | 45, 54, 53 | 100, 100, 100 | 98, 99, 97 |
+| Running on | 100, 100, 100 | 60, 54, 54 | 100, 100, 100 | 100, 100, 100 |
+| Numbered | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 |
+| Related | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 | 100, 100, 100 |
+| Random turn | 100, 100 | 100, 100 | 100, 100 | 100, 100 |
+| Random vector added to the tokens | 48, 48, 52 | 46, 46, 54 | 69, 70, 69 | 70, 70, 71 |
+| The same, a tenth as long at the start | 79, 83 | 100, 100 | 69, 70 | 70, 70 |
 
-- **Running on is the worst of the three.** It never learned the first task well.
-- **Related is the best here.** It is the only one that ranks well in every seed, also with more segments than it was trained on. A relation such as "earlier" stays the same with more segments, and a number such as 5 is new.
-- Related and numbered both solve the first task in two of three seeds. The other seed stays near guessing, so three seeds are few.
-- **Nobody learned the second task.** So it says nothing about the three.
-- The low scores for ranks have another cause as well, see 8.24.
-- **Not tested:** both together, real text, and longer training. The first two tasks alone, with 15 rounds and a margin of 0.1, gave always the same answer in all four runs that finished, so that was too short to compare.
+**The random ones are Valentin's idea of 27 December:** an embedding per segment, random where the segment has no name. They are new for every example in training, and come from a fixed seed afterwards. They are only in the script, not in the library.
+- **Random vector:** added to every token of the segment, and to the tasks on it.
+- **Random turn:** as numbered, with random angles in place of the number. So only attention sees them, and the tokens stay as they are.
+
+What it shows:
+- **Running on can't compare the same place in two texts.** Otherwise it does as well as the others.
+- **Numbered, related and random turn all solve everything.** This check doesn't choose between them.
+- **A random identity works in attention, and not when it is added to the tokens.** Probably because it is then noise on top of what a token means. That fits the earlier reason not to add a vector for the position.
+- **Limit:** made-up letters, small models, two or three seeds, at most five segments.
+
+**An earlier version of this check had no epsilon,** and pointed to related. Then only related ranked well (100%, the others 28 to 69%), the first task was learned in some runs only, and the second in none. With the epsilon nearly all of that disappears, so it was the loss and not the segments.
 
 ## 8.24 Ranks need an epsilon (27 December 2026, `segments.py` with one task)
 A rank only says that one segment has to be nearer to the high end than another. **If a model gives every segment the same place, both distances are equal, and without an epsilon the loss is zero.** A choice has a similar way out, a place exactly between its candidates. That was not measured here.
@@ -500,5 +508,5 @@ With an epsilon, two distances have to differ by at least that much before the l
 
 - **Without an epsilon all segments end up at almost the same place.** The order can still be right, but by differences so small that rounding may decide them.
 - **Any of these epsilons solves it,** also the smallest. The differences end up roughly five to ten times as large as the epsilon, because the loss pulls as hard on a tiny mistake as on a large one.
-- With an epsilon, the way to tell segments apart no longer matters on this task. The low ranks in 8.23 were made without one.
-- **Limit:** one easy task on made-up texts. Whether an epsilon helps or hurts choices was not compared.
+- With an epsilon, the way to tell segments apart no longer matters on this task.
+- **Limit:** one easy task on made-up texts. In 8.23, with three tasks together, the epsilon helped the two tasks with a choice as well: one went from 59 to 100% in the different runs to 100% in all of them, and the other from guessing to 100%, except with running on.

@@ -1,0 +1,22 @@
+# Dutch requests to a voice assistant: what is asked, and which words are a date, a place and so on
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.requests]
+source = "massive"
+language = "nl"         # or en, fr, de, es, zh, ja, ar, hi, fi. The split is the same in all of them
+split = { train = 60, dev = 20, test = 20, seed = 0, stratified_by = "intent" }
+
+[named.intent]
+kind = "label"
+data = "requests"
+concept = "intent"      # 60 of them, all candidates
+metric = "accuracy"
+
+[named.slot]
+kind = "label"
+data = "requests"
+concept = "slot"
+asked_of = "word"
+otherwise = "none"      # most words are in no slot
+metric = "accuracy"

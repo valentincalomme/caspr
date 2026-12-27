@@ -1,0 +1,9 @@
+name = "massive"
+description = "One small model on intents and slots in Dutch, without features. The first look, and the numbers are not tuned."
+features = "none"
+model = "small"
+tasks = "massive"
+training = "until_learned"
+
+[sweep]
+seed = [0]

@@ -27,3 +27,10 @@ version = "5.7.0, all languages in one file of 500 MB"
 sha256 = "accd65fe94038584295574ddc26e1500c1919c8c4532bf771811cafd0948af7e"
 licence = "CC BY-SA 4.0"
 cite = "Speer et al. (2017)"
+
+[massive]
+address = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
+version = "1.1, 52 languages in one file of 40 MB. The English texts come from SLURP"
+sha256 = "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577"
+licence = "CC BY 4.0"
+cite = "FitzGerald et al. (2022) for MASSIVE, Bastianelli et al. (2020) for SLURP"

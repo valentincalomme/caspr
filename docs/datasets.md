@@ -175,10 +175,10 @@ Valentin (27 December): next to knowledge about language, knowledge about the wo
 | SQuAD-NL, XQuAD | The test part of SQuAD-NL uses the texts of XQuAD |
 | Open Dutch WordNet, XL-WiC in Dutch | The Dutch test comes from it, so its meanings as features could give away the answer |
 
-**MASSIVE has the same problem inside.** Of the 2,974 test requests, 135 in Dutch, 115 in German, 150 in French, 21 in English and 237 in Arabic are also in training, ignoring capitals. So the official split breaks our rule. Splitting by text, with all translations together, costs a comparison with published scores. That is what we did for SICK.
+**MASSIVE has the same problem inside.** Of the 2,974 test requests, 135 in Dutch, 115 in German, 150 in French, 21 in English and 237 in Arabic are also in training, ignoring capitals. So the official split breaks our rule. Splitting by text, with all translations together, costs a comparison with published scores. That is what we did for SICK, and now for MASSIVE (`specs/data/massive.md`).
 
 **Open questions**
-1. **How long may a text be?** Settled is "words, sentences and short paragraphs". HelpSteer3 averages over 4,000 characters per comparison, and SQuAD-NL goes up to 4,000. Options: keep only the short ones, or make an exception for these tasks.
+1. **How long may a text be?** Answered by Valentin on 27 December: in theory there is no limit, and in practice we focus on shorter texts. So long ones are left out by a filter on length, for example in HelpSteer3, which averages over 4,000 characters per comparison, and SQuAD-NL, which goes up to 4,000. The number is a setting, and still to be chosen per dataset from the lengths.
 2. **Can we judge language models in Dutch?** With about 190 comparisons, HelpSteer3 can test a little in Dutch and not train. Options: train in English and test in Dutch, which is a real RQ3 experiment. Or judge in English only.
 3. **How do we load from Hugging Face?** Not all datasets load the same way: those marked "Script" are refused by the current library. Options: add the `datasets` library, for one way of loading. Or download the files ourselves through `data/manifest.toml`, with a checksum, as for SICK. The second needs a reader for the parquet format, and also works for sources outside Hugging Face.
 4. **Is data for non-commercial use only fine?** MultiNERD and XL-WiC have that limit, and SICK already does. For a thesis it is allowed, but the trained model may inherit questions.
