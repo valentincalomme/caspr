@@ -33,6 +33,7 @@ from caspr.experiments.train import CORPORA, Read, load, prepare, train
 
 SAMPLES = 32
 LIMITS = (100, 200, 400, 800)  # characters per text. Longer texts are only used if there are too few short ones
+WRITING = 20  # the first limit if a text has to be written, because then every character is an example
 
 
 class NothingToAskError(Exception):
@@ -151,7 +152,7 @@ def _short(task: TaskOnData, described: DataSettings, read: Read) -> Dataset:
             return 0
         return len(Chain(name=described.source, data=data, annotator=annotator).records("train"))
 
-    for longest in LIMITS:
+    for longest in (WRITING, *LIMITS) if isinstance(task, TextSettings) else LIMITS:
         if described.longest is None or longest < described.longest:
             data = read(replace(described, longest=longest), annotator.needs)
             if usable(data) >= SAMPLES:

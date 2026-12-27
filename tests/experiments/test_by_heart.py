@@ -9,7 +9,7 @@ import pytest
 from caspr.core.tokens import Token
 from caspr.data.records import Choice, Dataset, Label, Origin, Record, Segment, Text
 from caspr.data.splits import Split, SplitPlan
-from caspr.experiments.by_heart import SAMPLES, Check, NothingToAskError, checks, do, main
+from caspr.experiments.by_heart import SAMPLES, WRITING, Check, NothingToAskError, checks, do, main
 from caspr.experiments.settings import DataSettings, FewWordSettings, OnData, RunSettings, TextSettings, read_experiment
 from caspr.experiments.train import Read
 
@@ -144,7 +144,9 @@ def test_a_text_that_is_written_is_one_sample(tiny: RunSettings) -> None:
     ]
     made = check(tiny)
     settings = replace(tiny, tasks=replace(tiny.tasks, named={made.task: written}))
-    assert do(replace(made, settings=settings), read=given(records)).samples == SAMPLES
+    asked: list[int | None] = []
+    assert do(replace(made, settings=settings), read=given(records, asked=asked)).samples == SAMPLES
+    assert asked == [WRITING]
 
 
 @pytest.mark.spec("BY_HEART-7")

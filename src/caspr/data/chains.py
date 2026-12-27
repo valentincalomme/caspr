@@ -31,11 +31,11 @@ class Chain:
     def spaces(self) -> Spaces:
         """The values that the data has, for tasks that don't list their candidates.
 
-        For a text that has to be written, those are the characters of the input and of all texts like it.
+        For a text that has to be written, those are the characters of all texts like it, and not those of the input.
         """
         tasks = self.annotator.tasks
         written = {one for task in tasks for one in self.data.written(task.concept, task.expects)}
-        characters = tuple(sorted({*self.data.characters, *written}))
+        characters = tuple(sorted(written)) or self.data.characters
         return {task.concept: self.data.values(task.concept) for task in tasks} | {"character": characters}
 
     def records(self, split: Split) -> list[Record]:

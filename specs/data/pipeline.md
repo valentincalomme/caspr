@@ -24,7 +24,7 @@ The way from a file or a feed to examples, in steps that can be exchanged: a sou
 
 **Chain**
 - **PIPELINE-7** A label that a task needs and the adapter doesn't provide is an error before anything is read.
-- **PIPELINE-8** Chains on the same dataset share its splits, and know its values, which are the candidates of a task that lists none. So another language is one more adapter, without a change to a task.
+- **PIPELINE-8** Chains on the same dataset share its splits, and know its values, which are the candidates of a task that lists none. So another language is one more adapter, without a change to a task. A text that has to be written is compared with the characters of texts like it, such as all translations into French.
 
 ## Not included
 - A database or a web feed as a source. They fit the same protocol, and come when an experiment needs one.

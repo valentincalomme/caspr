@@ -249,4 +249,4 @@ def test_a_text_is_written_with_the_characters_of_texts_like_it() -> None:
     ]
     data = divide(records, PLAN)
     writing = Task(concept="translation", answer=Text, expects=french)
-    assert Chain(name="a", data=data, annotator=Annotator(tasks=(writing,))).spaces["character"] == ("x", "é")
+    assert Chain(name="a", data=data, annotator=Annotator(tasks=(writing,))).spaces["character"] == ("é",)
