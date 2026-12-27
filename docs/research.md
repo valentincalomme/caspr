@@ -237,6 +237,8 @@ Numbered and related solve all three made-up tasks, and running on fails one of 
 - **Random works inside attention:** random angles in place of the number solved all three tasks. A random vector added to the tokens did not.
 - **Random says nothing about order.** For sentences of a story or turns of a conversation, order matters.
 
+How each of them works, with numbers, is a draft in the write-up Doc, 3.3.2, for Valentin to review.
+
 In all three, a task on the whole input has no segment, and goes from 0 to the total length. The paper (3.3.2) still describes running on, and changes once this is chosen.
 
 **Revisit:** Heo et al. let each head learn its own mix of the two axes. That was usually, not always, a little better, for about 0.01% extra parameters. In our case a mix of start and end can express the middle or the length.
@@ -250,6 +252,18 @@ Paper: 3.3.4 and 3.4.
 - Cross-attention gives one projected vector, and the nearest label, character or position wins. Classification, tagging, segmentation, generation and extraction differ only in where the task is placed, the task token and the comparison set.
 - **Features have their own size (Valentin, 26 December).** Tokens are embedded and merged at the size of the features. One dense layer, which is always there, takes them to the size of the model. The projection goes back to the size of the features, and is compared with the targets there. So embeddings can be compared without the model, features that were learned earlier can be used in a new model, and a new value can start from averaged projections. See `docs/implementation.md`, 8.13.
 - **Tasks about two separate places,** such as whether "she" is "Anna", are future work. In generation, tasks are placed where the next characters will come (used in 8.17).
+
+**Local attention (Parked: Valentin's idea of 27 December, "may be out of scope for now").** A character attends to a window of characters around it, instead of to all of them. Two uses:
+- **Longer texts.** The work then grows with the length times the window, and not with the length squared. This only pays off with an implementation that skips the rest, and little on short texts.
+- **Several readings of one input.** Read it a few times with different windows, and combine the results as an ensemble. The passes cost as many times the work. How far they disagree could say how sure the model is. This is a hypothesis.
+
+What it touches here:
+- **Spans could stay global.** A word or a segment attends to everything it covers, so distant characters still inform each other through spans. Longformer (Beltagy et al., 2020) combines windows with a few such global tokens. Without declared spans that road is gone, so the comparison of RQ1 would mix two things: features and reach.
+- **Two texts.** A window that stays in its own segment never compares premise and hypothesis. Spans or some of the heads have to.
+- **Precedent:** Longformer predicts characters slightly better with windows that grow per layer (32 to 512) than with a fixed one (1.21 against 1.23 bits per character). MSWA (Xu et al., 2025) gives heads different windows. So windows are not new. Reading several times as an ensemble was not looked up.
+- **The seven characters need a source.** Paterson et al. (2014) report for English that letters are identified up to 8 or 9 characters to the right of the fixation and about 4 to the left, and that 14 to 15 to the right are used in total. So the window is not symmetric.
+
+These papers were looked at on 27 December through a tool that summarizes pages. Read them in full before citing.
 
 **Rejected:** mixing in the encoded vector of the place it is about. With rotary positions that vector no longer says where it is, and in the check mixing learned slower and failed a new task with a frozen encoder (8.2).
 
