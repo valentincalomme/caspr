@@ -60,7 +60,7 @@ def download(address: str) -> bytes:
 
 def fetch(source: SourceFile, folder: Path, *, get: Download = download) -> Path:
     """Return the path of the file in this folder, after downloading it if it isn't there."""
-    path = folder / f"{source.sha256[:12]}-{source.address.rpartition('/')[2]}"
+    path = folder / f"{source.sha256[:12]}-{source.address.rpartition('/')[2].partition('?')[0]}"
     content = path.read_bytes() if path.exists() else get(source.address)
     found = hashlib.sha256(content).hexdigest()
     if found != source.sha256:

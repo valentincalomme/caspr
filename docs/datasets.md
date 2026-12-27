@@ -6,7 +6,7 @@ Which data could give CASPr more tasks and languages. A list to choose from, for
 
 Languages: the core is en, nl, fr, de. The broad group is es, zh, ja, ar, hi. Finnish (fi) is held out.
 
-**What can be read now.** All datasets that Section 4 of the write-up names: SICK, XNLI, Breaking NLI (CC BY-SA 4.0), MASSIVE, HelpSteer2 and 3, DBRD, Tweet Sentiment Multilingual, MultiPICo, TextDetox, MultiNERD, Universal Dependencies, SQuAD-NL, XQuAD, UniMorph, WordNet, ConceptNet, Rosetta Code, and XL-WSD in three languages. Their files are in `data/manifest.toml`, and the choices in `specs/data/`.
+**What can be read now.** All datasets that Section 4 of the write-up names: SICK, XNLI, Breaking NLI (CC BY-SA 4.0), MASSIVE, HelpSteer2 and 3, DBRD, Tweet Sentiment Multilingual, MultiPICo, TextDetox, MultiNERD, Universal Dependencies, SQuAD-NL, XQuAD, UniMorph, WordNet, ConceptNet, Rosetta Code, and XL-WSD in seven languages. The licence of XL-WSD allows only non-commercial use, and copies may only be passed on to research institutions. Their files are in `data/manifest.toml`, and the choices in `specs/data/`.
 
 ## 1. Proposal: what to add first
 

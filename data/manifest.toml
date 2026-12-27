@@ -263,10 +263,10 @@ licence = "CC BY-SA 3.0"
 cite = "McCarthy et al. (2020)"
 
 [xl_wsd]
-address = "https://huggingface.co/datasets/deshanksuman/MWSD_XLWSD_SenseMapped/resolve/958fe63d1184f72f76ae497fe708d9e873fa9e3c/XLWSD_test.csv"
-version = "958fe63d, the files as they were on 27 December 2026. A copy by others of the test sets in German, French, Spanish and Italian"
-sha256 = "8e9df692581813486d5b233ecd2c9b490c0210d6ef0cd38586eda58a477e45d5"
-licence = "To be confirmed. The copy says Apache 2.0, and we could not read the page of the original"
+address = "https://drive.usercontent.google.com/download?id=19YTL-Uq95hjiFZfgwEpXRgcYGCR_PQY0&export=download&confirm=t"
+version = "The archive that the authors link to in SapienzaNLP/xl-wsd-code, as it was on 27 December 2026. 154 MB"
+sha256 = "f3559605a33de759325c4bdcea286162c193855bfdfd8a1292707d51c5c144cc"
+licence = "XL-WSD Non-Commercial License. Copies may only be passed on to research institutions"
 cite = "Pasini et al. (2021)"
 
 [rosetta_code]

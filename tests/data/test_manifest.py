@@ -3,6 +3,7 @@
 import hashlib
 import io
 import urllib.request
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,12 @@ def test_a_file_is_downloaded_once(tmp_path: Path) -> None:
     assert first == second
     assert first.read_bytes() == CONTENT
     assert asked == ["https://example.org/a/file.txt"]
+
+
+def test_questions_in_an_address_are_not_in_the_name_of_the_file(tmp_path: Path) -> None:
+    """Windows can't save a file with a question mark in its name."""
+    asked = replace(source(), address="https://example.org/a/download?id=1&confirm=t")
+    assert fetch(asked, tmp_path, get=lambda _: CONTENT).name.endswith("-download")
 
 
 def test_a_wrong_download_is_refused_and_not_kept(tmp_path: Path) -> None:

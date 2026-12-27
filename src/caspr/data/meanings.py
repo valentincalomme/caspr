@@ -3,28 +3,31 @@
 Spec: specs/data/meanings.md
 """
 
-from collections.abc import Iterator
+import zipfile
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from xml.etree import ElementTree as ET
 
-from caspr.data.adapters import Adapter, Corpus, Derive, Take, TakeSegment, UnusableError, written_in
+from caspr.data.adapters import Adapter, Corpus, Derive, Take, TakeSegment, written_in
 from caspr.data.manifest import Files
 from caspr.data.records import At, Choice, Language
-from caspr.data.sources import ListSource, Raw, table_source
+from caspr.data.sources import ListSource, Raw
 from caspr.data.wordnet import read_wordnet
 
-IN_SENTENCES: tuple[Language, ...] = ("fr", "de", "es")
+IN_SENTENCES: tuple[Language, ...] = ("en", "nl", "fr", "de", "es", "zh", "ja")
+UNSPACED: tuple[Language, ...] = ("zh", "ja")
 NOUNS: tuple[Language, ...] = ("en", "nl")
-MARK = "<WSD>"  # stands before and after the word that is asked about
 
 
 def word_senses(file: Files, *, language: Language) -> Corpus:
-    """Sentences with one word that is marked, and the concept in BabelNet that it stands for there."""
+    """Sentences in which some words have a meaning: the concept in BabelNet that they stand for there."""
     return Corpus(
         name="xl_wsd",
-        open=lambda: ListSource([line for line in _lines(file) if line["language"] == language]),
+        open=lambda: ListSource(list(_sentences(file("xl_wsd"), language))),
         adapter=Adapter(
-            segments=(TakeSegment(key="sentence", into="text"),),
-            labels=(Derive(into="meaning", function=_meaning), written_in(language)),
-            clean=lambda text: text.replace(MARK, ""),
+            segments=(TakeSegment(key="text", into="text"),),
+            labels=(Derive(into="meaning", function=_meanings), written_in(language)),
+            clean=lambda text: text,  # the places are already counted
         ),
     )
 
@@ -41,18 +44,36 @@ def noun_kinds(file: Files, *, language: Language) -> Corpus:
     )
 
 
-def _lines(file: Files) -> Iterator[Raw]:
-    source = table_source(file("xl_wsd"))
-    yield from (source[position] for position in range(len(source)))
+def _sentences(archive: Path, language: Language) -> Iterator[Raw]:
+    """Give every sentence with the places of the words that are asked about, and the concepts they stand for."""
+    with zipfile.ZipFile(archive) as opened:
+        for part in ("dev", "test"):
+            start = f"xl-wsd/evaluation_datasets/{part}-{language}/{part}-{language}"
+            lines = opened.read(f"{start}.gold.key.txt").decode("utf-8").splitlines()
+            concepts = {word: right for word, *right in map(str.split, lines)}
+            corpus = ET.fromstring(opened.read(f"{start}.data.xml"))  # noqa: S314, its checksum is known
+            for sentence in corpus.iter("sentence"):
+                yield _joined(sentence, concepts, between="" if language in UNSPACED else " ")
 
 
-def _meaning(raw: Raw) -> Iterator[tuple[Choice, At]]:
-    parts = str(raw["sentence"]).split(MARK)
-    if len(parts) != 3 or not parts[1]:  # noqa: PLR2004, before, in and after the marks
-        reason = "not one marked word"
-        raise UnusableError(reason)
-    before, word, _ = parts
-    yield Choice(str(raw["senseid"])), At(0, len(before), len(before) + len(word))
+def _joined(sentence: ET.Element, concepts: Mapping[str, list[str]], *, between: str) -> Raw:
+    """Make a text of the words. A name of several words is written with underscores."""
+    text = ""
+    asked: list[tuple[list[str], int, int]] = []
+    for word in sentence:
+        text += between if text else ""
+        start = len(text)
+        text += (word.text or "").replace("_", " ")
+        if word.tag == "instance":
+            asked.append((concepts[word.attrib["id"]], start, len(text)))
+    return {"text": text, "asked": asked}
+
+
+def _meanings(raw: Raw) -> Iterator[tuple[Choice, At]]:
+    asked = raw["asked"]
+    for concepts, start, end in asked if isinstance(asked, list) else ():
+        if len(concepts) == 1:
+            yield Choice(concepts[0]), At(0, start, end)
 
 
 def _nouns(file: Files, language: Language) -> list[Raw]:

@@ -241,17 +241,36 @@ def test_a_word_has_all_its_forms(tmp_path: Path) -> None:
     assert (place, answer.value) == (None, "Hunde")
 
 
-@pytest.mark.spec("MEANINGS-1")
-def test_the_meaning_of_one_word_in_a_sentence(tmp_path: Path) -> None:
-    """The other sentence is in another language, and the last one has no mark."""
-    path = tmp_path / "senses.csv"
-    rows = ["Die <WSD>Bank<WSD> ist rot,bn:1n,de", "La <WSD>banque<WSD>,bn:2n,fr", "Die Bank,bn:1n,de"]
-    path.write_text("\n".join(["sentence,senseid,language", *rows]), encoding="utf-8")
-    corpus = word_senses(lambda _: path, language="de")
-    [record] = read(corpus)
-    assert record.segments[0].text == "Die Bank ist rot"
-    assert stretches(record, "meaning") == [("Bank", "bn:1n")]
-    assert reasons(corpus) == ["not one marked word"]
+def senses(path: Path, language: str, words: str, concepts: str) -> Files:
+    """Save an archive with one sentence in the test set, and an empty dev set."""
+    with zipfile.ZipFile(path, "w") as archive:
+        for part, sentence, lines in (("dev", "", ""), ("test", f"<sentence>{words}</sentence>", concepts)):
+            start = f"xl-wsd/evaluation_datasets/{part}-{language}/{part}-{language}"
+            archive.writestr(f"{start}.data.xml", f"<corpus><text>{sentence}</text></corpus>")
+            archive.writestr(f"{start}.gold.key.txt", lines)
+    return lambda _: path
+
+
+@pytest.mark.spec("MEANINGS-3", "MEANINGS-4")
+def test_the_meanings_of_words_in_a_sentence(tmp_path: Path) -> None:
+    """A name of two words is one of them. The verb has two right concepts, so it isn't asked about."""
+    words = (
+        '<instance id="a">New_York</instance><wf>is</wf><wf>een</wf><instance id="b">stad</instance>'
+        '<instance id="c">zien</instance>'
+    )
+    file = senses(tmp_path / "senses.zip", "nl", words, "a bn:1n\nb bn:2n\nc bn:3v bn:4v\n")
+    [record] = read(word_senses(file, language="nl"))
+    assert record.segments[0].text == "New York is een stad zien"
+    assert stretches(record, "meaning") == [("New York", "bn:1n"), ("stad", "bn:2n")]
+
+
+@pytest.mark.spec("MEANINGS-3")
+def test_chinese_words_have_no_spaces_between_them(tmp_path: Path) -> None:
+    """The place still fits the word."""
+    file = senses(tmp_path / "senses.zip", "zh", '<wf>我</wf><instance id="a">学习</instance>', "a bn:1v")
+    [record] = read(word_senses(file, language="zh"))
+    assert record.segments[0].text == "我学习"
+    assert stretches(record, "meaning") == [("学习", "bn:1v")]
 
 
 @pytest.mark.spec("MEANINGS-2")

@@ -49,7 +49,7 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | How is a question about a paragraph answered? | Built: every word is asked whether it is a part of the answer. The other option is a place in the text as the answer. `specs/data/reading.md` | Question answering |
 | What is irony when people disagree? | Built: what most people say, and ties are dropped. The other option is to use the votes. `specs/data/opinions.md` | Irony |
 | Where do Dutch plurals come from? | UniMorph has no Dutch nouns, and Section 4.2.2 has "dagen" as its example. Options: Wiktionary or Universal Dependencies. `specs/data/inflection.md` | Inflection in Dutch |
-| Do we want XL-WSD in Dutch? | The original is on Google Drive, which the cloud environment can't reach. Only a copy without Dutch is read. `specs/data/meanings.md` | Guessing meanings in Dutch |
+| What to do with words for which XL-WSD gives several right meanings? | They are left out now, 501 of 2,303 in Spanish. Or count each of them as right. `specs/data/meanings.md` | Guessing meanings |
 | Which tasks are asked together in one example? | The library can, the settings give every task its own. `specs/data/tasks.md` | Attention between tasks, S5 |
 | How long may a text of HelpSteer be? | In practice we focus on shorter ones (Valentin, 27 December). Built as a setting, now 1,000 characters per text, which leaves 1,323 scored pairs and 2,441 comparisons. `specs/data/helpsteer.md` | How much there is to train on, and how long a run takes |
 | Which research question does judging the output of language models answer? | It is the third core experiment, with HelpSteer. Proposal: RQ2 and RQ3. `docs/experiments.md`, section 4 | Its protocol |

@@ -10,7 +10,7 @@ uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only xnl
 
 ## Learned by heart
 
-Of 247 checks, 241 were learned: a score of 100% with no loss left. The other six are below. "Steps" is how many it took, from the quickest language to the slowest.
+Of 251 checks, 245 were learned: a score of 100% with no loss left. The other six are below. "Steps" is how many it took, from the quickest language to the slowest.
 
 | Dataset | Task | Languages | Steps |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Of 247 checks, 241 were learned: a score of 100% with no loss left. The other si
 | Word pairs | `same_kind` |  | 504 |
 | Word pairs | `few_same_kind` |  | 1112 |
 | Word pairs | `is_a` |  | 664 |
-| XL-WSD | `meaning` | fr, de, es | 424 to 432 |
+| XL-WSD | `meaning` | en, nl, fr, de, es, zh, ja | 360 to 744 |
 | WordNet | `kind_of_thing` | en, nl | 400 to 440 |
 | UniMorph | `plural` | en, de | 7216 to 12257 |
 | UniMorph | `past_participle` | en, nl, fr, de | 3575 to 11858 |
@@ -71,7 +71,6 @@ The self-supervised tasks were done on the requests of MASSIVE:
 | The made-up word pairs for translation | 24 samples, all learned. There are no more |
 | Plurals in Dutch and French (UniMorph) | The files have no nouns in these languages |
 | English into English, Dutch into Dutch | Nothing to ask |
-| Meanings in Dutch (XL-WSD) | The original is on Google Drive, which the cloud environment can't reach. The copy that is read has no Dutch |
 | The order of segments | No dataset here has texts in a fixed order |
 
 ## What the check found

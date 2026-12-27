@@ -631,7 +631,7 @@ metric = "accuracy"
 **Checked on made-up data:** one model learned thirteen tasks together, the removed one included (design check 8.22), and the library can produce text (8.21).
 
 **Not built yet**
-- **More sources.** Every dataset that Section 4 names can be read, see `docs/by-heart.md`. XL-WSD only in German, French and Spanish.
+- **More sources.** Every dataset that Section 4 names can be read, see `docs/by-heart.md`.
 - **A place in the text as an answer.** Questions about a paragraph are asked of every word instead (`specs/data/reading.md`).
 - **Candidates that differ per record,** such as only the meanings that this word can have (`specs/data/meanings.md`).
 
