@@ -441,7 +441,7 @@ Written last. Three outcomes are worth preparing for:
 - Correcting attention after deployment.
 - Producing whole documents, and faster ways to produce long texts.
 - Music and other structured input. Code is in the thesis (Settled, 27 December), see `docs/experiments.md`, section 4.
-- A loss on attention: teach a task which words to look at (idea of Valentin, 27 December). `docs/experiments.md`, section 4.
+- A loss on attention: teach a task which words to look at (idea of Valentin, future work Settled 27 December, unproven). `docs/experiments.md`, section 4.
 - Richer features, such as phonetics across scripts.
 - Tasks about two separate places in a text, such as whether "she" is "Anna".
 - Tiered orderings of answers.

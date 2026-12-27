@@ -220,7 +220,7 @@ Valentin's idea: a parser knows exactly what every part of a program is, and spa
 - **Watch out:** with six common languages, guessing is nearly solved: a pretrained model reports over 99.9% ([CodeBERTa](https://huggingface.co/huggingface/codeberta-language-id)). Short pieces and languages that look alike make it harder.
 - **Later:** finding faulty functions in C (Devign, 21,000 for training), but its functions may be long.
 
-### A loss on attention (idea of Valentin, 27 December 2026, probably future work)
+### A loss on attention (idea of Valentin; future work and an unproven claim, Settled 27 December 2026)
 For some tasks we know which words decide the answer, such as "terrible" for the sentiment of "the food was terrible". The model can be taught to look there.
 - **Where it fits:** a task reads the encoded text through its own attention, in the reader. So the loss is placed there, per task. Characters 13 to 21 should get most of the attention of `task:sentiment`. If the word has a bare token, that token can be the place to look.
 - **What earlier work found:** it helps most with little data. See `literature/reading-notes.md`, section 2, "Teaching a model where to look".
