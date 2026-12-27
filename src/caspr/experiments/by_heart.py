@@ -123,8 +123,8 @@ def _small(task: TaskOnData, data: Dataset) -> TaskOnData:
     """Use few records, and tell the model the language if it is known."""
     known = (*task.known, "language") if "language" in data.concepts else task.known
     chain = Chain(name=task.data, data=data, annotator=build_annotator(task))
-    # More than needed, because some may turn out to give no example
-    most = SAMPLES if isinstance(task, TextSettings) else 8 * SAMPLES
+    # Many more than needed, because some may give no example. Few Chinese texts have a space that can be missing
+    most = SAMPLES if isinstance(task, TextSettings) else 64 * SAMPLES
     train, dev, test = (min(most, len(chain.records(split))) for split in ("train", "dev", "test"))
     return replace(
         task, known=tuple(dict.fromkeys(known)), train_records=train, dev_records=dev or "all", test_records=test
