@@ -156,6 +156,7 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 
 ## Background, not cited
 - Gerstgrasser et al. (2024), Is Model Collapse Inevitable?, [2404.01413](https://arxiv.org/abs/2404.01413). Collapse is avoided when real data is kept. A counterpoint to Shumailov et al.
+- Zhong et al. (2019), [1908.06870](https://arxiv.org/abs/1908.06870), Stacey et al. (2022), [2104.08142](https://arxiv.org/abs/2104.08142), Carton et al. (2022), [2112.00071](https://arxiv.org/abs/2112.00071), and Mathew et al. (2021), [2012.10289](https://arxiv.org/abs/2012.10289): teaching a model which words to look at. Cite them if the loss on attention gets into the paper.
 
 ## To add
 - Relative positions in attention: Shaw et al. (2018), [N18-2074](https://aclanthology.org/N18-2074). Characters and words in one sequence with positions for both: FLAT, Li et al. (2020), [2020.acl-main.611](https://aclanthology.org/2020.acl-main.611). Abstracts only, read before citing in Section 3.

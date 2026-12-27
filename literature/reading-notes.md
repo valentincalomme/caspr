@@ -709,6 +709,13 @@ Ten papers, read with the reading tool, some from stored copies.
 - **License:** non-commercial, according to its website.
 - **For CASPr:** declaring only the most common meaning of a word would often be wrong in Dutch. The Dutch test sentences come from the resource that we take meanings from, so hide those features.
 
+### Teaching a model where to look (for the idea of a loss on attention, not cited yet)
+- **Stacey et al. (2022), [2104.08142](https://arxiv.org/abs/2104.08142):** BERT on inference, with the words that people marked in e-SNLI. The attention of the last layer is pushed to those words with a squared error. SNLI 89.77 to 90.17, SNLI-hard 79.36 to 80.15, MultiNLI +0.8 to +0.9, ANLI -0.4. All with the full 550,000 pairs. Shuffled words made it worse than nothing, so the content matters. Three of the twelve heads were better than all.
+- **Zhong et al. (2019), [1908.06870](https://arxiv.org/abs/1908.06870):** sentiment between two entities, small data (hundreds of examples per label). +5 to +8 points. Better than an extra task that predicts the words. 50 to 100 marked examples already give much of the gain. On one of the two datasets the attention looked right to people, but did not show what the answer depended on.
+- **Carton et al. (2022), [2112.00071](https://arxiv.org/abs/2112.00071):** learning from marked words, with a mask on the text and not attention. +3 on MultiRC, +1 on FEVER, +0.4 on e-SNLI (not significant). Missing an important word is worse than marking one too many.
+- **Mathew et al. (2021), HateXplain, [2012.10289](https://arxiv.org/abs/2012.10289):** 20,148 English posts with marked words. BERT 67.4 to 68.7 F1, a small recurrent model 57.5 to 62.9.
+- **For CASPr:** gains are large for small models and little data, and small for BERT with much data. That is our situation, but nobody tested it on characters or with a separate attention per task, as far as these papers show.
+
 ### What the endings of long papers added
 - **BabyLM (Warstadt et al.):** several submissions with built-in linguistic structure or ordered training saw little or no gain. Evidence against us, and now in 2.2.
 - **PIXEL (Rust et al.):** less sample-efficient than subword models, by the authors' own account.

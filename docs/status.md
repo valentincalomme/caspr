@@ -58,8 +58,9 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
 | Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
-| Which meanings does a word in a sentence get? | Proposal: all possible ones, weighted by how common they are, against only the most common one, and against only words with one meaning. Nothing if the language is unknown. `docs/experiments.md`, section 4 | Experiment A, issue 25 |
-| Does code become part of the thesis? | Valentin would like it (27 December). Proposal: guessing the programming language on Rosetta Code first, then parts of a program from a parser. It was future work in `docs/research.md` | Section 4 |
+| When is the meaning of a word certain? | Settled: no meaning if we are not sure, a bare token at most. Proposal: certain means that the language is known and the resource lists one meaning, or that the data was made from the resource. This leaves few features on running text. `docs/experiments.md`, section 4 | Experiment A, issue 25 |
+| Which tasks and data for code? | Code is in the thesis, to show breadth (Settled, 27 December). Proposal: the programming language on Rosetta Code first, then parts of a program from a parser. `docs/experiments.md`, section 4 | Section 4 |
+| Is a loss on attention future work, or a small test? | Valentin: "might be future work". Written down as future work. `docs/experiments.md`, section 4 | Section 7 |
 | What is declared about intents? | Nothing yet, so experiment A on intents would mostly test the features of characters. Option: the subject and the action of an intent, such as alarm and set | Experiment A |
 | How many examples are "little data"? | Proposal: 100, 400, 1,500 and all | Experiments A and B |
 | Which pretrained encoder is the baseline, and which score for translation? | Not chosen. The encoder should know the four core languages | Experiments A and C, generation |

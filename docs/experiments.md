@@ -204,16 +204,30 @@ On the trained model from C, including its new language or task. No weights chan
 Valentin's point: knowledge about words is not always possible. The language may be unknown, the same letters can mean something else in another language, and one word can have several meanings.
 - **How it is declared:** a token that covers the word, with its concept as a feature: `segment:word` means `concept:cat`. That a cat is an animal is a feature of the concept, one level further. The model can represent this today. Finding the words and looking them up is issue 25, and not built.
 - **How often it goes wrong, counted on 27 December.** In the wordnets, English and Dutch have 5,345 nouns that are spelled the same, and 799 of those share no meaning, such as "room" and "brand". In the sentences of SICK, about 80% of the English words that can be a noun have several meanings as a noun, and 68% of the Dutch ones. That is a rough upper limit: a word such as "playing" is counted as a noun too. In a Dutch test, always taking the most common meaning is right in 45% of cases (Pasini et al., 2021).
-- **Rule (proposal):** unknown language, no word features. Otherwise compare three versions: only the most common meaning, all meanings with weights, and only words with one meaning. Leave meanings out at random in training.
+- **Rule (Settled, Valentin, 27 December):** if we are not sure of a meaning, we don't declare it. The word can still get a bare `segment:word`, which marks where it is and gives attention one place to collect the word in. Not chosen: all possible meanings with weights, or always the most common one.
+- **When is a meaning certain? (proposal)** The language is known and the resource lists one meaning, or the data was made from the resource, as with templates and word pairs.
+- **What the rule costs.** In the sentences of SICK, 20% of the English words that can be a noun have one meaning, and 32% of the Dutch ones. "Dog" has seven, so in running text it gets a bare token. About 40% of the sentences get no meaning at all. So in experiment A the features of words can do little on SICK, and knowledge about words has to come from the grounding tasks.
+- **Do bare tokens help?** They made no difference on made-up texts (design check 8.16), which were short, with 60 words. Experiment A gets one extra version: with and without them, on real text.
 - **Meaning as a task (idea of Valentin):** guess the meaning of a word in a sentence. Data: XL-WSD for the concept, WiC-NL and XL-WiC for "the same meaning in two sentences?". With a single word, declaring another language should change the answer: "meer" is a lake in Dutch and a sea in German. That also suits experiment D.
 
 ### Code (Valentin, 27 December 2026)
+**Part of the thesis (Settled, Valentin, 27 December):** it shows that CASPr can handle any shape of task, and the breadth of what it learns. The data and the tasks below are proposals.
+
 Valentin's idea: a parser knows exactly what every part of a program is, and spans can say so.
 - **Data (proposal):** [Rosetta Code](https://huggingface.co/datasets/christopher/rosetta-code), GFDL. Downloaded and counted: 79,013 programs, 1,182 problems, 1,006 names of languages, of which 53 have at least 500 programs. 41,290 programs have at most 500 characters. The programs were not checked for errors, and 121 are empty.
 - **Tasks:** which programming language, do two programs solve the same problem, and what is this part (a loop, a comment, the name of a function). The labels of the last one come from a parser.
 - **Parser:** [tree-sitter-language-pack](https://pypi.org/project/tree-sitter-language-pack), MIT, 426 languages according to its page. Not tried. It needs to know the language, so its features give the answer away when the language is asked.
 - **Watch out:** with six common languages, guessing is nearly solved: a pretrained model reports over 99.9% ([CodeBERTa](https://huggingface.co/huggingface/codeberta-language-id)). Short pieces and languages that look alike make it harder.
 - **Later:** finding faulty functions in C (Devign, 21,000 for training), but its functions may be long.
+
+### A loss on attention (idea of Valentin, 27 December 2026, probably future work)
+For some tasks we know which words decide the answer, such as "terrible" for the sentiment of "the food was terrible". The model can be taught to look there.
+- **Where it fits:** a task reads the encoded text through its own attention, in the reader. So the loss is placed there, per task. Characters 13 to 21 should get most of the attention of `task:sentiment`. If the word has a bare token, that token can be the place to look.
+- **What earlier work found:** it helps most with little data. See `literature/reading-notes.md`, section 2, "Teaching a model where to look".
+- **The alternative without a new mechanism:** ask it as a task. A task on every word: "does this decide the sentiment?" That is the same data, and works today. In Zhong et al. (2019), the loss on attention did better than such an extra task.
+- **Data:** e-SNLI (inference, words marked by people), HateXplain (20,148 English posts), and the sentiment data of SemEval-2022 task 10 (Norwegian, Basque, Catalan, Spanish, English), with the place of the expression in characters. Licenses not checked.
+- **Smallest test:** one task with little data, three versions: nothing, the extra task, the loss. Also shuffled words as a control, because any extra loss could help a little.
+- **Watch out:** after the encoder, the vector of a character also holds what surrounds it. Looking at the right place does not prove that the answer came from there.
 
 ### Learning 32 examples by heart (Settled, Valentin, 27 December 2026)
 Before an experiment uses a dataset, a model learns 32 of its examples by heart, for every combination of task, dataset and language. It shows that the data loads, examples are made, features are added, and the loss reaches zero.
