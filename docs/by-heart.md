@@ -92,7 +92,7 @@ The self-supervised tasks were done on the requests of MASSIVE:
 - **Words in Hindi and Arabic** were cut into pieces at their vowel signs. That is repaired.
 - **Programs in Python** could mostly not be parsed, because the website puts a special space in empty lines. With normal spaces, 792 of 1,139 can.
 - **Answers of XQuAD** stand one character off in 149 cases, 100 of them in Chinese. They are looked up nearby.
-- **French verbs took the longest**, because 186 to 192 forms were learned there instead of 32. The check takes whole verbs, and some French ones have only one form in the file, so it took more of them.
+- **French verbs took the longest**, because 186 to 192 forms were learned there instead of 32. The check takes whole verbs, and some French ones have only a few of the forms, or one, so it took more of them.
 
 ## What it doesn't check
 
