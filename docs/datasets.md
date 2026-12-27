@@ -93,9 +93,11 @@ Each one adds a kind of answer or a language that the others lack. The words Cho
 
 **Left out:** [FLORES+](https://huggingface.co/datasets/openlanguagedata/flores_plus), because it asks not to be used for training. [MultiGEC](https://spraakbanken.gu.se/en/compsla/multigec-dataset) (correcting language learners), because it has whole essays, and no Dutch or French.
 
-## 3. Word tasks, made by us
+## 3. Grounding tasks, made by us
 
-Valentin's idea (27 December): learn words the way a language learner does, from lists. What kind of thing is it, what is the plural, how is a verb conjugated, which gender or case is it. These tasks have short texts and are cheap. They can feed RQ2: do they reduce the data that harder tasks need?
+### Knowledge of language
+
+**Knowledge of language.** Valentin's idea (27 December): learn words the way a language learner does, from lists. What kind of thing is it, what is the plural, how is a verb conjugated, which gender or case is it. These tasks have short texts and are cheap. They can feed RQ2: do they reduce the data that harder tasks need?
 
 | Task | Example | Kind of answer | Data | Languages |
 |---|---|---|---|---|
@@ -142,6 +144,24 @@ So WordNet suits large kinds, such as animals. For small ones (colours, seasons,
 3. **A word alone can have several right answers.** "Orange" is a fruit and a colour. In German, "Frauen" fits every case, and "See" has two genders. Options: leave such words out. Ask within a sentence, with Universal Dependencies. Or allow several right answers, which a label can't say today.
 4. **Features can give the answer away.** If "apple" has the feature that it is a fruit, the task is only copying. `given_away_by` in Valentin's document covers this, if we fill it in for every word task.
 5. **All forms of a word belong in one split.** Otherwise "liep" in training gives away "liepen" in test. This only matters for the forms that are tested.
+
+### Knowledge grounding
+
+Valentin (27 December): next to knowledge about language, knowledge about the world. Countries, cities, animals, plants, foods, first names, addresses. Same idea: injected, and measured by whether the model keeps it.
+
+| What | Example | Kind of answer | Source | Licence |
+|---|---|---|---|---|
+| Countries, capitals, continents, languages spoken | "Gent" is a city in "België" | Choice, and At between two texts | [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), names in every language from CLDR | CC0, and Unicode |
+| Cities, with country and size | "Tampere" is in Finland | Choice | [GeoNames](http://www.geonames.org/export/), names in many languages | CC BY |
+| Animals, plants, foods | "spinazie" is a vegetable | Choice | WordNet (section 3), Wikidata for other languages | WordNet licence, CC BY-SA 4.0, CC0 |
+| First names, last names | "Sanne" is a first name, female | Choice | [Faker](https://github.com/joke2k/faker), lists per country | MIT |
+| Addresses, phone numbers, dates | "Kerkstraat 12, 9000 Gent" is an address | Choice, on stretches | Faker, generated with a seed. Slots of MASSIVE | MIT, CC BY 4.0 |
+
+- **Faker** (40.83.0, checked today) has names and addresses for nl_NL, nl_BE, fr_FR, de_DE, en_US, es_ES, fi_FI, ja_JP, zh_CN and hi_IN, and Arabic for several countries. For nl_NL: 502 first names, 1,130 last names and 2,424 places. Its streets are made up, such as "Gerritsingel 7, 1317 YB". With a seed it gives the same output, within one version. It also fits experiment E: realistic replacements for redacted text.
+- **Left out:** the [name dataset](https://github.com/philipperemy/name-dataset) (730,000 first names, 105 countries), because it comes from a leak of Facebook users' data.
+- **Facts are features too.** "Gent is in België" can be a label to learn, or a feature of the token `city:gent`. Section 3, question 4 applies: a task can't have its answer as a feature.
+- **Some facts change,** such as populations and capitals. Take one dated download, as for every source.
+- **Open:** whether knowledge tasks are on words only ("Gent" is a city) or also in sentences, with an entity task that finds "Gent" in "Anna houdt van Gent". The second links them to named entities.
 
 ## 4. What to decide or watch
 
