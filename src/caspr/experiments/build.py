@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from itertools import product
 from pathlib import Path
 
 import torch
@@ -92,8 +93,9 @@ def build_annotator(settings: TaskOnData) -> Annotator:
             )
             return Annotator(tasks=(task,), known=known)
         case TextSettings():
-            task = Task(concept=settings.concept, answer=Text, expects=frozenset(map(Token, settings.expects)))
-            return Annotator(tasks=(task,), known=known)
+            wanted = (frozenset(map(Token, (*settings.expects, *one))) for one in product(*settings.combine))
+            tasks = tuple(Task(concept=settings.concept, answer=Text, expects=expects) for expects in wanted)
+            return Annotator(tasks=tasks, known=known)
         case _:
             task, prepare = _self_supervised(settings)
             return Annotator(tasks=(task,), known=known, prepare=prepare)

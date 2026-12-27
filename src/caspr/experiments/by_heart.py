@@ -14,12 +14,14 @@ import random
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from math import ceil
 from pathlib import Path
 from typing import override
 
-from caspr.core.requests import Example, Input, PlacedToken
+from caspr.core.requests import Example, Input, PlacedToken, Ranked
 from caspr.data.chains import Chain
 from caspr.data.records import Dataset
+from caspr.data.tasks import END
 from caspr.experiments.build import build_annotator
 from caspr.experiments.settings import (
     DataSettings,
@@ -64,7 +66,7 @@ class Result:
     @property
     def learned(self) -> bool:
         """Whether the samples are known by heart. With one answer, there was nothing to learn."""
-        return self.samples == SAMPLES and self.answers > 1 and not self.left
+        return self.samples >= SAMPLES and self.answers > 1 and not self.left
 
     @override
     def __str__(self) -> str:
@@ -112,13 +114,18 @@ def do(check: Check, *, read: Read = load) -> Result:
     trained = train({check.task: made}, settings, look=lambda *_: None)
     return Result(
         name=check.name,
-        samples=task.train_records if isinstance(task, TextSettings) and task.train_records != "all" else len(examples),
+        samples=_texts(examples) if isinstance(task, TextSettings) else len(examples),
         answers=len({str(target.right) for example in examples for target in example.targets}),
         features=len({feature for example in examples for token in example.tokens() for feature in token.features}),
         score=trained.score(made, "train"),
         steps=trained.outcome.progress.steps,
         left=trained.outcome.progress.loss_left,
     )
+
+
+def _texts(examples: Sequence[Example]) -> int:
+    """Count the texts that are written. Each has one last character."""
+    return sum(target.right == Ranked(answer=END) for example in examples for target in example.targets)
 
 
 def _small(task: TaskOnData, data: Dataset) -> TaskOnData:
@@ -128,7 +135,11 @@ def _small(task: TaskOnData, data: Dataset) -> TaskOnData:
     known = (*task.known, "language") if told else task.known
     chain = Chain(name=task.data, data=data, annotator=annotator)
     # Many more than needed, because some may give no example. Few Chinese texts have a space that can be missing
-    most = SAMPLES if isinstance(task, TextSettings) else 64 * SAMPLES
+    most = 64 * SAMPLES
+    if isinstance(task, TextSettings):  # which can ask for several texts about one record
+        most = ceil(
+            SAMPLES / min(sum(len(one.places(record)) for one in annotator.tasks) for record in chain.records("train"))
+        )
     train, dev, test = (min(most, len(chain.records(split))) for split in ("train", "dev", "test"))
     return replace(
         task, known=tuple(dict.fromkeys(known)), train_records=train, dev_records=dev or "all", test_records=test

@@ -10,8 +10,8 @@ from caspr.core.tokens import Token
 from caspr.data.tasks import YES
 from caspr.data.wordnet import Meaning, Wordnet
 from caspr.experiments import build as module
-from caspr.experiments.build import build_features, build_word_pairs
-from caspr.experiments.settings import FeatureSettings, FileSettings, RealWordSettings
+from caspr.experiments.build import build_annotator, build_features, build_word_pairs
+from caspr.experiments.settings import FeatureSettings, FileSettings, RealWordSettings, TextSettings
 
 TOP = {"living": ("whole",), "whole": ("object",), "object": ("physical",), "physical": ("entity",)}
 NOUNS = [f"noun{letter}" for letter in "abcdefghijklmnopqrstuvwxyz"]
@@ -117,3 +117,22 @@ def test_only_the_files_that_ask_for_it_are_shuffled(tiny_features: FeatureSetti
 
     assert told(shuffled=False) == ["symbol:letter", "color:red"]
     assert told(shuffled=True) == ["symbol:letter", "color:yellow"]
+
+
+@pytest.mark.spec("CONFIG-22")
+def test_a_form_is_asked_for_every_combination() -> None:
+    """Two tenses and two persons are four texts."""
+    settings = TextSettings(
+        kind="text",
+        data="words",
+        concept="form",
+        metric="accuracy",
+        expects=("word_class:verb",),
+        combine=(("tense:present", "tense:past"), ("person:first", "person:third")),
+    )
+    asked = {frozenset(map(str, task.expects)) for task in build_annotator(settings).tasks}
+    assert asked == {
+        frozenset({"word_class:verb", tense, person})
+        for tense in ("tense:present", "tense:past")
+        for person in ("person:first", "person:third")
+    }

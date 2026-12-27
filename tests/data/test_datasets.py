@@ -13,7 +13,7 @@ from caspr.core.tokens import Token
 from caspr.data.adapters import Corpus
 from caspr.data.entities import multinerd
 from caspr.data.inference import TRANSLATED, breaking_nli, xnli
-from caspr.data.inflection import inflection, treebank_nouns
+from caspr.data.inflection import inflection, noun_genders, treebank_nouns
 from caspr.data.manifest import Files
 from caspr.data.meanings import noun_kinds, word_senses
 from caspr.data.opinions import dbrd, multipico, toxicity, tweets
@@ -161,18 +161,18 @@ def test_entities_of_several_words(tmp_path: Path) -> None:
 SENTENCES = """# newpar
 # sent_id = one
 # text = Il va au bar.
-1\tIl\til\tPRON\t_
-2\tva\taller\tVERB\t_
-3-4\tau\t_\t_\t_
-3\tà\tà\tADP\t_
-4\tle\tle\tDET\t_
-5\tbar\tbar\tNOUN\tSpaceAfter=No
-5.1\test\têtre\tAUX\t_
-6\t.\t.\tPUNCT\t_
+1\tIl\til\tPRON\t_\t_
+2\tva\taller\tVERB\t_\t_
+3-4\tau\t_\t_\t_\t_
+3\tà\tà\tADP\t_\t_
+4\tle\tle\tDET\t_\t_
+5\tbar\tbar\tNOUN\tSpaceAfter=No\t_
+5.1\test\têtre\tAUX\t_\t_
+6\t.\t.\tPUNCT\t_\t_
 
 # sent_id = two
 # text = Oui
-1\tNon\tnon\tINTJ\t_
+1\tNon\tnon\tINTJ\t_\t_
 
 """
 
@@ -192,6 +192,29 @@ def test_the_class_of_every_word(tmp_path: Path) -> None:
     classes = [("Il", "pronoun"), ("va", "verb"), ("bar", "noun"), (".", "punctuation")]
     assert stretches(record, "word_class") == classes
     assert reasons(corpus) == ["words of another text"]
+
+
+CASES = """# sent_id = one
+# text = Der Hund wartet dort.
+1\tDer\tder\tDET\tART\tCase=Nom|Gender=Masc
+2\tHund\tHund\tNOUN\tNN\tCase=Nom|Gender=Masc
+3\twartet\twarten\tVERB\tVVFIN\tCase=Gen
+4\tdort\tdort\tPRON\tX\tCase=Acc,Dat
+5\t.\t.\tPUNCT\t$.\t_
+"""
+
+
+@pytest.mark.spec("TREEBANKS-4")
+def test_the_case_of_words_in_a_sentence(tmp_path: Path) -> None:
+    """Not that of a verb, which some treebanks have too, and not one that is open."""
+
+    def file(name: str) -> Path:
+        path = tmp_path / name.rpartition("/")[2]
+        path.write_text(CASES if "dev" in name else "", encoding="utf-8")
+        return path
+
+    [record] = read(treebank(file, language="de"))
+    assert stretches(record, "case") == [("Der", "nominative"), ("Hund", "nominative")]
 
 
 def question(name: str, answer: str | None, start: int = 0) -> dict[str, object]:
@@ -241,6 +264,45 @@ def test_a_word_has_all_its_forms(tmp_path: Path) -> None:
     assert (place, answer.value) == (None, "Hunde")
 
 
+def conjugated(folder: Path, language: str, *lines: str) -> dict[str, set[str]]:
+    """The properties of every form of one verb, without what they all have."""
+    path = folder / language
+    path.write_text("\n".join(f"x\t{line}" for line in lines), encoding="utf-8")
+    [record] = read(inflection(lambda _: path, language="en"))
+    found: dict[str, set[str]] = {}
+    for label in record.about("form"):
+        assert isinstance(label.answer, Text)
+        said = sorted(str(token).partition(":")[2] for token in label.answer.properties)
+        found.setdefault(label.answer.value, set()).add(" ".join(one for one in said if one != "verb"))
+    return found
+
+
+@pytest.mark.spec("INFLECTION-6", "INFLECTION-7")
+def test_a_form_of_a_verb_for_each_person(tmp_path: Path) -> None:
+    """In English, only one form names a person. In Dutch, the plural is for all three."""
+    english = conjugated(tmp_path, "en", "walks\tV;PRS;3;SG", "walked\tV;PST", "walked\tV;V.PTCP;PST")
+    persons = [f"{person} indicative" for person in ("first", "second", "third")]
+    past = {f"{said} {number} past" for said in persons for number in ("singular", "plural")}
+    assert english == {
+        "walks": {"indicative present singular third"},
+        "walked": {" ".join(sorted(one.split())) for one in past} | {"participle past"},
+    }
+    dutch = conjugated(tmp_path, "nl", "lopen\tV;IND;PRS;PL", "lope\tV;SBJV;PRS;3;SG")
+    assert dutch["lopen"] == {" ".join(sorted(f"{said} plural present".split())) for said in persons}
+    assert dutch["lope"] == {"present singular subjunctive third"}
+
+
+@pytest.mark.spec("INFLECTION-8")
+def test_french_has_two_past_tenses(tmp_path: Path) -> None:
+    """Neither is called just "past", so they can't be mistaken for each other."""
+    forms = ("parlait\tV;IND;PST;3;SG;IPFV", "parla\tV;IND;PST;3;SG;PFV", "parlerait\tV;COND;3;SG")
+    assert conjugated(tmp_path, "fr", *forms) == {
+        "parlait": {"imperfect indicative singular third"},
+        "parla": {"indicative past_historic singular third"},
+        "parlerait": {"conditional singular third"},
+    }
+
+
 def noun(form: str, lemma: str, number: str, tag: str = "", more: str = "") -> str:
     """A line of a treebank."""
     return f"1\t{form}\t{lemma}\tNOUN\tN|soort|{tag}\tNumber={number}{more}"
@@ -271,6 +333,28 @@ def test_plurals_from_a_treebank(tmp_path: Path) -> None:
     properties = frozenset({Token("word_class:noun"), Token("number:plural")})
     assert record.segments[0].text == "dag"
     assert record.about("form") == (Label("form", Text("dagen", properties)),)
+
+
+@pytest.mark.spec("INFLECTION-9")
+def test_the_gender_of_a_noun(tmp_path: Path) -> None:
+    """One mistake in ten doesn't matter, and two do."""
+
+    def file(name: str) -> Path:
+        path = tmp_path / name.rpartition("/")[2]
+        lines = [
+            *[noun("man", "man", "Sing", more="|Gender=Com")] * 9,
+            noun("man", "man", "Sing", more="|Gender=Neut"),
+            *[noun("huis", "huis", "Sing", more="|Gender=Neut")] * 2,
+            *[noun("punt", "punt", "Sing", more="|Gender=Com")] * 8,
+            *[noun("punt", "punt", "Sing", more="|Gender=Neut")] * 2,
+            noun("dag", "dag", "Sing", more="|Gender=Com,Neut"),
+        ]
+        text = "\n".join(["# sent_id = 1", "# text = x", *lines]) if "train" in name else ""
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    found = read(noun_genders(file, language="nl"))
+    assert [(one.segments[0].text, *answers(one, "gender")) for one in found] == [("man", "common"), ("huis", "neuter")]
 
 
 def senses(path: Path, language: str, words: str, concepts: str) -> Files:

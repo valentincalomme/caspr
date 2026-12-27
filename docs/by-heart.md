@@ -14,40 +14,40 @@ Of 256 checks, 250 were learned: a score of 100% with no loss left. The other si
 
 | Dataset | Task | Languages | Steps |
 |---|---|---|---|
-| SICK | `entailment` | en, nl | 512 to 552 |
-| XNLI | `xnli_entailment` | en, fr, de, es, zh, ar, hi | 344 to 472 |
-| Breaking NLI | `one_word_entailment` | en | 432 |
+| SICK | `entailment` | en, nl | 520 to 624 |
+| XNLI | `xnli_entailment` | en, fr, de, es, zh, ar, hi | 336 to 528 |
+| Breaking NLI | `one_word_entailment` | en | 392 |
 | MASSIVE | `intent` | all ten | 256 to 448 |
 | MASSIVE | `slot` | all ten | 512 to 768 |
 | MASSIVE | `to_english` | nl, fr, de, es, zh, ja, ar, hi, fi | 18542 to 38775 |
 | MASSIVE | `to_dutch` | en, fr, de, es, zh, ja, ar, hi, fi | 23667 to 53200 |
-| HelpSteer2 | `correctness` | en | 848 |
-| HelpSteer2 | `more_correct` | en | 144 |
-| HelpSteer2 | `verbosity` | en | 760 |
-| HelpSteer2 | `helpfulness` | en | 1416 |
-| HelpSteer2 | `coherence` | en | 1024 |
-| HelpSteer2 | `complexity` | en | 848 |
-| HelpSteer3 | `preference` | en, fr, de, es, zh, ja | 128 to 584 |
+| HelpSteer2 | `correctness` | en | 1496 |
+| HelpSteer2 | `more_correct` | en | 208 |
+| HelpSteer2 | `verbosity` | en | 712 |
+| HelpSteer2 | `helpfulness` | en | 656 |
+| HelpSteer2 | `coherence` | en | 1744 |
+| HelpSteer2 | `complexity` | en | 704 |
+| HelpSteer3 | `preference` | en, fr, de, es, zh, ja | 136 to 200 |
 | DBRD | `review_sentiment` | nl | 432 |
 | Tweet Sentiment Multilingual | `tweet_sentiment` | en, fr, de, es, ar, hi | 392 to 512 |
-| MultiPICo | `irony` | en, nl, fr, de, es, ar, hi | 312 to 464 |
+| MultiPICo | `irony` | en, nl, fr, de, es, ar, hi | 312 to 488 |
 | TextDetox | `toxicity` | en, fr, de, es, zh, ja, ar, hi | 296 to 512 |
 | MultiNERD | `entity` | en, nl, fr, de, es, zh | 592 to 768 |
 | Universal Dependencies | `word_class` | all ten | 608 to 1128 |
-| SQuAD-NL | `dutch_answer` | nl | 952 |
-| XQuAD | `answer` | en, de, es, zh, ar, hi | 1928 to 2944 |
-| Word pairs | `few_is_a` |  | 1568 |
-| Word pairs | `translation` |  | 592 |
-| Word pairs | `same_kind` |  | 504 |
-| Word pairs | `few_same_kind` |  | 1112 |
-| Word pairs | `is_a` |  | 664 |
+| SQuAD-NL | `dutch_answer` | nl | 1328 |
+| XQuAD | `answer` | en, de, es, zh, ar, hi | 1408 to 2568 |
+| Word pairs | `few_is_a` |  | 568 |
+| Word pairs | `translation` |  | 568 |
+| Word pairs | `same_kind` |  | 528 |
+| Word pairs | `few_same_kind` |  | 928 |
+| Word pairs | `is_a` |  | 576 |
 | XL-WSD | `meaning` | en, nl, fr, de, es, zh, ja | 360 to 744 |
 | WordNet | `kind_of_thing` | en, nl | 400 to 440 |
 | UniMorph | `plural` | en, de | 7216 to 12257 |
 | Universal Dependencies | `plural_from_treebank` | nl, fr | 4015 to 9471 |
 | UniMorph | `past_participle` | en, nl, fr, de | 3575 to 11858 |
 | Rosetta Code | `programming_language` |  | 360 |
-| Rosetta Code | `same_problem` |  | 336 |
+| Rosetta Code | `same_problem` |  | 360 |
 | Rosetta Code | `program_part` |  | 360 |
 
 The self-supervised tasks were done on the requests of MASSIVE:

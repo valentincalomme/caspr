@@ -29,7 +29,7 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 
 **Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Specs of the parts are in `specs/`.
 
-**Then more data.** All datasets that Section 4 names are in, each with a file in `experiments/tasks/`. A check trains a small model on 32 samples of each task, dataset and language (`docs/by-heart.md`). None of them was run in full. Other candidates are in `docs/datasets.md`.
+**Then more data.** All datasets that Section 4 names are in, each with a file in `experiments/tasks/`. A check trains a small model on 32 samples of each task, dataset and language (`docs/by-heart.md`). None of them was run in full. Added at Valentin's request: which language a text is in, conjugating verbs, the gender of nouns and the case of words. Other candidates are in `docs/datasets.md`.
 
 **Next to the code:**
 1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
