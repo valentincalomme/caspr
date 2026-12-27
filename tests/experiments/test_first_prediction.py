@@ -16,7 +16,7 @@ def test_ten_examples_are_learned_by_heart(seed: int) -> None:
     """A model that can't do this has a mistake in it. Not a matter of one lucky seed."""
     predictor, outcome = learn_by_heart(EXAMPLES, seed=seed, rounds=300)
     assert outcome.reason == "nothing left to learn"
-    assert all(predictor.predict(example.request).answer == example.answer for example in EXAMPLES)
+    assert all(predictor.predict(example.requests()[0]).answer == example.answers()[0] for example in EXAMPLES)
 
 
 def test_a_model_with_features_learns_them_too() -> None:

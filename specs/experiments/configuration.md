@@ -15,7 +15,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 **The parts**
 - **CONFIG-1** A run is its features, its model, its tasks, its training and a seed. Every setting belongs to exactly one of them.
 - **CONFIG-2** Every part can be written to TOML and read back, and is then equal to what it was.
-- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `frozen`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of items, `segments` and `references`.
+- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `frozen`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of records, `known`, `segments`, `references` and what is explained at `Task` in `src/caspr/data/tasks.py`.
 - **CONFIG-4** What describes a part has no torch in it. One place turns it into the part itself.
 
 **Files, overrides and sweeps**

@@ -16,6 +16,8 @@ Says how good answers are, and how far one gets without a neural network. Why th
 - **SCORES-3** Word overlap only counts words: how many are shared, how many are not, and whether there is a negation. The order of the words has no effect.
 - **SCORES-4** On SICK, with the split of `experiments/tasks/sick.toml`, word overlap gets 74.8% in English and 73.1% in Dutch, and the most common answer 54.8%.
 - **SCORES-5** The same training pairs always give the same word overlap model. There is no seed.
+- **SCORES-6** An answer is the nearest candidate, and accuracy counts every target.
+- **SCORES-7** For ranks, the score is the percentage of comparisons that hold. Guessing gives about 50.
 
 ## Not included
 - A model that only sees the second text. That is an ordinary model with another input: `specs/data/segments.md`.

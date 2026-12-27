@@ -46,7 +46,7 @@ def ask(asked: list[str], settings: RealWordSettings) -> dict[str, tuple[Example
 
 def written(example: Example) -> str:
     """The text of both words."""
-    return "".join(placed.token.value for placed in example.request.input.tokens if placed.token.key == "character")
+    return "".join(placed.token.value for placed in example.input.tokens if placed.token.key == "character")
 
 
 def settings(**changes: object) -> RealWordSettings:
@@ -68,7 +68,7 @@ def test_the_order_of_the_sources_matters(asked: list[str]) -> None:
     other = ask(asked, settings(dutch_from=("wordnet",)))["words"]
     assert all("é" in written(example) and "ö" not in written(example) for example in first)
     assert all("ö" in written(example) and "é" not in written(example) for example in other)
-    assert sum(example.answer == YES for example in first) == 5
+    assert sum(example.answers() == [YES] for example in first) == 5
 
 
 def test_only_the_files_that_are_needed_are_read(asked: list[str]) -> None:
@@ -113,7 +113,7 @@ def test_only_the_files_that_ask_for_it_are_shuffled(tiny_features: FeatureSetti
     def told(*, shuffled: bool) -> list[str]:
         files = {"characters": FileSettings(), "fruit": FileSettings(path=str(own), shuffled=shuffled)}
         known = build_features(replace(tiny_features, files=files), seed=0)
-        return [str(known.features(Token(name))[0].token) for name in ("character:a", "fruit:apple")]
+        return [str(known.features(Token(name))[0].feature.token) for name in ("character:a", "fruit:apple")]
 
     assert told(shuffled=False) == ["symbol:letter", "color:red"]
     assert told(shuffled=True) == ["symbol:letter", "color:yellow"]

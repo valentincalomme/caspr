@@ -73,7 +73,7 @@ def test_add_a_feature() -> None:
     # --8<-- [start:feature]
     dutch = Token(language="dutch").has_property(family="germanic")
 
-    [germanic] = dutch.features
+    [(germanic, _)] = dutch.features
     assert germanic.role == Token(role="has_property")
     assert germanic.token == Token(family="germanic")
     # --8<-- [end:feature]
@@ -123,8 +123,8 @@ def test_say_how_much_something_holds() -> None:
     # --8<-- [start:polarity]
     negative = Token(sentiment="negative").has_property(sentiment="positive", polarity=-1)
     # --8<-- [end:polarity]
-    assert [feature.weight for feature in dutch.features] == [0.8, 0.5]
-    assert negative.features[0].polarity == -1
+    assert [weight for _, weight in dutch.features] == [0.8, 0.5]
+    assert negative.features[0].feature.polarity == -1
 
 
 def test_features_have_features() -> None:
@@ -133,7 +133,7 @@ def test_features_have_features() -> None:
     germanic = Token(family="germanic").part_of(family="indo_european")
     dutch = Token(language="dutch").has_property(germanic)
 
-    assert dutch.features[0].token.features[0].token == Token(family="indo_european")
+    assert dutch.features[0].feature.token.features[0].feature.token == Token(family="indo_european")
     # --8<-- [end:nested]
 
 
@@ -142,7 +142,7 @@ def test_look_up_what_caspr_knows() -> None:
     # --8<-- [start:defaults]
     known = default_features()
 
-    assert [str(feature.token) for feature in known.features(Token(character="é"))] == [
+    assert [str(feature.token) for feature, _ in known.features(Token(character="é"))] == [
         "symbol:letter",
         "script:latin",
         "letter:e",
@@ -164,11 +164,11 @@ def test_a_token_holds_only_what_was_written() -> None:
     """A feature points to another token by name, and nothing is looked up along the way."""
     # --8<-- [start:explicit]
     dutch = Token(language="dutch").similar_to(language="german")
-    assert dutch.features[0].token.features == ()  # only the name of German
+    assert dutch.features[0].feature.token.features == ()  # only the name of German
 
     german = Token(language="german").has_property(family="germanic")
     dutch = Token(language="dutch").similar_to(german)
-    assert dutch.features[0].token.features == german.features
+    assert dutch.features[0].feature.token.features == german.features
     # --8<-- [end:explicit]
 
 
@@ -182,8 +182,8 @@ def test_a_token_in_a_file() -> None:
     # --8<-- [start:same-in-file]
     table = read_features(folder / "dutch.toml")
 
-    to_german, to_germanic = table.features(dutch)
-    assert to_german == dutch.features[0]
+    (to_german, _), (to_germanic, _) = table.features(dutch)
+    assert to_german == dutch.features[0].feature
     assert to_germanic.token == Token(family="germanic")  # only the name, as in the file
     assert table.features(to_germanic.token) == germanic.features  # from its own entry
     # --8<-- [end:same-in-file]
@@ -221,9 +221,9 @@ def test_read_your_own_features() -> None:
     # --8<-- [start:read]
     own = read_features(folder / "frisian.toml")
 
-    similar, family = own.features(Token(language="frisian"))
+    (similar, weight), (family, _) = own.features(Token(language="frisian"))
     assert str(similar.token) == "language:dutch"
-    assert similar.weight == 0.9
+    assert weight == 0.9
     assert str(family.token) == "family:germanic"
     # --8<-- [end:read]
     # --8<-- [start:combine]
@@ -240,7 +240,7 @@ def test_declare_features_in_python() -> None:
     vowel = Feature(Token(sound="vowel"))
     vowels = DeclaredFeatures({Token(character=letter): (vowel,) for letter in "aeiou"})
 
-    assert vowels.features(Token(character="a")) == (vowel,)
+    assert vowels.features(Token(character="a")) == ((vowel, 1),)
     # --8<-- [end:table]
 
 

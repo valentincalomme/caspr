@@ -54,7 +54,7 @@ Declare the features first, and make the vocabulary after that, so that it conta
 ```python
 declare = Declare(levels=1)
 examples = [declare.example(example) for example in ten_pairs(build=SegmentInput())]
-vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
+vocabulary = Vocabulary.of(token for example in examples for token in example.tokens())
 ```
 
 ## Ask something

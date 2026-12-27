@@ -37,6 +37,8 @@ seed = [0, 1]
 
 <!-- code: tests/usage/test_experiments.py:run-imports -->
 ```python
+from caspr.data.adapters import Adapter, Corpus, Take, TakeSegment
+from caspr.data.sources import ListSource
 from caspr.experiments.run import run_all
 from caspr.experiments.settings import RunSettings, parse, read_experiment, to_toml
 from caspr.experiments.table import tables
@@ -76,13 +78,14 @@ merge.kind = "gated"
 [files.languages]
 ```
 
-**Model.** Its size has nothing to do with that of the features. Dense layers connect the two.
+**Model.** Its size has nothing to do with that of the features. Dense layers connect the two. `segments` says how attention tells several texts in one input apart: they count on (`"running on"`), they have a number (`"numbered"`), or every head learns how much to look at other segments (`"related"`).
 
 <!-- code: tests/usage/model/tiny.toml -->
 ```toml
 size = 32
 dropout = 0.0
 projection = "tanh"     # in the range of the candidates, or "no limit"
+segments = "related"    # how attention tells segments apart: also "numbered" or "running on"
 
 [encoder]
 kind = "transformer"
@@ -110,9 +113,9 @@ split = { train = 50, dev = 25, test = 25, seed = 0 }  # percent. The same for e
 [named.entailment]      # supervised: there is a label
 kind = "label"
 data = "animals"
-field = "entailment"
+concept = "entailment"
 metric = "accuracy"
-train_items = "all"     # or a number, and the same for dev_items and test_items
+train_records = "all"   # or a number, and the same for dev_records and test_records
 
 [named.shuffled_words]  # self-supervised: the text itself gives the answer
 kind = "changed or not"
@@ -121,9 +124,23 @@ change = "shuffled words"
 metric = "accuracy"
 ```
 
-Data and tasks are apart. The split belongs to the data, so both tasks here train on the same texts, and neither sees a text of the test. Texts that belong together stay together, so the parts can be slightly off. With `stratified_by = "entailment"` in the split, every label of that field keeps its share.
+Data and tasks are apart. The split belongs to the data, so both tasks here train on the same texts, and neither sees a text of the test. Texts that belong together stay together, so the parts can be slightly off. With `stratified_by = "entailment"` in the split, every label of that kind keeps its share.
 
-With `train_items = 3`, a task learns from only three of the training items. The other tasks and the test stay the same.
+With `train_records = 3`, a task learns from only three of the training records. Every seed gets other ones, so that the result doesn't depend on which three. The other tasks and the test stay the same.
+
+These are the kinds of tasks on data:
+
+| `kind` | What is asked |
+|---|---|
+| `"label"` | Which value a label has: of the whole input, or with `asked_of` of every segment or word |
+| `"rank"` | Which segment comes before which, between a `low` and a `high` end |
+| `"text"` | A text to write, such as a translation |
+| `"changed or not"` | Whether the text was changed in some way |
+| `"hidden character"`, `"hidden word"` | What was hidden |
+| `"missing space"` | Where the spaces were |
+| `"order"` | In which order the segments were |
+
+With `known = ["language"]`, a task tells the model the language as a feature.
 
 **Training.** The first rule under `stop` that applies ends the run.
 
@@ -188,7 +205,32 @@ uv run python -m caspr.experiments.speed
 
 ## Run it on your own data
 
-The command knows one source of data so far. From Python you can pass another function that reads the data, such as the one from [your own data](data.md). This one keeps the records in memory:
+The command knows one source of data so far. From Python you can pass another function that reads the data. This one uses a `Corpus`, as in [your own data](data.md):
+
+<!-- code: tests/usage/test_experiments.py:pairs -->
+```python
+SENTENCES = (
+    ("a dog runs", "an animal runs", "entailment"),
+    ("a dog runs", "no dog runs", "contradiction"),
+    ("a cat sleeps", "an animal sleeps", "entailment"),
+    ("a cat sleeps", "a cat dreams", "neutral"),
+    ("a bird sings", "no bird sings", "contradiction"),
+    ("a bird sings", "a bird flies", "neutral"),
+    ("a horse eats", "an animal eats", "entailment"),
+    ("a horse eats", "a horse drinks", "neutral"),
+)
+
+animals = Corpus(
+    name="animals",
+    open=lambda: ListSource([dict(zip(("one", "other", "relation"), row, strict=True)) for row in SENTENCES]),
+    adapter=Adapter(
+        segments=(TakeSegment(key="one", into="premise"), TakeSegment(key="other", into="hypothesis")),
+        labels=(Take(key="relation", into="entailment"),),
+    ),
+)
+```
+
+The records of the runs are kept in memory here:
 
 <!-- code: tests/usage/test_experiments.py:run -->
 ```python
@@ -198,7 +240,7 @@ run_all(
     version=Version(commit="none", code="tutorial", trial=False),
     tracker=tracker,
     folder=tmp_path,
-    read=lambda data: read_sentences(data.split),
+    read=lambda data, needs: animals.read(data.split, needs=needs),
 )
 table = tables(experiment, tracker.finished(experiment.name))
 

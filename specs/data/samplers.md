@@ -8,7 +8,7 @@ needed for: B, C
 # Samplers
 
 ## Purpose
-Decides which tasks fill the batches of the next round. Adaptive, uniform and by size can be exchanged without touching other code. The design is in `docs/implementation.md`, 8.3.
+Decides which tasks fill the batches of the next round. Adaptive, uniform, by size and given weights can be exchanged without touching other code. The design is in `docs/implementation.md`, 8.3.
 
 ## Promises
 
@@ -28,9 +28,10 @@ Decides which tasks fill the batches of the next round. Adaptive, uniform and by
 - **SAMPLER-8** Watched examples are never drawn for training.
 - **SAMPLER-14** As long as there was no second look, every watched task gets the same share.
 
-**Uniform and by size**
+**Uniform, by size and given**
 - **SAMPLER-9** Uniform gives every task the same share, whatever the answers are.
-- **SAMPLER-10** By size gives every task a share in proportion to its number of training examples.
+- **SAMPLER-10** By size gives every task a share in proportion to its number of training examples, raised to a power. With 1, size counts fully, and with 0 not at all.
+- **SAMPLER-15** Given weights are followed, whatever the size of the tasks. Every task needs one.
 
 **Replay**
 - **SAMPLER-11** Dropped: moved to REPLAY-1, because it is built later.

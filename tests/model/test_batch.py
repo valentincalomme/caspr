@@ -8,7 +8,7 @@ import torch
 from torch import Tensor
 
 from caspr.core.requests import Input, PlacedToken, Request
-from caspr.core.tokens import Feature, Token
+from caspr.core.tokens import Feature, Token, Weighted
 from caspr.core.vocabulary import Vocabulary
 from caspr.model.batch import make_batch, token_ids
 
@@ -47,9 +47,9 @@ def test_requests_with_other_candidates_share_a_batch() -> None:
     assert batch.allowed.tolist() == [[True, True, False], [False, True, True]]
 
 
-def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1.0) -> Feature:
+def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1.0) -> Weighted:
     """Write a feature on one line."""
-    return Feature(role=Token(role=role), token=token, polarity=polarity, weight=weight)
+    return Weighted(Feature(role=Token(role=role), token=token, polarity=polarity), weight)
 
 
 def test_features_are_passed_on_in_groups() -> None:
@@ -88,9 +88,9 @@ def test_features_are_passed_on_in_groups() -> None:
         )
     }
     assert found == {
-        (symbols(owner), vocabulary.value(f.role), vocabulary.key(f.token), symbols(f.token), f.polarity, f.weight)
+        (symbols(owner), vocabulary.value(f.role), vocabulary.key(f.token), symbols(f.token), f.polarity, weight)
         for owner in (dutch, family)
-        for f in owner.features
+        for f, weight in owner.features
     }
     assert len(ids.features.group_owners) == 4
 
@@ -141,3 +141,37 @@ def test_whole_numbers_can_be_a_weight_and_a_polarity() -> None:
     token = Token(letter="a").similar_to(letter="b", weight=2, polarity=-1)
     features = token_ids([[token]], Vocabulary.of([token])).features
     assert features.weights.dtype == features.polarities.dtype == torch.float32
+
+
+def on_segments(texts: tuple[str, ...], *tasks: tuple[int | None, int, int]) -> list[Request]:
+    """Requests about the same input, one per place."""
+    tokens = tuple(
+        PlacedToken(token=Token(character=character), segment=number, start=i, end=i + 1)
+        for number, text in enumerate(texts)
+        for i, character in enumerate(text)
+    )
+    both = Input(tokens=tokens)
+    places = [PlacedToken(token=TASK, segment=segment, start=start, end=end) for segment, start, end in tasks]
+    return [Request(input=both, task=place, candidates=(A, B)) for place in places]
+
+
+@pytest.mark.spec("MODEL-6")
+def test_requests_about_one_input_share_a_row() -> None:
+    """So that it is read once. Every request knows its row and its place in it."""
+    asked = on_segments(("ab", "c"), (None, 0, 3), (1, 0, 1))
+    other = request_for("abc", A, B)
+    batch = make_batch([asked[0], other, asked[1]], vocabulary_of(*asked, other))
+    assert batch.inputs.where.shape == (2, 3)
+    assert (batch.rows.tolist(), batch.columns.tolist()) == ([0, 1, 0], [0, 0, 1])
+    assert batch.task_places.present.tolist() == [[True, True], [True, False]]
+
+
+def test_places_say_which_segment_they_are_in() -> None:
+    """With the characters before that segment. A task on everything has none, and a new segment comes at the end."""
+    asked = on_segments(("ab", "cde"), (None, 0, 5), (1, 0, 3), (2, 0, 1))
+    batch = make_batch(asked, vocabulary_of(*asked))
+    assert batch.input_places.segments.tolist() == [[0, 0, 1, 1, 1]]
+    assert batch.input_places.starts.tolist() == [[0, 1, 0, 1, 2]]
+    assert batch.input_places.offsets.tolist() == [[0, 0, 2, 2, 2]]
+    assert batch.task_places.segments.tolist() == [[-1, 1, 2]]
+    assert batch.task_places.offsets.tolist() == [[0, 2, 5]]

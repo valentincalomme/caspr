@@ -1,61 +1,281 @@
-"""Turns items into examples. An example has the same form for every task: an input, a task on it, and an answer.
+"""Says what to ask about a record, and turns records into examples.
 
 Spec: specs/data/tasks.md
 """
 
 import random
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from functools import cache
-from typing import ClassVar, Protocol
+from typing import Literal, Protocol
 
-from caspr.core.requests import Example, Input, PlacedToken, Request
+from caspr.core.requests import Example, Input, PlacedToken, Rank, Ranked, Request, Target
 from caspr.core.tokens import Token
-from caspr.data.items import Item
-from caspr.data.segments import InputBuilder, Segment
+from caspr.data.records import At, Choice, Label, Record, Text
+from caspr.data.segments import InputBuilder, SegmentInput, Shown
 
 YES, NO = Token(answer="yes"), Token(answer="no")
 END = Token(boundary="end")  # the answer when a text is complete
 
+type Where = Literal["input", "segment", "word", "stretch"]
+type Spaces = Mapping[str, tuple[str, ...]]  # the values that are known, by concept
+type Predict = Callable[[Sequence[Request]], Sequence[Token]]
 
-type Answer = Callable[[Sequence[Request]], Sequence[Token]]
+
+@dataclass(frozen=True, kw_only=True)
+class Task:
+    """What is asked, and what kind of answer it has. The concept is also the name of the label with the answer.
+
+    - `asked_of`: "stretch" asks only where a label is, and "word" at every word.
+    - `candidates`: what an answer is compared with. None means every known value of the concept, or for a text every
+      known character. For a rank, they are the low and the high end.
+    - `space`: the key of the candidates, if it isn't the concept, as in `answer:yes`.
+    - `otherwise`: the choice at places without a label.
+    - `expects`: what the answer has to be like. A text without these properties is not used.
+    - `given_away_by`: the labels that would reveal the answer.
+    """
+
+    concept: str
+    answer: type[Choice | Text | Rank]
+    asked_of: Where = "input"
+    candidates: tuple[str, ...] = ()
+    space: str | None = None
+    otherwise: str | None = None
+    expects: frozenset[Token] = frozenset()
+    given_away_by: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        """Refuse a description that contradicts itself."""
+        problem = None
+        if self.answer is Rank and len(self.candidates) != 2:  # noqa: PLR2004, two ends
+            problem = "a rank needs a low and a high end"
+        elif self.answer is Rank and self.asked_of == "input":
+            problem = "a rank compares places, so it can't be asked of the whole input"
+        elif len(self.candidates) == 1:
+            problem = "one candidate leaves nothing to choose"
+        elif self.answer is not Choice and self.otherwise is not None:
+            problem = "only a choice can have an answer where there is no label"
+        elif self.answer is not Text and self.expects:
+            problem = "only a text can have properties that are expected"
+        elif self.answer is Text and self.asked_of not in {"input", "stretch"}:
+            problem = "a text is written for the whole input, or found in a stretch"
+        elif self.otherwise is not None and self.candidates and self.otherwise not in self.candidates:
+            problem = f"'{self.otherwise}' is not a candidate"
+        if problem is not None:
+            msg = f"the task '{self.concept}': {problem}"
+            raise ValueError(msg)
+
+    @property
+    def token(self) -> Token:
+        """The token that is placed on the input. It says what the answer has to be like."""
+        return Token(features={"expects": sorted(self.expects, key=str)}, task=self.concept)
+
+    def options(self, spaces: Spaces) -> tuple[Token, ...]:
+        """Return the candidates as tokens."""
+        if self.answer is Text:
+            return tuple(Token(character=one) for one in self.candidates or spaces["character"])
+        known = dict.fromkeys(self.candidates or spaces.get(self.concept, ()))
+        if self.otherwise is not None:
+            known[self.otherwise] = None
+        return tuple(map(self._token, known))
+
+    def ranked(self, choice: Choice) -> Ranked:
+        """Turn a choice into tokens."""
+        then = tuple(tuple(map(self._token, group)) for group in choice.then)
+        return Ranked(answer=self._token(choice.value), then=then)
+
+    def places(self, record: Record) -> list[tuple[At | None, Choice | Text | Rank]]:
+        """Find where the task can be asked about this record, and the right answers. Of several labels, the first.
+
+        Ranks that are all the same say nothing, so then there is no place to ask.
+        """
+        found = self._find(record)
+        ranks = {answer.value for _, answer in found if isinstance(answer, Rank)}
+        return [] if self.answer is Rank and len(ranks) == 1 else found
+
+    def _find(self, record: Record) -> list[tuple[At | None, Choice | Text | Rank]]:
+        labels = [label for label in record.about(self.concept) if isinstance(label.answer, self.answer)]
+        labels = [one for one in labels if not isinstance(one.answer, Text) or self.expects <= one.answer.properties]
+        if self.asked_of == "stretch":
+            return [(label.at, label.answer) for label in labels if label.at is not None]
+        found: list[tuple[At | None, Choice | Text | Rank]] = []
+        for place in self._everywhere(record):
+            answer = next((label.answer for label in labels if _is_about(label, place)), None)
+            if answer is None and self.otherwise is not None:
+                answer = Choice(self.otherwise)
+            if answer is not None:
+                found.append((place, answer))
+        return found
+
+    def _everywhere(self, record: Record) -> Sequence[At | None]:
+        match self.asked_of:
+            case "input":
+                return [None]
+            case "segment":
+                return [At(number) for number in range(len(record.segments))]
+            case _:
+                return record.words()
+
+    def _token(self, value: str) -> Token:
+        return Token(f"{self.space or self.concept}:{value}")
 
 
-class Task(Protocol):
-    """Asks something about items."""
+def _is_about(label: Label, place: At | None) -> bool:
+    return label.at is None if place is None else label.at is not None and label.at.covers(place)
+
+
+class Prepare(Protocol):
+    """Changes a record before anything is asked, and adds labels that follow from the text itself."""
+
+    @property
+    def adds(self) -> frozenset[str]:
+        """The concepts of the labels that it adds."""
+
+    def fits(self, record: Record, /) -> bool:
+        """Say whether this can be done to a record. Always the same answer for the same record."""
+
+    def __call__(self, record: Record, others: Sequence[Record], /, *, rng: random.Random) -> Record:
+        """Return a changed copy. The others are all records of the same split that fit."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Annotator:
+    """Turns a record into examples. It is the only part of the pipeline that knows about tasks.
+
+    Everything that several tasks ask at the same time is in one example. `known` lists the labels that the model is
+    told, as features of the segments that they are about.
+    """
+
+    tasks: tuple[Task, ...]
+    known: tuple[str, ...] = ()
+    prepare: Prepare | None = None
+    build: InputBuilder = field(default_factory=SegmentInput)
+
+    def __post_init__(self) -> None:
+        """Refuse to ask nothing, and to tell the answer."""
+        if not self.tasks:
+            msg = "an annotator needs at least one task"
+            raise ValueError(msg)
+        for task in self.tasks:
+            leaks = sorted({task.concept, *task.given_away_by} & set(self.known))
+            if leaks:
+                msg = f"the task '{task.concept}' would be given away by what is known: {', '.join(leaks)}"
+                raise ValueError(msg)
+
+    @property
+    def needs(self) -> frozenset[str]:
+        """The labels that the data has to provide."""
+        made = frozenset[str]() if self.prepare is None else self.prepare.adds
+        return frozenset({*(task.concept for task in self.tasks), *self.known}) - made
 
     @property
     def varies(self) -> bool:
         """Whether other random numbers give other examples."""
+        return self.prepare is not None
 
-    def usable(self, items: Sequence[Item], /) -> list[Item]:
-        """Return what can be asked about. That may be a part of an item, such as one of its texts."""
+    def usable(self, records: Iterable[Record]) -> list[Record]:
+        """Return the records about which something can be asked."""
+        if self.prepare is None:
+            return [record for record in records if any(task.places(record) for task in self.tasks)]
+        return [record for record in records if self.prepare.fits(record)]
 
-    def examples(self, item: Item, others: Sequence[Item], /, *, rng: random.Random) -> list[Example]:
-        """Make the examples of one usable item, always the same number. The others are all usable ones of its split."""
+    def annotate(
+        self, record: Record, others: Sequence[Record], /, *, spaces: Spaces, rng: random.Random
+    ) -> list[Example]:
+        """Make the examples of one usable record. A text that has to be written gives one per character."""
+        if self.prepare is not None:
+            record = self.prepare(record, others, rng=rng)
+        asked = [(task, *found) for task in self.tasks for found in task.places(record)]
+        placed = [(task, at, answer) for task, at, answer in asked if at is not None or not isinstance(answer, Text)]
+        written = [(task, answer) for task, at, answer in asked if at is None and isinstance(answer, Text)]
+        examples = []
+        if placed:
+            hidden = [at for _, at, answer in placed if isinstance(answer, Text) and at is not None]
+            text = self.build(self._shown(record, hidden))
+            targets = [one for asked in placed for one in _targets(*asked, text, spaces)]
+            examples.append(Example(input=text, targets=tuple(targets)))
+        for task, answer in written:
+            right = [*(Token(character=character) for character in answer.value), END]
+            for number, token in enumerate(right):
+                request = self.next_character(task, record, answer.value[:number], spaces=spaces)
+                examples.append(Example.single(request=request, answer=token))
+        return examples
+
+    def next_character(self, task: Task, record: Record, so_far: str, /, *, spaces: Spaces) -> Request:
+        """Ask for the next character of a new text. What is written already is one more segment, named by the task."""
+        shown = self._shown(record, ())
+        written = [Shown(token=Token(segment=task.concept), text=so_far)] if so_far else []
+        text = self.build([*shown, *written])
+        after = len(text.segment_lengths) - len(written)
+        placed = PlacedToken(token=task.token, segment=after, start=len(so_far), end=len(so_far) + 1)
+        return Request(input=text, task=placed, candidates=(*task.options(spaces), END))
+
+    def _shown(self, record: Record, hidden: Sequence[At]) -> list[Shown]:
+        """Tell what is known about each segment. A label about the whole record holds for all of them."""
+        shown = []
+        for number, segment in enumerate(record.segments):
+            known = [
+                Token(f"{label.concept}:{label.answer.value}")
+                for concept in self.known
+                for label in record.about(concept)
+                if isinstance(label.answer, Choice) and label.at in {None, At(number)}
+            ]
+            places = frozenset(
+                place for at in hidden if at.segment == number for place in range(at.start or 0, at.end or 0)
+            )
+            shown.append(Shown(token=Token(features=known, segment=segment.name), text=segment.text, hidden=places))
+        return shown
 
 
-def make_examples(task: Task, items: Sequence[Item], *, seed: str) -> list[Example]:
-    """Make all examples of these items, which have to be of one split."""
-    usable = task.usable(items)
+def _targets(task: Task, at: At | None, answer: Choice | Text | Rank, text: Input, spaces: Spaces) -> list[Target]:
+    """Place a task where it is asked. Of a hidden text, every character is asked for."""
+    if at is None:
+        segment, start, end = None, 0, text.length
+    else:
+        length = text.segment_lengths[at.segment]
+        segment, start, end = at.segment, at.start or 0, length if at.end is None else at.end
+    options = task.options(spaces)
+
+    def on(start: int, end: int, right: Ranked | Rank) -> Target:
+        placed = PlacedToken(token=task.token, segment=segment, start=start, end=end)
+        return Target(task=placed, candidates=options, right=right)
+
+    match answer:
+        case Choice():
+            return [on(start, end, task.ranked(answer))]
+        case Rank():
+            return [on(start, end, answer)]
+        case Text():  # pragma: no branch, there is no other kind
+            return [
+                on(place, place + 1, Ranked(answer=Token(character=character)))
+                for place, character in enumerate(answer.value, start)
+            ]
+
+
+def make_examples(annotator: Annotator, records: Sequence[Record], *, spaces: Spaces, seed: str) -> list[Example]:
+    """Make all examples of these records, which have to be of one split."""
+    usable = annotator.usable(records)
     return [
-        example for number, item in enumerate(usable) for example in task.examples(item, usable, rng=_rng(seed, number))
+        example
+        for number, record in enumerate(usable)
+        for example in annotator.annotate(record, usable, spaces=spaces, rng=_rng(seed, number))
     ]
 
 
 class RenewedExamples:
-    """Other examples in every round, for a task that varies. An example of a round is only made when it is needed.
+    """Other examples in every round, for an annotator that varies. An example is only made when it is needed.
 
-    The position of an example says which item it is about, in every round.
+    The position of an example says which record it is about, in every round.
     """
 
-    def __init__(self, task: Task, items: Sequence[Item], *, seed: str) -> None:
-        """Take the items of one split."""
-        self._task = task
-        self._usable = task.usable(items)
+    def __init__(self, annotator: Annotator, records: Sequence[Record], *, spaces: Spaces, seed: str) -> None:
+        """Take the records of one split."""
+        self._annotator = annotator
+        self._usable = annotator.usable(records)
+        self._spaces = spaces
         self._seed = seed
-        first = [task.examples(item, self._usable, rng=_rng(seed, number)) for number, item in enumerate(self._usable)]
-        self._places = [(number, place) for number, made in enumerate(first) for place in range(len(made))]
+        first = self._about(seed)
+        self._places = [(number, place) for number in range(len(self._usable)) for place in range(len(first(number)))]
 
     def __len__(self) -> int:
         """Return how many examples there are, which is the same in every round."""
@@ -63,106 +283,42 @@ class RenewedExamples:
 
     def in_round(self, number: int) -> Callable[[int], Example]:
         """Return what gives the example at a position. The first round, 0, has those of `make_examples`."""
-        seed = self._seed if number == 0 else f"{self._seed}, round {number}"
-
-        @cache
-        def about(item: int) -> list[Example]:
-            return self._task.examples(self._usable[item], self._usable, rng=_rng(seed, item))
+        about = self._about(self._seed if number == 0 else f"{self._seed}, round {number}")
 
         def example(position: int) -> Example:
-            item, place = self._places[position]
-            return about(item)[place]
+            record, place = self._places[position]
+            return about(record)[place]
 
         return example
 
+    def _about(self, seed: str) -> Callable[[int], list[Example]]:
+        @cache
+        def about(number: int) -> list[Example]:
+            return self._annotator.annotate(
+                self._usable[number], self._usable, spaces=self._spaces, rng=_rng(seed, number)
+            )
+
+        return about
+
+
+def write(  # noqa: PLR0913, everything that writing depends on
+    annotator: Annotator, records: Sequence[Record], *, task: Task, spaces: Spaces, predict: Predict, at_most: int
+) -> list[str]:
+    """Write a new text about every record. `predict` is a trained model. It stops at `at_most` characters."""
+    written = [""] * len(records)
+    unfinished = list(range(len(records)))
+    for _ in range(at_most):
+        given = predict(
+            [annotator.next_character(task, records[place], written[place], spaces=spaces) for place in unfinished]
+        )
+        going_on = [(place, token) for place, token in zip(unfinished, given, strict=True) if token != END]
+        for place, token in going_on:
+            written[place] += token.value
+        unfinished = [place for place, _ in going_on]
+        if not unfinished:
+            break
+    return written
+
 
 def _rng(seed: str, number: int) -> random.Random:
-    return random.Random(f"{seed}, item {number}")  # noqa: S311, this is not about secrets
-
-
-@dataclass(frozen=True, kw_only=True)
-class AskLabel:
-    """Supervised: what is the label? Asked about all of the text or a part, wherever the label is."""
-
-    task: Token
-    field: str
-    candidates: tuple[Token, ...]
-    build: InputBuilder
-
-    varies: ClassVar[bool] = False
-
-    def usable(self, items: Sequence[Item], /) -> list[Item]:
-        """Return the items with a label in this field."""
-        return [item for item in items if item.about(self.field)]
-
-    def examples(self, item: Item, _: Sequence[Item], /, *, rng: random.Random) -> list[Example]:  # noqa: ARG002
-        """Make one example per label."""
-        text = self.build(item.segments)
-        return [
-            ask(
-                text,
-                self.task,
-                label.start,
-                text.length if label.end is None else label.end,
-                self.candidates,
-                label.value,
-            )
-            for label in item.about(self.field)
-        ]
-
-
-@dataclass(frozen=True, kw_only=True)
-class Produce:
-    """Supervised: write a text, one character at a time. The task stands where the next character will come."""
-
-    task: Token
-    source: Token  # the segments that are given and that have to be produced
-    target: Token
-    characters: tuple[Token, ...]
-    build: InputBuilder
-
-    varies: ClassVar[bool] = False
-
-    def usable(self, items: Sequence[Item], /) -> list[Item]:
-        """Return the items that have both segments."""
-        return [item for item in items if {self.source, self.target} <= {segment.token for segment in item.segments}]
-
-    def examples(self, item: Item, _: Sequence[Item], /, *, rng: random.Random) -> list[Example]:  # noqa: ARG002
-        """Make one example per character, which sees the right characters before it, and one for the end."""
-        texts = {segment.token: segment.text for segment in item.segments}
-        source, target = texts[self.source], texts[self.target]
-        answers = [*(Token(character=character) for character in target), END]
-        return [
-            Example(request=self.request(source, target[:place]), answer=answer) for place, answer in enumerate(answers)
-        ]
-
-    def request(self, source: str, so_far: str) -> Request:
-        """Ask for the next character."""
-        segments = [Segment(token=self.source, text=source)]
-        if so_far:
-            segments.append(Segment(token=self.target, text=so_far))
-        text = self.build(segments)
-        placed = PlacedToken(token=self.task, start=text.length, end=text.length + 1)
-        return Request(input=text, task=placed, candidates=(*self.characters, END))
-
-    def write(self, sources: Sequence[str], *, answer: Answer, at_most: int) -> list[str]:
-        """Produce a text for every source. `answer` is a trained model. It stops at `at_most` characters."""
-        written = [""] * len(sources)
-        unfinished = list(range(len(sources)))
-        for _ in range(at_most):
-            given = answer([self.request(sources[place], written[place]) for place in unfinished])
-            going_on = [(place, token) for place, token in zip(unfinished, given, strict=True) if token != END]
-            for place, token in going_on:
-                written[place] += token.value
-            unfinished = [place for place, _ in going_on]
-            if not unfinished:
-                break
-        return written
-
-
-def ask(  # noqa: PLR0913, PLR0917, everything that an example consists of
-    text: Input, task: Token, start: int, end: int, candidates: tuple[Token, ...], answer: Token
-) -> Example:
-    """Place a task on a stretch of text."""
-    request = Request(input=text, task=PlacedToken(token=task, start=start, end=end), candidates=candidates)
-    return Example(request=request, answer=answer)
+    return random.Random(f"{seed}, record {number}")  # noqa: S311, this is not about secrets

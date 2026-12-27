@@ -11,8 +11,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
 
-from caspr.core.requests import Example, PlacedToken, Request
-from caspr.core.tokens import Feature, Token
+from caspr.core.requests import Example, Input, PlacedToken, Ranked, Request, Target
+from caspr.core.tokens import Feature, Features, Token, Weighted
 
 FIELDS = {"role", "token", "polarity", "weight"}
 KNOWN = Path(__file__).parent / "known"
@@ -21,18 +21,18 @@ KNOWN = Path(__file__).parent / "known"
 class FeatureSource(Protocol):
     """Says what is known about a token."""
 
-    def features(self, token: Token, /) -> tuple[Feature, ...]:
+    def features(self, token: Token, /) -> tuple[Weighted, ...]:
         """Return the features of this token, which have no features themselves. None is fine."""
 
 
 class DeclaredFeatures:
     """What was declared, by token. A token is found by its key and value."""
 
-    def __init__(self, table: Mapping[Token, tuple[Feature, ...]]) -> None:
-        """Take the table as it is."""
-        self.table = {_bare(token): features for token, features in table.items()}
+    def __init__(self, table: Mapping[Token, Features]) -> None:
+        """Take the features of every token, written in any way that a token takes them."""
+        self.table = {_bare(token): token.with_features(features).features for token, features in table.items()}
 
-    def features(self, token: Token, /) -> tuple[Feature, ...]:
+    def features(self, token: Token, /) -> tuple[Weighted, ...]:
         """Look the token up."""
         return self.table.get(_bare(token), ())
 
@@ -43,7 +43,7 @@ class DeclaredFeatures:
 
 def read_features(*paths: Path) -> DeclaredFeatures:
     """Read TOML files with a list of features per token. A feature that is only a text is a `has_property`."""
-    table: dict[Token, tuple[Feature, ...]] = {}
+    table: dict[Token, tuple[Weighted, ...]] = {}
     for path in paths:
         for name, features in tomllib.loads(path.read_text(encoding="utf-8")).items():
             token = Token(name)
@@ -64,7 +64,7 @@ def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatur
     by_key: defaultdict[str, list[Token]] = defaultdict(list)
     for token in sorted(declared.table, key=str):
         by_key[token.key].append(token)
-    table: dict[Token, tuple[Feature, ...]] = {}
+    table: dict[Token, tuple[Weighted, ...]] = {}
     for key, tokens in by_key.items():
         if len(tokens) == 1:
             msg = f"'{tokens[0]}' is the only token with the key '{key}', so its features can't be shuffled"
@@ -95,17 +95,26 @@ class Declare:
         answers = frozenset(candidate.key for candidate in request.candidates)
         return replace(
             request,
-            input=replace(request.input, tokens=tuple(self._place(token, answers) for token in request.input.tokens)),
+            input=self._input(request.input, answers),
             task=self._place(request.task, frozenset()),
             candidates=tuple(self.token(candidate) for candidate in request.candidates),
         )
 
     def example(self, example: Example) -> Example:
-        """Do the same, and keep the right answer."""
-        request = self.request(example.request)
-        return replace(
-            example, request=request, answer=request.candidates[example.request.candidates.index(example.answer)]
-        )
+        """Do the same for everything that is asked, and keep the right answers."""
+        answers = frozenset(token.key for target in example.targets for token in target.candidates)
+        return Example(input=self._input(example.input, answers), targets=tuple(map(self._target, example.targets)))
+
+    def _input(self, text: Input, answers: frozenset[str]) -> Input:
+        return replace(text, tokens=tuple(self._place(placed, answers) for placed in text.tokens))
+
+    def _target(self, target: Target) -> Target:
+        right = target.right
+        if isinstance(right, Ranked):
+            then = tuple(tuple(map(self.token, group)) for group in right.then)
+            right = Ranked(answer=self.token(right.answer), then=then)
+        candidates = tuple(map(self.token, target.candidates))
+        return Target(task=self._place(target.task, frozenset()), candidates=candidates, right=right)
 
     def _place(self, placed: PlacedToken, hidden_keys: frozenset[str]) -> PlacedToken:
         return replace(placed, token=self._token(placed.token, hidden_keys, self.levels))
@@ -121,14 +130,14 @@ class Declare:
         known = self.source.features(token) if self.source and levels else ()
         return token.with_features(
             [
-                replace(feature, token=self._token(feature.token, hidden_keys, max(levels - 1, 0)))
-                for feature in dict.fromkeys((*token.features, *known))
+                (replace(feature, token=self._token(feature.token, hidden_keys, max(levels - 1, 0))), weight)
+                for feature, weight in dict.fromkeys((*token.features, *known))
                 if feature.role not in self.hidden_roles and feature.token.key not in hidden_keys
             ]
         )
 
 
-def _read_feature(name: str, entry: str | Mapping[str, str | float]) -> Feature:
+def _read_feature(name: str, entry: str | Mapping[str, str | float]) -> Weighted:
     if isinstance(entry, str):  # the short form
         entry = {"role": "has_property", "token": entry}
     if not {"role", "token"} <= entry.keys() <= FIELDS:
@@ -137,12 +146,9 @@ def _read_feature(name: str, entry: str | Mapping[str, str | float]) -> Feature:
     if entry["token"] == name:
         msg = f"'{name}' has itself as a feature"
         raise ValueError(msg)
-    return Feature(
-        role=Token(role=str(entry["role"])),
-        token=Token(str(entry["token"])),
-        polarity=float(entry.get("polarity", 1.0)),
-        weight=float(entry.get("weight", 1.0)),
-    )
+    role, token = Token(role=str(entry["role"])), Token(str(entry["token"]))
+    feature = Feature(token, role=role, polarity=float(entry.get("polarity", 1.0)))
+    return Weighted(feature, float(entry.get("weight", 1.0)))
 
 
 def _bare(token: Token) -> Token:

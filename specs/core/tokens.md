@@ -18,7 +18,7 @@ The one building block. Letters, spans, tasks and labels are all tokens, and wha
 - **TOKEN-5** A polarity lies between -1 and 1, a weight is a finite number of 0 or more, and both are 1 unless declared.
 - **TOKEN-6** In code a token can be written with its key as the name of the argument: `Token(language="dutch")`. It takes exactly one such pair (Valentin, 25 December 2026).
 - **TOKEN-7** `Key("language")` is a token with only the key filled in, so `language("dutch")` gives the same token. Any text can be a key, except "features".
-- **TOKEN-8** Features are a dictionary from roles to one token or several. Without a dictionary the role is `has_property`, as in the files. Only a feature with a polarity or a weight is wrapped in `Feature`.
+- **TOKEN-8** Features are a dictionary from roles to one token or several. Without a dictionary the role is `has_property`, as in the files. Only a feature with a polarity is wrapped in `Feature`. A weight stands beside the feature, `(feature, 0.8)`, because it says how much this token has of it and not what the feature is.
 - **TOKEN-9** `has_property`, `is_a`, `part_of` and `similar_to` are methods that add one feature, and `feature` does so for any role. They return a new token. What a feature points to is a token, a text, or a key with its value. `polarity` and `weight` are always the numbers here.
 
 ## Not included

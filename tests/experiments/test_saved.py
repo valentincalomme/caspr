@@ -10,7 +10,7 @@ from torch import Tensor
 
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.features import Declare
-from caspr.data.items import Dataset
+from caspr.data.records import Dataset
 from caspr.data.rounds import RoundsByLength
 from caspr.data.segments import SegmentInput
 from caspr.data.ten_pairs import ten_pairs
@@ -36,7 +36,7 @@ from caspr.training.fit import FitSettings, Training
 
 EXAMPLES = ten_pairs(build=SegmentInput())
 WITH_FEATURES = [Declare(levels=2).example(example) for example in EXAMPLES]
-VOCABULARY = Vocabulary.of(token for example in WITH_FEATURES for token in example.request.tokens())
+VOCABULARY = Vocabulary.of(token for example in WITH_FEATURES for token in example.tokens())
 
 
 FEATURES = FeatureSettings(size=12, levels=2, merge=GatedSettings(kind="gated"), files={})
@@ -44,6 +44,7 @@ MODEL = ModelSettings(
     size=16,
     dropout=0.1,
     projection="tanh",
+    segments="running on",
     encoder=TransformerSettings(kind="transformer", layers=1, heads=2),
     reader=AttentionSettings(kind="attention", layers=1, heads=2),
 )
@@ -60,7 +61,7 @@ def test_a_loaded_model_gives_the_same_distances(predictor: Predictor, tmp_path:
     """Nothing is passed to loading but the path. It is asked with and without features."""
     save_model(tmp_path / "new" / "model.pt", predictor, FEATURES, MODEL)
     loaded = load_model(tmp_path / "new" / "model.pt")
-    requests = [example.request for example in (*EXAMPLES, *WITH_FEATURES)]
+    requests = [example.requests()[0] for example in (*EXAMPLES, *WITH_FEATURES)]
     assert loaded.predict_all(requests) == predictor.predict_all(requests)
     assert list(loaded.vocabulary) == list(VOCABULARY)
 
@@ -83,11 +84,11 @@ def test_a_loaded_model_can_be_trained_further(predictor: Predictor, tmp_path: P
         examples=WITH_FEATURES,
         vocabulary=loaded.vocabulary,
         objective=RankingHinge(margin=0.2),
-        course=RoundsByLength([example.request.input.length for example in WITH_FEATURES], batch_size=5, seed=0),
+        course=RoundsByLength([example.input.length for example in WITH_FEATURES], batch_size=5, seed=0),
         rules=[],
         settings=FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.0),
     ).run()
-    request = WITH_FEATURES[0].request
+    request = WITH_FEATURES[0].requests()[0]
     assert outcome.progress.steps == 2
     assert loaded.predict(request) != load_model(tmp_path / "model.pt").predict(request)
 
@@ -122,7 +123,7 @@ def train_with_words(settings: RunSettings, dataset: Dataset, *, rounds: int = 2
         tasks=replace(settings.tasks, named=named),
         training=replace(settings.training, rounds=rounds),
     )
-    return train(prepare(settings, read=lambda _: dataset), settings, look=lambda *_: None)
+    return train(prepare(settings, read=lambda *_: dataset), settings, look=lambda *_: None)
 
 
 EVERYTHING = {"merge.embedding", "merge.gates", "merge.itself", "connector", "encoder", "reader", "projector"}
@@ -135,7 +136,7 @@ def test_saved_features_can_be_used_in_a_new_model_of_another_size(
     """The vectors of tokens are those that were learned, and the rest is new."""
     settings = replace(tiny, features=SavedFeatureSettings(checkpoint=checkpoint), model=replace(tiny_model, size=20))
     start = start_model(settings)
-    tokens = [token for example in WITH_FEATURES for token in example.request.candidates]
+    tokens = [token for example in WITH_FEATURES for token in example.targets[0].candidates]
     assert start.predictor.embedder.embed_all(tokens).equal(predictor.embedder.embed_all(tokens))
     assert (start.features, start.model.size) == (FEATURES, 20)
 
@@ -149,7 +150,7 @@ def test_a_whole_model_can_be_the_start(checkpoint: str, predictor: Predictor, t
         model=SavedModelSettings(checkpoint=checkpoint),
     )
     start = start_model(whole)
-    requests = [example.request for example in WITH_FEATURES]
+    requests = [example.requests()[0] for example in WITH_FEATURES]
     assert start.model == MODEL
     assert start.predictor.predict_all(requests) == predictor.predict_all(requests)
 

@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.core.tokens import Feature, Key, Token
+from caspr.core.tokens import Feature, Key, Token, Weighted
 
 HAS_PROPERTY = Token(role="has_property")
 GERMANIC = Token(family="germanic")
@@ -57,17 +57,17 @@ def test_a_token_reads_back_what_it_writes(key: str, value: str) -> None:
 
 @pytest.mark.spec("TOKEN-8")
 def test_all_ways_to_write_features_mean_the_same() -> None:
-    """The dictionary gives the role, one thing needs no list, and only a weight or a polarity needs `Feature`."""
+    """The dictionary gives the role, one thing needs no list, and a weight stands beside its feature."""
     german, english = Token(language="german"), Token(language="english")
     similar_to = Token(role="similar_to")
     written = Token(
         language="dutch",
-        features={"has_property": GERMANIC, "similar_to": [Feature(german, weight=0.8), english]},
+        features={"has_property": GERMANIC, "similar_to": [(Feature(german), 0.8), english]},
     )
     assert written.features == (
-        Feature(role=HAS_PROPERTY, token=GERMANIC),
-        Feature(role=similar_to, token=german, weight=0.8),
-        Feature(role=similar_to, token=english),
+        Weighted(Feature(role=HAS_PROPERTY, token=GERMANIC)),
+        Weighted(Feature(role=similar_to, token=german), 0.8),
+        Weighted(Feature(role=similar_to, token=english)),
     )
     assert Token(language="dutch", features=written.features) == written
 
@@ -77,7 +77,7 @@ def test_without_a_dictionary_the_role_is_has_property() -> None:
     """As in the files with features. A feature that has a role keeps it."""
     part_of = Feature(GERMANIC, role=Token(role="part_of"))
     token = Token(language="dutch", features=[GERMANIC, part_of])
-    assert token.features == (Feature(role=HAS_PROPERTY, token=GERMANIC), part_of)
+    assert token.features == (Weighted(Feature(role=HAS_PROPERTY, token=GERMANIC)), Weighted(part_of))
     assert Token(language="dutch", features=GERMANIC).features == token.features[:1]
 
 
@@ -99,7 +99,7 @@ def test_features_one_by_one() -> None:
             "has_property": GERMANIC,
             "is_a": "concept:language",
             "part_of": "family:indo_european",
-            "similar_to": Feature(german, weight=0.8, polarity=0.5),
+            "similar_to": (Feature(german, polarity=0.5), 0.8),
             "borrows_from": "language:french",
         },
     )
@@ -123,7 +123,7 @@ def test_a_feature_points_to_one_token() -> None:
         plain.similar_to("language:english", language="german")
     with pytest.raises(ValueError, match="one key with one value"):
         plain.similar_to()
-    assert plain.has_property("weight:heavy").features[0].token == Token(weight="heavy")
+    assert plain.has_property("weight:heavy").features[0].feature.token == Token(weight="heavy")
 
 
 def test_features_can_be_replaced() -> None:
@@ -153,8 +153,8 @@ def test_a_role_has_the_key_role() -> None:
 @pytest.mark.spec("TOKEN-5")
 def test_polarity_and_weight_are_one_unless_declared() -> None:
     """A simple feature needs neither."""
-    feature = Feature(role=HAS_PROPERTY, token=GERMANIC)
-    assert (feature.polarity, feature.weight) == (1.0, 1.0)
+    [(feature, weight)] = Token(language="dutch", features=GERMANIC).features
+    assert (feature.polarity, weight) == (1.0, 1.0)
 
 
 @pytest.mark.spec("TOKEN-5")
@@ -170,4 +170,4 @@ def test_a_polarity_outside_its_range_is_refused(polarity: float) -> None:
 def test_a_weight_outside_its_range_is_refused(weight: float) -> None:
     """A negative or infinite weight would break the average of a group."""
     with pytest.raises(ValueError, match="weight"):
-        Feature(role=HAS_PROPERTY, token=GERMANIC, weight=weight)
+        Token(language="dutch", features=(Feature(GERMANIC), weight))

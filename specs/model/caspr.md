@@ -16,6 +16,7 @@ Puts the merge, the connector, the encoder, the reader and the projector togethe
 - **MODEL-5** A distance is divided by the square root of the size of a vector, so a margin means the same for a small and a large model.
 - **MODEL-3** The parts are passed in, so any of them can be replaced by another with the same protocol.
 - **MODEL-4** The candidates that share a batch with a request don't change its distances.
+- **MODEL-6** Requests about the same input are read together, so the encoder reads that input once.
 
 ## Not included
 - Learning: `specs/objective/hinge.md`.

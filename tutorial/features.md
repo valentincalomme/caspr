@@ -6,7 +6,7 @@ A **feature** links a token to another token. The **role** says how the two are 
 ```python
 dutch = Token(language="dutch").has_property(family="germanic")
 
-[germanic] = dutch.features
+[(germanic, _)] = dutch.features
 assert germanic.role == Token(role="has_property")
 assert germanic.token == Token(family="germanic")
 ```
@@ -75,7 +75,7 @@ A polarity between -1 and 1 says whether something holds or its opposite does. N
 negative = Token(sentiment="negative").has_property(sentiment="positive", polarity=-1)
 ```
 
-Weight and polarity are 1 unless you say otherwise. In a dictionary, wrap the token in `Feature` to set them: `Feature(Token(language="german"), weight=0.8)`.
+Weight and polarity are 1 unless you say otherwise. In a dictionary, wrap the token in `Feature` for a polarity, and put a weight beside it: `(Feature(Token(language="german"), polarity=-1), 0.8)`.
 
 ## Features of features
 
@@ -86,7 +86,7 @@ A feature points to a token, and that token can have features too.
 germanic = Token(family="germanic").part_of(family="indo_european")
 dutch = Token(language="dutch").has_property(germanic)
 
-assert dutch.features[0].token.features[0].token == Token(family="indo_european")
+assert dutch.features[0].feature.token.features[0].feature.token == Token(family="indo_european")
 ```
 
 Following a feature once is called a **level**. Indo-European is two levels away from Dutch.
@@ -105,7 +105,7 @@ from caspr.data.features import Declare, DeclaredFeatures, default_features, rea
 ```python
 known = default_features()
 
-assert [str(feature.token) for feature in known.features(Token(character="é"))] == [
+assert [str(feature.token) for feature, _ in known.features(Token(character="é"))] == [
     "symbol:letter",
     "script:latin",
     "letter:e",
@@ -131,11 +131,11 @@ These descriptions work like tables that point to each other. German is describe
 <!-- code: tests/usage/test_tokens.py:explicit -->
 ```python
 dutch = Token(language="dutch").similar_to(language="german")
-assert dutch.features[0].token.features == ()  # only the name of German
+assert dutch.features[0].feature.token.features == ()  # only the name of German
 
 german = Token(language="german").has_property(family="germanic")
 dutch = Token(language="dutch").similar_to(german)
-assert dutch.features[0].token.features == german.features
+assert dutch.features[0].feature.token.features == german.features
 ```
 
 The model gives a prediction either way. It just knows less.
@@ -174,8 +174,8 @@ Read back, the table holds the same features:
 ```python
 table = read_features(folder / "dutch.toml")
 
-to_german, to_germanic = table.features(dutch)
-assert to_german == dutch.features[0]
+(to_german, _), (to_germanic, _) = table.features(dutch)
+assert to_german == dutch.features[0].feature
 assert to_germanic.token == Token(family="germanic")  # only the name, as in the file
 assert table.features(to_germanic.token) == germanic.features  # from its own entry
 ```
@@ -231,9 +231,9 @@ Describe something new in the same form. This is `frisian.toml`, with a language
 ```python
 own = read_features(folder / "frisian.toml")
 
-similar, family = own.features(Token(language="frisian"))
+(similar, weight), (family, _) = own.features(Token(language="frisian"))
 assert str(similar.token) == "language:dutch"
-assert similar.weight == 0.9
+assert weight == 0.9
 assert str(family.token) == "family:germanic"
 ```
 
@@ -256,7 +256,7 @@ Use this if the facts come from a program or a database.
 vowel = Feature(Token(sound="vowel"))
 vowels = DeclaredFeatures({Token(character=letter): (vowel,) for letter in "aeiou"})
 
-assert vowels.features(Token(character="a")) == (vowel,)
+assert vowels.features(Token(character="a")) == ((vowel, 1),)
 ```
 
 ## Shuffled features, as a control

@@ -2,9 +2,7 @@
 
 import pytest
 
-from caspr.data.entailment import HYPOTHESIS, PREMISE
-from caspr.data.items import Dataset, Item, Label, Origin
-from caspr.data.segments import Segment
+from caspr.data.records import Choice, Dataset, Label, Origin, Record, Segment
 from caspr.data.splits import Split, SplitPlan
 from caspr.data.ten_pairs import PAIRS
 from caspr.experiments.settings import (
@@ -30,15 +28,15 @@ SPLITS: tuple[Split, ...] = ("train", "dev", "test")
 @pytest.fixture
 def dataset() -> Dataset:
     """The same ten pairs for training, development and test."""
-    items = tuple(
-        Item(
-            origin=Origin(source="made up", item=str(line), line=line, language="en"),
-            segments=(Segment(token=PREMISE, text=premise), Segment(token=HYPOTHESIS, text=hypothesis)),
-            labels=(Label(field="entailment", value=answer),),
+    records = tuple(
+        Record(
+            origin=Origin(source="made up", position=position),
+            segments=(Segment(name="premise", text=premise), Segment(name="hypothesis", text=hypothesis)),
+            labels=(Label("entailment", Choice(answer.value)), Label("language", Choice("english"))),
         )
-        for line, (premise, hypothesis, answer) in enumerate(PAIRS)
+        for position, (premise, hypothesis, answer) in enumerate(PAIRS)
     )
-    return Dataset(splits=dict.fromkeys(SPLITS, items))
+    return Dataset(splits=dict.fromkeys(SPLITS, records))
 
 
 @pytest.fixture
@@ -54,6 +52,7 @@ def tiny_model() -> ModelSettings:
         size=32,
         dropout=0.0,
         projection="tanh",
+        segments="running on",
         encoder=TransformerSettings(kind="transformer", layers=1, heads=4),
         reader=AttentionSettings(kind="attention", layers=1, heads=4),
     )
@@ -75,7 +74,12 @@ def tiny(tiny_features: FeatureSettings, tiny_model: ModelSettings) -> RunSettin
             },
             named={
                 "entailment": LabelSettings(
-                    kind="label", data="pairs", field="entailment", metric="accuracy", references=("word overlap",)
+                    kind="label",
+                    data="pairs",
+                    concept="entailment",
+                    space="relation",
+                    metric="accuracy",
+                    references=("word overlap",),
                 )
             },
         ),

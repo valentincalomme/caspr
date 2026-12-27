@@ -6,9 +6,8 @@ from collections.abc import Sequence
 
 from caspr.core.requests import Request
 from caspr.core.tokens import Token
-from caspr.data.items import Item, Origin
-from caspr.data.segments import Segment, SegmentInput
-from caspr.data.tasks import END, Produce, make_examples
+from caspr.data.records import Label, Origin, Record, Segment, Text
+from caspr.data.tasks import END, Annotator, Task, make_examples, write
 from caspr.experiments.first_prediction import learn_by_heart
 ```
 
@@ -16,29 +15,30 @@ A task can also ask for a text. The model then gives one character at a time, an
 
 <!-- code: tests/usage/test_producing.py:task -->
 ```python
-singular, plural = Token(segment="singular"), Token(segment="plural")
 pairs = [("dog", "dogs"), ("baby", "babies"), ("bus", "buses")]
-items = [
-    Item(
-        origin=Origin(source="made up", item=one, line=line, language="en"),
-        segments=(Segment(token=singular, text=one), Segment(token=plural, text=several)),
+records = [
+    Record(
+        origin=Origin(source="made up", position=position),
+        segments=(Segment(name="word", text=singular),),
+        labels=(Label("plural", Text(plural)),),
     )
-    for line, (one, several) in enumerate(pairs)
+    for position, (singular, plural) in enumerate(pairs)
 ]
-letters = tuple(Token(character=letter) for letter in "abcdefghijklmnopqrstuvwxyz")
-write_plural = Produce(
-    task=Token(task="plural"), source=singular, target=plural, characters=letters, build=SegmentInput()
-)
+spaces = {"character": tuple("abcdefghijklmnopqrstuvwxyz")}
+
+plural = Task(concept="plural", answer=Text)
+annotator = Annotator(tasks=(plural,))
 ```
 
-Each item becomes one example per character. The task stands right behind the text, where the next character will come. The last answer says that the text ends.
+A label with a `Text` is something to write. Each record becomes one example per character. What is written so far is a segment of its own, and the task stands right behind it, where the next character will come. The last answer says that the text ends.
 
 <!-- code: tests/usage/test_producing.py:examples -->
 ```python
-examples = make_examples(write_plural, items, seed="0")
+examples = make_examples(annotator, records, spaces=spaces, seed="0")
 
-assert [example.answer.value for example in examples[:5]] == ["d", "o", "g", "s", "end"]
-assert examples[4].answer == END
+answers = [answer for example in examples for answer in example.answers()]
+assert [answer.value for answer in answers[:5]] == ["d", "o", "g", "s", "end"]
+assert answers[4] == END
 ```
 
 In training, the model sees the right characters so far. When it writes, it sees its own.
@@ -47,10 +47,11 @@ In training, the model sees the right characters so far. When it writes, it sees
 ```python
 predictor, _ = learn_by_heart(examples, seed=0, rounds=300)
 
-def answer(requests: Sequence[Request]) -> list[Token]:
+def predict(requests: Sequence[Request]) -> list[Token]:
     return [prediction.answer for prediction in predictor.predict_all(requests)]
 
-assert write_plural.write(["dog", "baby", "bus"], answer=answer, at_most=10) == ["dogs", "babies", "buses"]
+written = write(annotator, records, task=plural, spaces=spaces, predict=predict, at_most=10)
+assert written == ["dogs", "babies", "buses"]
 ```
 
 The model has learned three words by heart, which says nothing about new ones. It reads the whole text again for every character, so long texts are slow.

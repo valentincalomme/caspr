@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 from torch import Tensor
 
 from caspr.core.requests import Input, PlacedToken, Request
-from caspr.core.tokens import Feature, Key, Token
+from caspr.core.tokens import Feature, Key, Token, Weighted
 from caspr.core.vocabulary import Symbol, Vocabulary
 from caspr.model.batch import TokenIds, make_batch
 from caspr.model.identity import identities
@@ -20,12 +20,12 @@ GERMAN, ENGLISH, LATIN = (Token(text) for text in ("language:german", "language:
 GERMANIC, INDO_EUROPEAN = Token(family="germanic"), Token(family="indo_european")
 
 
-def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1.0) -> Feature:
+def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1.0) -> Weighted:
     """Write a feature on one line."""
-    return Feature(role=Token(role=role), token=token, polarity=polarity, weight=weight)
+    return Weighted(Feature(role=Token(role=role), token=token, polarity=polarity), weight)
 
 
-def dutch(*features: Feature) -> Token:
+def dutch(*features: Weighted) -> Token:
     """The token of the worked example, with these features."""
     return Token(language="dutch", features=features)
 
@@ -110,7 +110,7 @@ FEATURES = st.lists(
 
 @pytest.mark.spec("MERGE-2")
 @given(features=FEATURES)
-def test_every_number_stays_in_range(features: Sequence[Feature]) -> None:
+def test_every_number_stays_in_range(features: Sequence[Weighted]) -> None:
     """Whatever is declared, a vector stays in the same space as all others."""
     assert merged(dutch(*features)).abs().max() < 1
 
@@ -185,7 +185,7 @@ def test_without_features_only_the_identity_is_left() -> None:
 
 @pytest.mark.spec("MERGE-4")
 @given(features=FEATURES, data=st.data())
-def test_the_order_of_features_does_not_matter(features: Sequence[Feature], data: st.DataObject) -> None:
+def test_the_order_of_features_does_not_matter(features: Sequence[Weighted], data: st.DataObject) -> None:
     """Features are a set of facts, not a list."""
     shuffled = data.draw(st.permutations(features))
     assert same(merged(dutch(*features)), merged(dutch(*shuffled)))
@@ -296,15 +296,15 @@ def by_recursion(merge: GatedMerge, token: Token) -> Tensor:
     key = symbol(VOCABULARY.key(token))
     own = merge.gates(key[None], merge.itself, key[None])[0]
     total, gates = own * torch.cat([key, symbol(VOCABULARY.value(token))]), own
-    groups: dict[tuple[Token, str], list[Feature]] = {}
+    groups: dict[tuple[Token, str], list[Weighted]] = {}
     for one in token.features:
-        groups.setdefault((one.role, one.token.key), []).append(one)
+        groups.setdefault((one.feature.role, one.feature.token.key), []).append(one)
     for (role, _), members in groups.items():
         average = torch.zeros(SIZE)
         for one in members:
-            polarity = torch.tensor([1.0, one.polarity]).repeat_interleave(SIZE // 2)
-            average = average + one.weight * polarity * by_recursion(merge, one.token)
-        kind = symbol(VOCABULARY.value(role))[None], symbol(VOCABULARY.key(members[0].token))[None]
+            polarity = torch.tensor([1.0, one.feature.polarity]).repeat_interleave(SIZE // 2)
+            average = average + one.weight * polarity * by_recursion(merge, one.feature.token)
+        kind = symbol(VOCABULARY.value(role))[None], symbol(VOCABULARY.key(members[0].feature.token))[None]
         gate = merge.gates(key[None], *kind)[0]
         total = total + gate * average / sum(one.weight for one in members)
         gates = gates + gate
@@ -313,7 +313,7 @@ def by_recursion(merge: GatedMerge, token: Token) -> Tensor:
 
 @pytest.mark.spec("MERGE-10", "MERGE-12")
 @given(first=FEATURES, second=FEATURES)
-def test_features_are_embedded_like_the_token_itself(first: Sequence[Feature], second: Sequence[Feature]) -> None:
+def test_features_are_embedded_like_the_token_itself(first: Sequence[Weighted], second: Sequence[Weighted]) -> None:
     """The merge gives what plain recursion gives, whatever else is in the batch."""
     family = Token(family="germanic", features=first)
     deep, flat = dutch(feature("has_property", family), *second), dutch(*second)
@@ -326,7 +326,7 @@ def test_features_are_embedded_like_the_token_itself(first: Sequence[Feature], s
 def test_a_deep_fact_reaches_the_token() -> None:
     """What is known about Indo-European changes the vector of Dutch, three features away."""
 
-    def token(*known: Feature) -> Token:
+    def token(*known: Weighted) -> Token:
         root = Token(family="indo_european", features=known)
         return dutch(feature("has_property", Token(family="germanic", features=feature("part_of", root))))
 

@@ -110,7 +110,7 @@ def test_a_plan_that_can_not_be_carried_out_is_refused() -> None:
         replace(PLAN, test=30)
     with pytest.raises(ValueError, match="at least 1 percent"):
         replace(PLAN, train=90, test=0)
-    with pytest.raises(ValueError, match="101 items are asked for, and there are only 100"):
+    with pytest.raises(ValueError, match="101 records are asked for, and there are only 100"):
         draw(LABELS, 101, seed="0")
 
 

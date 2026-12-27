@@ -52,7 +52,7 @@ def small_training(*, rounds: int) -> Training:
         examples=examples,
         vocabulary=vocabulary,
         objective=RankingHinge(),
-        course=RoundsByLength([example.request.input.length for example in examples], batch_size=4, seed=0),
+        course=RoundsByLength([example.input.length for example in examples], batch_size=4, seed=0),
         rules=[NothingLeftToLearn()],
         settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.05),
     )
@@ -102,8 +102,11 @@ Compare the score with something simple. On these ten pairs, always giving the m
 
 <!-- code: tests/usage/test_training.py:score -->
 ```python
-right = [example.answer for example in examples]
-given = [prediction.answer for prediction in predictor.predict_all([example.request for example in examples])]
+right = [answer for example in examples for answer in example.answers()]
+given = [
+    prediction.answer
+    for prediction in predictor.predict_all([request for example in examples for request in example.requests()])
+]
 assert accuracy(given, right) == 100
 
 always_the_same = MostCommonAnswer.learn(right)

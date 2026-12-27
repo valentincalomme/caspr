@@ -7,7 +7,16 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.data.samplers import AdaptiveSampler, Plan, Rounds, Sampler, SizeSampler, TaskExamples, UniformSampler
+from caspr.data.samplers import (
+    AdaptiveSampler,
+    GivenSampler,
+    Plan,
+    Rounds,
+    Sampler,
+    SizeSampler,
+    TaskExamples,
+    UniformSampler,
+)
 
 NLI = TaskExamples(name="nli", count=100, watched=4)
 WORDS = TaskExamples(name="words", count=50, watched=4)
@@ -34,8 +43,14 @@ def by_size(*, tasks: Sequence[TaskExamples] = TASKS, rounds: Rounds = ROUNDS) -
     return SizeSampler(tasks=tasks, rounds=rounds)
 
 
+def given_weights(*, tasks: Sequence[TaskExamples] = TASKS, rounds: Rounds = ROUNDS) -> Sampler:
+    """A sampler that is told how often every task comes up."""
+    weights = {"nli": 5, "words": 3, "tiny": 2}
+    return GivenSampler(tasks=tasks, rounds=rounds, weights={task.name: weights[task.name] for task in tasks})
+
+
 type Make = Callable[..., Sampler]
-every_sampler = pytest.mark.parametrize("make", [adaptive, uniform, by_size])
+every_sampler = pytest.mark.parametrize("make", [adaptive, uniform, by_size, given_weights])
 
 
 def looks(*, nli: int, words: int) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
@@ -97,7 +112,7 @@ def test_a_restored_sampler_continues_as_if_nothing_happened(make: Make) -> None
 @pytest.mark.spec("SAMPLER-3")
 def test_every_sampler_draws_the_same_examples() -> None:
     """The tenth example of a task is the same one, however often the task comes up. Also without the other tasks."""
-    samplers = [adaptive(minimum_share=0.1), uniform(), by_size(), uniform(tasks=[NLI])]
+    samplers = [adaptive(minimum_share=0.1), uniform(), by_size(), given_weights(), uniform(tasks=[NLI])]
     for look in looks(nli=0, words=4):
         samplers[0].observe(look)
     orders = [drawn([sampler.plan(i) for i in range(4)], NLI) for sampler in samplers]
@@ -175,6 +190,30 @@ def test_by_size_follows_the_number_of_training_examples() -> None:
     """96, 46 and 6 examples to train on."""
     shares = shares_after(by_size(), *looks(nli=4, words=0))
     assert shares == {"nli": 96 / 148, "words": 46 / 148, "tiny": 6 / 148}
+
+
+@pytest.mark.spec("SAMPLER-10")
+def test_by_size_can_be_softened() -> None:
+    """With an exponent of a half, 96 examples count four times as much as 6. With 0, size doesn't matter."""
+    half = SizeSampler(tasks=[NLI, TINY], rounds=ROUNDS, exponent=0.5)
+    assert half.plan(0).shares == pytest.approx({"nli": 0.8, "tiny": 0.2})
+    assert SizeSampler(tasks=TASKS, rounds=ROUNDS, exponent=0).plan(0).shares == pytest.approx(
+        dict.fromkeys(("nli", "words", "tiny"), THIRD)
+    )
+
+
+@pytest.mark.spec("SAMPLER-15")
+def test_given_weights_are_followed() -> None:
+    """Whatever the size of the tasks. Every task needs one."""
+    assert given_weights().plan(0).shares == pytest.approx({"nli": 0.5, "words": 0.3, "tiny": 0.2})
+    wrong: list[Mapping[str, float]] = [
+        {"nli": 1, "words": 1},
+        {"nli": 1, "words": 0, "tiny": 1},
+        {"nli": 1, "words": 1, "typo": 1},
+    ]
+    for weights in wrong:
+        with pytest.raises(ValueError, match="every task needs a weight above 0"):
+            GivenSampler(tasks=TASKS, rounds=ROUNDS, weights=weights)
 
 
 @every_sampler

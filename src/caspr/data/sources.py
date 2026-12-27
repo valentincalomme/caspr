@@ -1,57 +1,100 @@
-"""Downloads the files in the manifest, and checks that they are the right ones."""
+"""Where raw records come from. A source knows a file format, and not what the fields mean.
 
-import hashlib
-import tomllib
-import urllib.request
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, fields
+Spec: specs/data/pipeline.md
+"""
+
+import csv
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
-type Download = Callable[[str], bytes]
+type Raw = Mapping[str, object]
 
 
 @dataclass(frozen=True, kw_only=True)
-class Source:
-    """One file, and where it comes from."""
+class Polled[T]:
+    """What a source has now, and where to go on."""
 
-    address: str
-    version: str
-    sha256: str
-    licence: str
-    cite: str
+    records: tuple[T, ...]
+    cursor: str | None = None  # None: going on from here is not possible
+    exhausted: bool = False  # only true if nothing will ever follow
 
 
-def read_manifest(path: Path) -> Mapping[str, Source]:
-    """Read all sources, by name."""
-    sources = {}
-    for name, entry in tomllib.loads(path.read_text(encoding="utf-8")).items():
-        expected = {field.name for field in fields(Source)}
-        if set(entry) != expected or not all(entry.values()):
-            msg = f"'{name}' in {path} needs exactly these fields, all filled in: {', '.join(sorted(expected))}"
-            raise ValueError(msg)
-        sources[name] = Source(**entry)
-    return sources
+class Source[T](Protocol):
+    """Gives raw records on request. It never waits: nothing right now is an empty answer that is not exhausted."""
+
+    def poll(self, *, at_most: int, cursor: str | None = None) -> Polled[T]:
+        """Return the next records, from the cursor on."""
 
 
-def download(address: str) -> bytes:
-    """Get a file over https."""
-    if not address.startswith("https://"):
-        msg = f"only https is allowed, got '{address}'"
+@runtime_checkable
+class Sized(Protocol):
+    """A source that knows how many records it has, and so ends."""
+
+    def __len__(self) -> int:
+        """Return how many records there are."""
+
+
+class ListSource[T]:
+    """Records in memory. Every one has a position."""
+
+    def __init__(self, records: Sequence[T]) -> None:
+        """Keep them in this order."""
+        self._records = tuple(records)
+
+    def __len__(self) -> int:
+        """Return how many records there are."""
+        return len(self._records)
+
+    def __getitem__(self, position: int) -> T:
+        """Return the record at a position, to look up where an example comes from."""
+        return self._records[position]
+
+    def poll(self, *, at_most: int, cursor: str | None = None) -> Polled[T]:
+        """Return the next records."""
+        start = int(cursor or 0)
+        stop = min(start + at_most, len(self))
+        return Polled(records=self._records[start:stop], cursor=str(stop), exhausted=stop == len(self))
+
+
+def table_source(path: Path, *, delimiter: str = ",", quotes: bool = True) -> ListSource[Raw]:
+    """Read a table with a header, such as csv or tsv. Without quotes, they are part of the text."""
+    with path.open(encoding="utf-8", newline="") as file:
+        rows = csv.DictReader(file, delimiter=delimiter, quoting=csv.QUOTE_MINIMAL if quotes else csv.QUOTE_NONE)
+        return ListSource(list(rows))
+
+
+def lines_source(path: Path) -> ListSource[Raw]:
+    """Read a file with a JSON object on every line. Empty lines are skipped."""
+    records = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        if not isinstance(record, dict):
+            msg = f"line {number} of {path} is not an object: {line[:50]}"
+            raise ValueError(msg)  # noqa: TRY004, the file is wrong and not the call
+        records.append(record)
+    return ListSource(records)
+
+
+def collect[T](source: Source[T], *, at_most: int | None = None) -> list[T]:
+    """Take records until there are no more now, or until there are this many.
+
+    A source that doesn't know its size can go on forever, so it needs a number.
+    """
+    if at_most is None and not isinstance(source, Sized):
+        msg = "this source doesn't know how many records it has, so say how many to take at most"
         raise ValueError(msg)
-    with urllib.request.urlopen(address) as response:  # noqa: S310, the line above allows https only
-        content: bytes = response.read()
-    return content
-
-
-def fetch(source: Source, folder: Path, *, get: Download = download) -> Path:
-    """Return the path of the file in this folder, after downloading it if it isn't there."""
-    path = folder / f"{source.sha256[:12]}-{source.address.rpartition('/')[2]}"
-    content = path.read_bytes() if path.exists() else get(source.address)
-    found = hashlib.sha256(content).hexdigest()
-    if found != source.sha256:
-        msg = f"{path if path.exists() else source.address} has checksum {found}, and not {source.sha256}"
-        raise ValueError(msg)
-    if not path.exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-    return path
+    found: list[T] = []
+    cursor: str | None = None
+    while at_most is None or len(found) < at_most:
+        wanted = 1000 if at_most is None else min(1000, at_most - len(found))
+        polled = source.poll(at_most=wanted, cursor=cursor)
+        found += polled.records
+        cursor = polled.cursor
+        if polled.exhausted or not polled.records or cursor is None:
+            break
+    return found

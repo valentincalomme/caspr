@@ -32,7 +32,7 @@ examples = [declare.example(example) for example in ten_pairs(build=SegmentInput
 predictor, _ = learn_by_heart(examples, seed=0, rounds=300)
 
 a_dog_runs = examples[0]
-assert predictor.predict(a_dog_runs.request).answer == ENTAILMENT
+assert predictor.predict(a_dog_runs.requests()[0]).answer == ENTAILMENT
 ```
 
 The model has learned these ten pairs by heart. That shows that the parts work together, and says nothing about language.

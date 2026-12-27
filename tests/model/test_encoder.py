@@ -34,7 +34,13 @@ def test_every_token_can_influence_every_other(encoder: TransformerEncoder, plac
 def test_the_order_in_the_array_does_not_matter(encoder: TransformerEncoder, places: Places) -> None:
     """Spans stand behind the characters in the array, but not in the text."""
     vectors, order = torch.randn(1, 4, 16), torch.tensor([3, 0, 2, 1])
-    shuffled = Places(starts=places.starts[:, order], ends=places.ends[:, order], present=places.present)
+    shuffled = Places(
+        starts=places.starts[:, order],
+        ends=places.ends[:, order],
+        segments=places.segments[:, order],
+        offsets=places.offsets[:, order],
+        present=places.present,
+    )
     torch.testing.assert_close(
         encoder(vectors[:, order], shuffled), encoder(vectors, places)[:, order], atol=1e-5, rtol=1e-5
     )

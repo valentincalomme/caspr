@@ -5,7 +5,7 @@ Spec: specs/core/serialize.md
 
 from typing import NotRequired, TypedDict
 
-from caspr.core.tokens import Feature, Token
+from caspr.core.tokens import Feature, Token, Weighted
 
 
 class WrittenToken(TypedDict):
@@ -27,7 +27,7 @@ def serialize(token: Token, *, levels: int) -> WrittenToken:
     """Write the features of a token inside it, theirs inside those, and so on, up to this many levels."""
     written = WrittenToken(token=str(token))
     if levels > 0 and token.features:
-        written["features"] = [_write(feature, levels=levels - 1) for feature in token.features]
+        written["features"] = [_write(feature, weight, levels=levels - 1) for feature, weight in token.features]
     return written
 
 
@@ -36,22 +36,19 @@ def deserialize(written: WrittenToken) -> Token:
     return Token(written["token"], features=[_read(feature) for feature in written.get("features", ())])
 
 
-def _write(feature: Feature, *, levels: int) -> WrittenFeature:
+def _write(feature: Feature, weight: float, *, levels: int) -> WrittenFeature:
     target = serialize(feature.token, levels=levels)
     written = WrittenFeature(role=feature.role.value, token=target["token"])
     if feature.polarity != 1:
         written["polarity"] = feature.polarity
-    if feature.weight != 1:
-        written["weight"] = feature.weight
+    if weight != 1:
+        written["weight"] = weight
     if "features" in target:
         written["features"] = target["features"]
     return written
 
 
-def _read(written: WrittenFeature) -> Feature:
-    return Feature(
-        deserialize(written),
-        role=Token(role=written["role"]),
-        polarity=written.get("polarity", 1.0),
-        weight=written.get("weight", 1.0),
-    )
+def _read(written: WrittenFeature) -> Weighted:
+    role = Token(role=written["role"])
+    feature = Feature(deserialize(written), role=role, polarity=written.get("polarity", 1.0))
+    return Weighted(feature, written.get("weight", 1.0))

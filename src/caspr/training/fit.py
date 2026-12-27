@@ -13,7 +13,7 @@ from typing import Any, Literal, Protocol
 import torch
 from torch import Tensor
 
-from caspr.core.requests import Example
+from caspr.core.requests import Example, compare
 from caspr.core.vocabulary import ROWS, Symbol, Vocabulary, symbols_of
 from caspr.model.batch import Batch, make_batch
 from caspr.model.caspr import CasprModel
@@ -80,22 +80,45 @@ class Outcome:
 
 @dataclass(frozen=True, kw_only=True)
 class Lesson:
-    """A batch with the right answers, as positions in its list of candidates."""
+    """A batch with everything that has to hold about its distances: the first is smaller than the second.
+
+    Both are numbers in the table of distances, read row by row.
+    """
 
     batch: Batch
-    answers: Tensor
+    nearer: Tensor
+    farther: Tensor
+    examples: int
     characters: int
 
     def to(self, device: torch.device) -> Lesson:
         """Copy everything to a device."""
-        return replace(self, batch=self.batch.to(device), answers=self.answers.to(device))
+        return replace(
+            self, batch=self.batch.to(device), nearer=self.nearer.to(device), farther=self.farther.to(device)
+        )
 
 
 def make_lesson(examples: Sequence[Example], vocabulary: Vocabulary) -> Lesson:
     """Turn examples into tensors."""
-    batch = make_batch([example.request for example in examples], vocabulary)
-    answers = torch.tensor([batch.candidate_tokens.index(example.answer) for example in examples])
-    return Lesson(batch=batch, answers=answers, characters=sum(example.request.input.length for example in examples))
+    batch = make_batch([request for example in examples for request in example.requests()], vocabulary)
+    column = {token: number for number, token in enumerate(batch.candidate_tokens)}
+    nearer: list[int] = []
+    farther: list[int] = []
+    row = 0
+    for example in examples:
+        starts = [(row + number) * len(column) for number in range(len(example.targets))]
+        columns = [[column[token] for token in target.candidates] for target in example.targets]
+        for near, far in compare(example):
+            nearer.append(starts[near.target] + columns[near.target][near.candidate])
+            farther.append(starts[far.target] + columns[far.target][far.candidate])
+        row += len(example.targets)
+    return Lesson(
+        batch=batch,
+        nearer=torch.tensor(nearer, dtype=torch.long),
+        farther=torch.tensor(farther, dtype=torch.long),
+        examples=len(examples),
+        characters=sum(example.input.length for example in examples),
+    )
 
 
 def rate_at(step: int, *, steps: int) -> float:
@@ -180,9 +203,11 @@ class Training:
             self.progress = replace(self.progress, loss_left=self.in_round is not None or self._loss_left())
             self.reason = first_reason(self.rules, self.progress)
         # Always the same ones, because the course looks at which answers change
-        watched = [self.examples[position].request for position in self.course.watched]
-        given = Predictor(model=self.model, vocabulary=self.vocabulary).predict_all(watched)
-        self.course.observe([str(prediction.answer) for prediction in given])
+        watched = [self.examples[position].requests() for position in self.course.watched]
+        given = iter(
+            Predictor(model=self.model, vocabulary=self.vocabulary).predict_all([one for own in watched for one in own])
+        )
+        self.course.observe([" ".join(str(next(given).answer) for _ in own) for own in watched])
         self.rounds += 1
 
     def save(self, checkpoint: Path) -> None:
@@ -227,7 +252,8 @@ class Training:
             group["lr"] = settings.learning_rate * share
         self._optimizer.zero_grad()
         with self._half:
-            loss = self.objective(self.model(lesson.batch), lesson.answers).mean()
+            # Every comparison that doesn't hold counts fully, however many an example has. Only the batch is averaged
+            loss = self._costs(lesson).sum() / lesson.examples
         self._scaler.scale(loss).backward()
         self._scaler.unscale_(self._optimizer)  # before clipping, which looks at the real size
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), settings.clip)
@@ -237,10 +263,15 @@ class Training:
         self.progress = replace(
             progress,
             steps=progress.steps + 1,
-            examples=progress.examples + len(lesson.answers),
+            examples=progress.examples + lesson.examples,
             characters=progress.characters + lesson.characters,
             hours=self._hours_before + (time.monotonic() - self._started) / 3600,
         )
+
+    def _costs(self, lesson: Lesson) -> Tensor:
+        """Return what every comparison costs."""
+        distances = self.model(lesson.batch).flatten()
+        return self.objective(distances[lesson.nearer], distances[lesson.farther])
 
     def _put_back(self) -> None:
         """Undo what the step did to symbols that may not learn. Also weight decay would change them."""
@@ -253,7 +284,7 @@ class Training:
         """Give what was new in these examples a place of its own. They were just trained on, as unknown."""
         new = [position for position in positions if position not in self._met]
         self._met.update(new)
-        self._add(symbols_of(token for position in new for token in self._example(position).request.tokens()))
+        self._add(symbols_of(token for position in new for token in self._example(position).tokens()))
 
     def _add(self, symbols: Iterable[Symbol]) -> None:
         """Give every new symbol a row that starts with the vector it had as an unknown one."""
@@ -293,7 +324,7 @@ class Training:
             for positions in (self._suspects, *self.course.everything()):
                 if positions:
                     lesson = self._lesson(positions)
-                    if self.objective(self.model(lesson.batch), lesson.answers).any():
+                    if self._costs(lesson).any():
                         self._suspects = positions
                         break
             else:

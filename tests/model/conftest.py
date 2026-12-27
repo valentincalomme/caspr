@@ -16,10 +16,11 @@ def fixed_seed() -> None:
 
 
 def place(stretches: Sequence[tuple[int, int]], *, absent: int = 0) -> Places:
-    """One row of places, of which the last few are only there to fill up."""
+    """One row of places in one segment, of which the last few are only there to fill up."""
     table: Tensor = torch.tensor([stretches])
     present = torch.arange(len(stretches))[None] < len(stretches) - absent
-    return Places(starts=table[..., 0], ends=table[..., 1], present=present)
+    zeros = torch.zeros_like(present, dtype=torch.long)
+    return Places(starts=table[..., 0], ends=table[..., 1], segments=zeros, offsets=zeros, present=present)
 
 
 @pytest.fixture

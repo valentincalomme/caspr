@@ -23,8 +23,9 @@ translation = maker.examples(few_words(), TRANSLATION)
 is_a = maker.examples(few_words(), KIND_OF)
 
 example = translation.splits["train"][0]
-assert str(example.request.task.token) == "task:translation"
-assert {str(token) for token in example.request.candidates} == {"answer:yes", "answer:no"}
+[request] = example.requests()
+assert str(request.task.token) == "task:translation"
+assert {str(token) for token in request.candidates} == {"answer:yes", "answer:no"}
 ```
 
 "Is this a translation?" and "is this a kind of that?" use the same code with another relation.
@@ -42,7 +43,7 @@ counts = [TaskExamples(name=name, count=len(own)) for name, own in tasks.items()
 rounds = Rounds(seed=0, steps=5, batch_size=4)
 course = MixedTasks(
     tasks=counts,
-    lengths=[example.request.input.length for example in examples],
+    lengths=[example.input.length for example in examples],
     sampler=UniformSampler(tasks=counts, rounds=rounds),
     rounds=rounds,
 )
@@ -52,7 +53,7 @@ Pass this `course` to `Training` instead of `RoundsByLength`. With `UniformSampl
 
 <!-- code: tests/usage/test_several_tasks.py:plan -->
 ```python
-drawn = [examples[position].request.task.token.value for batch in course.plan(0) for position in batch]
+drawn = [examples[position].targets[0].task.token.value for batch in course.plan(0) for position in batch]
 
 assert drawn.count("entailment") == 10
 assert drawn.count("translation") == 10

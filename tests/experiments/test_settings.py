@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.data.self_supervised import CHANGES
+from caspr.data.prepare import CHANGES
 from caspr.experiments.settings import (
     AdaptiveSettings,
     ChangeName,
@@ -264,12 +264,16 @@ def test_what_may_be_left_out(tiny: RunSettings, tiny_features: FeatureSettings)
     """Only what marks an exception."""
     text = to_toml(replace(tiny, features=replace(tiny_features, files={"characters": FileSettings()})))
     short = text.replace("shuffled = false\n", "")
-    optional = ('train_items = "all"', 'dev_items = "all"', 'test_items = "all"', 'segments = "all"')
-    for line in (*optional, 'references = ["word overlap"]'):
+    optional = (
+        *('train_records = "all"', 'dev_records = "all"', 'test_records = "all"', 'segments = "all"'),
+        *("known = []", 'asked_of = "input"', "candidates = []", "given_away_by = []", 'references = ["word overlap"]'),
+        'space = "relation"',
+    )
+    for line in optional:
+        assert f"{line}\n" in short
         short = short.replace(f"{line}\n", "")
-    assert len(text.splitlines()) - len(short.splitlines()) == 6
     task = parse(RunSettings, tomllib.loads(short)).tasks.named["entailment"]
-    assert task == LabelSettings(kind="label", data="pairs", field="entailment", metric="accuracy")
+    assert task == LabelSettings(kind="label", data="pairs", concept="entailment", metric="accuracy")
     required = [line for line in short.splitlines() if " = " in line]
     for line in required:
         with pytest.raises(ValueError, match=r"Field required|Unable to extract tag"):

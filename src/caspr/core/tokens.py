@@ -6,9 +6,10 @@ Spec: specs/core/tokens.md
 import math
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import KW_ONLY, dataclass, field, replace
-from typing import override
+from typing import NamedTuple, TypeIs, override
 
-type Said = Token | str | Feature | Sequence[Token | str | Feature]
+type One = Token | str | Feature | tuple[Feature, float]
+type Said = One | Sequence[One]
 type Features = Mapping[str, Said] | Said
 
 
@@ -18,14 +19,15 @@ class Token:
 
     key: str
     value: str
-    features: tuple[Feature, ...]
+    features: tuple[Weighted, ...]
 
     def __init__(self, text: str | None = None, /, *, features: Features = (), **pair: str) -> None:
         """Take one key with its value, as `Token(language="dutch")` or as `Token("language:dutch")`.
 
         In a text the first colon splits, so a value can hold colons. A token in the features can be a text too.
         Features are a dictionary from roles to tokens. Without a dictionary the role is `has_property`. Only a feature
-        with a polarity or a weight needs `Feature`. The methods below add features one by one.
+        with a polarity or a weight needs `Feature`, with the weight beside it: `(Feature(german), 0.8)`. They are kept
+        as pairs of a feature and its weight. The methods below add features one by one.
         """
         if text is not None and not pair:
             key, _, value = text.partition(":")
@@ -58,7 +60,7 @@ class Token:
             msg = f"a feature points to one token, got '{token}' and {pair}"
             raise ValueError(msg)
         target = token if isinstance(token, Token) else Token(token, **pair)
-        added = Feature(target, role=Token(role=role), polarity=polarity, weight=weight)
+        added = Weighted(Feature(target, role=Token(role=role), polarity=polarity), weight)
         return self.with_features((*self.features, added))
 
     def has_property(
@@ -110,36 +112,53 @@ class Key:
 
 @dataclass(frozen=True)
 class Feature:
-    """A link to another token. The role says how the two are related."""
+    """A link to another token. The role says how the two are related.
+
+    A weight is not part of it. It only means something next to the other features of the same token.
+    """
 
     token: Token
     _: KW_ONLY
     role: Token = field(default_factory=lambda: Token(role="has_property"))
     polarity: float = 1.0
-    weight: float = 1.0
 
     def __post_init__(self) -> None:
-        """Refuse a role that isn't one, and numbers outside their range."""
+        """Refuse a role that isn't one, and a polarity outside its range."""
         if self.role.key != "role":
             msg = f"a role is a token with the key 'role', got '{self.role}'"
             raise ValueError(msg)
         if not -1 <= self.polarity <= 1:
             msg = f"a polarity lies between -1 and 1, got {self.polarity}"
             raise ValueError(msg)
-        if not 0 <= self.weight < math.inf:
-            msg = f"a weight is a finite number of 0 or more, got {self.weight}"
-            raise ValueError(msg)
 
 
-def _read(features: Features) -> Iterator[Feature]:
-    """Go through the features one by one, each with its role."""
+class Weighted(NamedTuple):
+    """A feature, and how much it counts compared with others of the same kind."""
+
+    feature: Feature
+    weight: float = 1.0
+
+
+def _read(features: Features) -> Iterator[Weighted]:
+    """Go through the features one by one, each with its role and its weight."""
     if isinstance(features, Mapping):
         for name, said in features.items():
-            yield from (replace(feature, role=Token(role=name)) for feature in _read(said))
+            for feature, weight in _read(said):
+                yield Weighted(replace(feature, role=Token(role=name)), weight)
     elif isinstance(features, Token | str):
-        yield Feature(Token(features) if isinstance(features, str) else features)
+        yield Weighted(Feature(Token(features) if isinstance(features, str) else features))
     elif isinstance(features, Feature):
-        yield features
+        yield Weighted(features)
+    elif _is_pair(features):
+        feature, weight = features
+        if not 0 <= weight < math.inf:
+            msg = f"a weight is a finite number of 0 or more, got {weight}"
+            raise ValueError(msg)
+        yield Weighted(feature, weight)
     else:
         for one in features:
             yield from _read(one)
+
+
+def _is_pair(said: Sequence[One] | tuple[Feature, float]) -> TypeIs[tuple[Feature, float]]:
+    return isinstance(said, tuple) and len(said) == 2 and isinstance(said[1], int | float)  # noqa: PLR2004, a pair

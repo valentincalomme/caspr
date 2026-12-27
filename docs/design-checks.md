@@ -463,3 +463,35 @@ Two made-up tasks in one model of the library, with our own loss, one character 
 - Some are far easier than others. Typos are hard here. "Same text" can't be fully solved, because many halves of these sentences also fit another one. It was removed after this check (Valentin, 26 December), so the script now trains twelve tasks.
 - **Made with the same examples in every round.** Since then, self-supervised tasks make new ones in every round. The script does that too, and `fixed` gives the earlier way. It has not been run again.
 - **Limit:** the sentences come from a small pattern. This shows that the tasks can be learned together, not that they help each other. That is experiment B.
+
+## 8.23 Telling segments apart (27 December 2026, `segments.py`)
+Three ways to give attention the segments (`specs/model/positions.md`), in the model of the library. One model learns three made-up tasks together: does "ab" stand inside one segment and not run over from one to the next, do two segments have the same letter at the third place, and which segment has the most a's (a rank). 3,000 texts per task, 64 numbers, 2 layers, 40 rounds, no margin. Three seeds, tested on 500 new texts per task, in %:
+
+| | "ab" inside one segment | Same letter at one place | Most a's, 2 or 3 segments | Most a's, 5 segments, never seen in training |
+|---|---|---|---|---|
+| Running on | 59, 61, 62 | 43, 53, 50 | 35, 33, 40 | 29, 26, 36 |
+| Numbered | 99, 61, 99 | 52, 53, 51 | 69, 36, 28 | 45, 33, 27 |
+| Related | 63, 100, 100 | 45, 54, 53 | 100, 100, 100 | 98, 99, 97 |
+
+- **Running on is the worst of the three.** It never learned the first task well.
+- **Related is the best here.** It is the only one that ranks well in every seed, also with more segments than it was trained on. A relation such as "earlier" stays the same with more segments, and a number such as 5 is new.
+- Related and numbered both solve the first task in two of three seeds. The other seed stays near guessing, so three seeds are few.
+- **Nobody learned the second task.** So it says nothing about the three.
+- The low scores for ranks have another cause as well, see 8.24.
+- **Not tested:** both together, real text, and longer training. The first two tasks alone, with 15 rounds and a margin of 0.1, gave always the same answer in all four runs that finished, so that was too short to compare.
+
+## 8.24 Ranks without a margin (27 December 2026, `segments.py` with a margin and one task)
+A rank only says that one segment has to be nearer to the high end than another. **If a model gives every segment the same place, both distances are equal, and without a margin the loss is zero.** A choice has a similar way out, a place exactly between its candidates. That was not measured here.
+
+Only the task about the most a's: 2,500 texts, 12 rounds, two seeds.
+
+| | Pairs in order, 2 or 3 segments | 5 segments | Pairs less than 0.0001 apart |
+|---|---|---|---|
+| Running on, no margin | 82, 78 | 57, 55 | 100% |
+| Running on, margin 0.1 | 100, 100 | 100, 100 | 0% |
+| Related, no margin | 100, 100 | 97, 96 | 100% |
+| Related, margin 0.1 | 100, 100 | 100, 100 | 0.4% |
+
+- **Without a margin all segments end up at almost the same place.** The order can still be right, but by differences so small that rounding may decide them.
+- With a small margin the differences are real, and the way to tell segments apart no longer matters on this task.
+- **Open:** Valentin wants no margin in general. Options are in `docs/research.md`, 3.6.
