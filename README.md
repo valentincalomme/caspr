@@ -7,6 +7,7 @@
 | `docs/status.md` | Where we are, what comes next, and what is still open. **Start here** |
 | `docs/research.md` | The claims, the design and every decision, by section of the paper |
 | `docs/experiments.md` | Experiments, datasets and evidence per claim |
+| `docs/by-heart.md` | For every task, dataset and language: whether 32 samples can be learned by heart |
 | `docs/datasets.md` | Candidate datasets for more tasks and languages, to choose from |
 | `docs/design-checks.md` | The results of the design checks, the basis for Appendix A |
 | `docs/implementation.md` | What to build, when, and for which experiment |
@@ -30,8 +31,9 @@ uv run ruff check && uv run mypy                                  # lint and typ
 uv run python -m caspr.experiments.speed                          # which graphics card, and how fast
 uv run python -m caspr.experiments.run experiments/sick.toml      # all runs of an experiment, then the table. Can be broken off and started again
 uv run python -m caspr.experiments.table experiments/sick.toml    # only the table, from the recorded runs
+uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only sick massive/nl    # can 32 samples be learned by heart? Without --only: every task, dataset and language
 uv run mlflow ui --backend-store-uri sqlite:///runs/runs.db       # look at the recorded runs in a browser
-CASPR_SICK=<path> CASPR_MASSIVE=<path> CASPR_HELPSTEER=data/raw uv run pytest    # also checks the real files, which are in data/raw after a run
+CASPR_SICK=<path> CASPR_MASSIVE=<path> CASPR_HELPSTEER=data/raw CASPR_DATA=data uv run pytest    # also checks the real files, which are in data/raw after a run
 uv run --with torch design_checks/groups.py                       # one design check
 uvx zensical@0.1.8 serve                                          # the tutorial in a browser, at localhost:8000
 python specs/check_specs.py                                       # specs, and whether tests, code and thesis match them

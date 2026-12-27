@@ -8,7 +8,7 @@ needed for: B
 # Programs
 
 ## Purpose
-Reads Rosetta Code: the same problems, solved in many programming languages. Whether code is a part of the thesis is Valentin's to decide. This makes it possible.
+Reads Rosetta Code: the same problems, solved in many programming languages. Code is part of the thesis, to show that CASPr can handle a task of any shape, and how broadly it can learn (Valentin, 27 December 2026).
 
 ## Promises
 - **PROGRAMS-1** Only programming languages with at least 500 programs are used, which are 53. All programs for one problem are in the same split.
@@ -22,4 +22,4 @@ Reads Rosetta Code: the same problems, solved in many programming languages. Whe
 - The natural language of the comments. The settings say `en`, because they ask for a language, and no label is made from it.
 
 ## Open questions
-- **Is code a part of the thesis?** Experiments B and the further tasks could use it (`docs/experiments.md`, section 4).
+- **Which of the three tasks go into the thesis?** All three can be read. Which experiment uses them is still to be chosen (`docs/experiments.md`, section 4).
