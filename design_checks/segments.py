@@ -6,11 +6,13 @@ Made-up texts of letters. One model per setting learns three tasks together, whi
   most a      ranks segments by how many times they have an a. Trained on 2 and 3 segments, also tested on 5
 "identity" is not in the library: every segment gets a random vector, which is added to all its tokens and to the tasks
 on it. New for every example in training, and from a fixed seed afterwards. Nothing is added for the whole input.
-Usage: python segments.py <"running on" | numbered | related | identity> <seed> <rounds> <texts per task> [<epsilon> <task> <task> ...]
+"small identity" is the same with vectors a tenth as long at the start. "random turn" is "numbered" with random angles
+in place of the number, so that only attention sees them and the tokens stay as they are.
+Usage: python segments.py <"running on" | numbered | related | identity | "small identity" | "random turn"> <seed> <rounds> <texts per task> [<epsilon> <task> <task> ...]
 Equal distances count as wrong in "most a". The share of them is printed, because they show a model that says the same
 about every segment.
 """
-import random, sys, time
+import math, random, sys, time
 from dataclasses import replace
 import torch
 from caspr.core.requests import Rank
@@ -22,7 +24,9 @@ from caspr.data.tasks import Annotator, Task, make_examples
 from caspr.evaluation.scores import pairs_in_order, right_answers
 from caspr.experiments.build import build_model
 from caspr.experiments.first_prediction import FEATURES, MODEL
+from caspr.model import attention
 from caspr.model.attention import Attention
+from caspr.model.positions import angles
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
 from caspr.training.fit import FitSettings, Training
@@ -44,11 +48,21 @@ def most_a(rng, counts):
         texts = [text(rng, "aabc") for _ in range(rng.choice(counts))]; ranks = [one.count("a") for one in texts]
         if len(set(ranks)) > 1: return record(texts, *(Label("most_a", Rank(rank), At(place)) for place, rank in enumerate(ranks)))
 TASKS = {"inside": (inside, Task(concept="inside", answer=Choice, candidates=("yes", "no"), space="answer"), right_answers), "same place": (same_place, Task(concept="same_place", answer=Choice, candidates=("yes", "no"), space="answer"), right_answers), "most a": (most_a, Task(concept="most_a", answer=Rank, asked_of="segment", candidates=("few", "many")), pairs_in_order)}
+def random_turns(model):
+    """Every segment gets random angles, for a quarter of the pairs. The whole input isn't turned."""
+    def turned(places, *, size, segments):
+        if turned.fresh:
+            rng = None if model.training else torch.Generator().manual_seed(0)
+            turned.table = torch.rand(len(places.starts), 12, size // 8, generator=rng) * 2 * math.pi; turned.table[:, 0] = 0; turned.fresh = False
+        by = angles(places, size=size, segments="numbered")
+        return torch.cat([by[..., :-(size // 8)], turned.table[torch.arange(len(places.starts))[:, None], places.segments + 1]], dim=-1)
+    attention.angles = turned
+    model.register_forward_pre_hook(lambda *_: setattr(turned, "fresh", True)); turned.fresh = True
 MANY = Token(most_a="many")
 class Identity(torch.nn.Module):
     """Around the encoder and the reader, which have to add the same vectors."""
-    def __init__(self, encoder, reader, size):
-        super().__init__(); self.encoder, self.reader, self.scale = encoder, reader, torch.nn.Parameter(torch.ones(size))
+    def __init__(self, encoder, reader, size, scale):
+        super().__init__(); self.encoder, self.reader, self.scale = encoder, reader, torch.nn.Parameter(torch.full((size,), scale))
         for part in self.modules():
             if isinstance(part, Attention): part.bias = None  # positions start at 0 in every segment, and nothing else
     def add(self, vectors, places): return vectors + self.scale * self.random[torch.arange(len(vectors))[:, None], places.segments + 1]
@@ -63,9 +77,10 @@ if __name__ == "__main__":
     epsilon = float(sys.argv[5]) if len(sys.argv) > 5 else 0.0; chosen = sys.argv[6:] or list(TASKS)
     make = lambda name, number, some, counts: make_examples(Annotator(tasks=(TASKS[name][1],)), [TASKS[name][0](some, counts) for _ in range(number)], spaces={}, seed="0")
     examples = [one for name in chosen for one in make(name, count, random.Random(f"{name} {seed}"), (2, 3))]
-    vocabulary = Vocabulary(); model = build_model(replace(FEATURES, size=64), replace(MODEL, size=64, segments="related" if kind == "identity" else kind), vocabulary, seed=seed)
-    if kind == "identity":
-        own = Identity(model.encoder, model.reader, 64); del model.encoder, model.reader; model.identity = own; model.encoder, model.reader = own.encode, own.read
+    vocabulary = Vocabulary(); model = build_model(replace(FEATURES, size=64), replace(MODEL, size=64, segments={"identity": "related", "small identity": "related", "random turn": "numbered"}.get(kind, kind)), vocabulary, seed=seed)
+    if kind == "random turn": random_turns(model)
+    if "identity" in kind:
+        own = Identity(model.encoder, model.reader, 64, .1 if "small" in kind else 1.); del model.encoder, model.reader; model.identity = own; model.encoder, model.reader = own.encode, own.read
     outcome = Training(model=model, examples=examples, vocabulary=vocabulary, objective=RankingHinge(epsilon=epsilon), course=RoundsByLength([one.input.length for one in examples], batch_size=32, seed=seed), rules=[], settings=FitSettings(rounds=rounds, seed=seed, learning_rate=2e-3, weight_decay=.05)).run()
     predictor = Predictor(model=model, vocabulary=vocabulary); found = {}
     for name, counts in (*((name, (2, 3)) for name in chosen), *[("most a", (5,))] * ("most a" in chosen)):

@@ -230,7 +230,14 @@ Paper: 3.3.1 and 3.3.2.
 | Related | Every segment starts at 0. Every head learns how much it prefers the same segment, an earlier one, a later one, or the whole input |
 | Running on, as it was | One count over all segments. Only to compare with |
 
-Related was the best in the check, and numbered came second. The settings now use related, until Valentin chooses. In all three, a task on the whole input has no segment, and goes from 0 to the total length. The paper (3.3.2) still describes running on, and changes once this is chosen.
+Numbered and related solve all three made-up tasks, and running on fails one of them. So the check rules out running on, and doesn't choose between the others. The settings use related until Valentin chooses.
+
+**What a segment is (Valentin's idea, 27 December).** A segment has a name, such as `segment:premise`, or is just a text. An embedding represents it: based on the name, or random without one.
+- **The name alone is not enough.** Two answers to one question are both `segment:answer`. So the name says what a segment is, and something else has to keep segments apart. The name is already in the input, as a token that covers the segment.
+- **Random works inside attention:** random angles in place of the number solved all three tasks. A random vector added to the tokens did not.
+- **Random says nothing about order.** For sentences of a story or turns of a conversation, order matters.
+
+In all three, a task on the whole input has no segment, and goes from 0 to the total length. The paper (3.3.2) still describes running on, and changes once this is chosen.
 
 **Revisit:** Heo et al. let each head learn its own mix of the two axes. That was usually, not always, a little better, for about 0.01% extra parameters. In our case a mix of start and end can express the middle or the length.
 
