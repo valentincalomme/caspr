@@ -318,6 +318,8 @@ def test_plurals_from_a_treebank(tmp_path: Path) -> None:
         *[noun("dagjes", "dag", "Plur", tag="mv|dim")] * 3,
         *[noun("daagen", "dag", "Plur", more="|Typo=Yes")] * 3,
         noun("kosten", "kost", "Plur"),
+        noun("Rode", "Rode", "Sing"),
+        noun("Rodes", "Rode", "Plur"),
         noun("monument", "monument", "Sing"),
         noun("oorlogsmonument", "oorlog_monument", "Sing"),
         noun("oorlogsmonumenten", "oorlog_monument", "Plur"),
