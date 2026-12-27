@@ -5,7 +5,7 @@ import torch
 
 from caspr.objective.hinge import RankingHinge
 
-HINGE = RankingHinge()
+HINGE = RankingHinge(epsilon=0)  # so that the numbers are easy to check
 
 
 @pytest.mark.spec("HINGE-1", "HINGE-4")
@@ -37,14 +37,17 @@ def test_what_holds_no_longer_pulls() -> None:
 
 
 @pytest.mark.spec("HINGE-5")
-def test_a_margin_can_be_asked_for() -> None:
-    """Right 0.5, wrong 0.4, 0.6 and 0.8, and a margin of 0.2."""
-    costs = RankingHinge(margin=0.2)(torch.tensor([0.5, 0.5, 0.5]), torch.tensor([0.4, 0.6, 0.8]))
-    torch.testing.assert_close(costs, torch.tensor([0.3, 0.1, 0.0]))
+def test_equal_distances_are_not_separated() -> None:
+    """They are pulled apart as hard as a clear mistake. A difference larger than epsilon is enough."""
+    nearer = torch.tensor([0.5, 0.5, 0.5], requires_grad=True)
+    costs = RankingHinge(epsilon=0.01)(nearer, torch.tensor([0.5, 0.505, 0.52]))
+    costs.sum().backward()
+    torch.testing.assert_close(costs, torch.tensor([0.01, 0.005, 0.0]))
+    torch.testing.assert_close(nearer.grad, torch.tensor([1.0, 1.0, 0.0]))
 
 
 @pytest.mark.spec("HINGE-5")
-def test_a_negative_margin_is_refused() -> None:
+def test_a_negative_epsilon_is_refused() -> None:
     """It would call a wrong order right."""
     with pytest.raises(ValueError, match="negative"):
-        RankingHinge(margin=-0.1)
+        RankingHinge(epsilon=-0.1)

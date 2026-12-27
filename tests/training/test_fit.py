@@ -88,7 +88,7 @@ def training_on(
         model=model or tiny_model(symbols=len(vocabulary)),
         examples=examples,
         vocabulary=vocabulary,
-        objective=RankingHinge(margin=1.0),
+        objective=RankingHinge(epsilon=1.0),
         course=RoundsByLength([example.input.length for example in examples], batch_size=batch_size, seed=0),
         rules=[],
         settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.0),

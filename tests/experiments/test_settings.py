@@ -105,7 +105,7 @@ def test_every_part_can_be_written_and_read_back(name: str, text: str, size: int
     features = replace(run.features, files={name: FileSettings(path=text), "characters": FileSettings(shuffled=True)})
     model = replace(run.model, size=size, dropout=share)
     tasks = TaskSettings(sampler=sampler, data=run.tasks.data, named={name: real, **run.tasks.named})
-    training = replace(run.training, margin=share, stop={name: LimitSettings(kind="hours", limit=share)})
+    training = replace(run.training, epsilon=share, stop={name: LimitSettings(kind="hours", limit=share)})
     changed = RunSettings(seed=size, features=features, model=model, tasks=tasks, training=training)
     assert parse(RunSettings, tomllib.loads(to_toml(changed))) == changed
     assert parse(FeatureSettings, tomllib.loads(to_toml(features))) == features
@@ -127,11 +127,11 @@ def test_describing_a_run_needs_no_torch() -> None:
 @pytest.mark.spec("CONFIG-6")
 def test_an_override_changes_what_is_in_a_file(folder: Path) -> None:
     """The rest of the file stays. Settings that were left out can be given too."""
-    text = f"{FILES}seed = 0\n[override]\nmodel.encoder.layers = 9\ntraining.margin = 0.3\n"
+    text = f"{FILES}seed = 0\n[override]\nmodel.encoder.layers = 9\ntraining.epsilon = 0.3\n"
     text = text.replace('"none"', '"default"') + "features.files.languages.shuffled = true\n"
     [run] = read(folder, text).runs
     assert isinstance(run.model, ModelSettings)
-    assert (run.model.encoder.layers, run.model.encoder.heads, run.training.margin) == (9, 4, 0.3)
+    assert (run.model.encoder.layers, run.model.encoder.heads, run.training.epsilon) == (9, 4, 0.3)
     assert run.features.files == {"characters": FileSettings(), "languages": FileSettings(shuffled=True)}
 
 
@@ -141,19 +141,19 @@ def test_every_combination_is_a_run(folder: Path) -> None:
     text = f"""{FILES.replace('features = "none"', "")}
 [sweep]
 features = ["none", "shuffled"]
-training.margin = [0.0, 0.2]
+training.epsilon = [0.0, 0.2]
 model.encoder = [{{ kind = "transformer", layers = 1, heads = 2 }}]
 seed = [0, 1]
 """
     experiment = read(folder, text)
-    assert experiment.swept == ("features", "training.margin", "model.encoder", "seed")
+    assert experiment.swept == ("features", "training.epsilon", "model.encoder", "seed")
     assert experiment.labels[:3] == (
         ("none", "0.0", "transformer, 1, 2", "0"),
         ("none", "0.0", "transformer, 1, 2", "1"),
         ("none", "0.2", "transformer, 1, 2", "0"),
     )
-    runs = [(to_toml(run.features).count("[files."), run.training.margin, run.seed) for run in experiment.runs]
-    assert runs == [(files, margin, seed) for files in (0, 2) for margin in (0.0, 0.2) for seed in (0, 1)]
+    runs = [(to_toml(run.features).count("[files."), run.training.epsilon, run.seed) for run in experiment.runs]
+    assert runs == [(files, epsilon, seed) for files in (0, 2) for epsilon in (0.0, 0.2) for seed in (0, 1)]
 
 
 def test_a_swept_list_fits_in_one_cell(folder: Path) -> None:

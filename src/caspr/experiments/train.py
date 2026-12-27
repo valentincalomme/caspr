@@ -248,7 +248,7 @@ def train(
         examples=[example for own in examples.values() for example in own],
         in_round=_joined(tasks),
         vocabulary=predictor.vocabulary,
-        objective=RankingHinge(margin=training.margin),
+        objective=RankingHinge(epsilon=training.epsilon),
         course=build_course(settings.tasks.sampler, examples, batch_size=training.batch_size, seed=settings.seed),
         rules=build_rules(training.stop),
         settings=FitSettings(

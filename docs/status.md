@@ -44,7 +44,7 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 |---|---|---|
 | Which datasets for the wider set of tasks? | Question answering, sentiment, translation, named entities, part of speech, toxicity, sarcasm. `docs/experiments.md`, section 4 | Every table with results |
 | How do segments show that they don't continue each other? | Valentin: not by running on alone. A number per segment, or a learned preference per head. Both are built. The preference was best on made-up data, and is used until this is chosen. `docs/research.md`, 3.2 | How the model reads two texts, and paper 3.3.2 |
-| Do ranks need a margin? | Without one, all segments end up at almost the same place, with zero loss. `docs/research.md`, 3.6 | Judging the output of language models |
+| How large is the epsilon of the loss? | Two distances closer than this are not told apart. Built with 0.001. 0.0001 and 0.01 also worked on made-up ranks. `docs/research.md`, 3.6 | The loss |
 | Which tasks are asked together in one example? | The library can, the settings give every task its own. `specs/data/tasks.md` | Attention between tasks, S5 |
 | Which research question does judging the output of language models answer? | It is the third core experiment, with HelpSteer. Proposal: RQ2 and RQ3. `docs/experiments.md`, section 4 | Its protocol |
 | The 37 questions in `docs/inputs-and-tasks.md` | The library answers some of them. `docs/implementation.md`, section 3 | Differs per question |

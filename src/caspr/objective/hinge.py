@@ -7,6 +7,8 @@ from typing import Protocol
 
 from torch import Tensor
 
+EPSILON = 0.001  # two distances that differ by less are not told apart
+
 
 class Objective(Protocol):
     """Says how wrong the distances are."""
@@ -16,15 +18,19 @@ class Objective(Protocol):
 
 
 class RankingHinge:
-    """How much nearer the wrong one is. Zero once the comparison holds."""
+    """How much nearer the wrong one is. Zero once the two distances are separated in the right order.
 
-    def __init__(self, *, margin: float = 0.0) -> None:
-        """Take a margin, if the right one also has to be nearer by some distance."""
-        if margin < 0:
-            msg = f"the margin can't be negative, got {margin}"
+    Without an epsilon, two equal distances would give no loss, and a model that gives every input the same place would
+    have nothing to learn.
+    """
+
+    def __init__(self, *, epsilon: float = EPSILON) -> None:
+        """Say from which difference on two distances are separated."""
+        if epsilon < 0:
+            msg = f"epsilon can't be negative, got {epsilon}"
             raise ValueError(msg)
-        self._margin = margin
+        self._epsilon = epsilon
 
     def __call__(self, nearer: Tensor, farther: Tensor, /) -> Tensor:
         """Compare them one by one. Adding up is left to whoever trains."""
-        return (nearer - farther + self._margin).clamp(min=0)
+        return (nearer - farther + self._epsilon).clamp(min=0)

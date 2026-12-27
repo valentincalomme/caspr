@@ -83,7 +83,7 @@ def test_a_loaded_model_can_be_trained_further(predictor: Predictor, tmp_path: P
         model=loaded.model,
         examples=WITH_FEATURES,
         vocabulary=loaded.vocabulary,
-        objective=RankingHinge(margin=0.2),
+        objective=RankingHinge(epsilon=0.2),
         course=RoundsByLength([example.input.length for example in WITH_FEATURES], batch_size=5, seed=0),
         rules=[],
         settings=FitSettings(rounds=1, seed=0, learning_rate=1e-3, weight_decay=0.0),

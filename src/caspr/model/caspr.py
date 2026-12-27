@@ -39,6 +39,6 @@ class CasprModel(nn.Module):
         projections = self.projector(self.reader(tasks, batch.task_places, encoded, batch.input_places))
         candidates = self.merge(batch.candidates)[0]
         asked = projections[batch.rows, batch.columns]
-        # Per number, so that the same margin means the same for a small and a large model
+        # Per number, so that the same epsilon means the same for a small and a large model
         distances: Tensor = torch.cdist(asked, candidates) / candidates.shape[-1] ** 0.5
         return distances.masked_fill(~batch.allowed, torch.inf)

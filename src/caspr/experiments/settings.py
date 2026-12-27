@@ -422,7 +422,7 @@ class TrainingSettings:
     batch_size: int
     learning_rate: float
     weight_decay: float
-    margin: float
+    epsilon: float  # from which difference on two distances count as separated
     stop: Mapping[str, OneRule]  # the first one that applies is the reason
     metrics: EverySettings
     checkpoints: EverySettings

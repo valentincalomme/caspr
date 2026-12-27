@@ -2,7 +2,7 @@ rounds = 2
 batch_size = 4
 learning_rate = 1e-3
 weight_decay = 0.05
-margin = 0.0
+epsilon = 0.001         # two distances that differ by less are not told apart
 
 [stop.learned]
 kind = "nothing left to learn"

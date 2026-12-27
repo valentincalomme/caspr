@@ -88,7 +88,7 @@ def tiny(tiny_features: FeatureSettings, tiny_model: ModelSettings) -> RunSettin
             batch_size=4,
             learning_rate=1e-3,
             weight_decay=0.05,
-            margin=0.0,
+            epsilon=0.001,
             stop={"learned": NothingLeftSettings(kind="nothing left to learn")},
             metrics=EverySettings(every=1),
             checkpoints=EverySettings(every=1),

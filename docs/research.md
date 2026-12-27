@@ -294,8 +294,9 @@ Paper: 3.3.3.
 ### 3.6 Learning objective (Settled)
 Paper: 3.5.
 
-- **No margin (Valentin, 26 December).** If the correct target is the nearest, loss and gradient are zero, however small the difference. Otherwise the loss is the sum of how much nearer each closer target is. This replaces a small flat margin.
-- **Why:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions. A margin is not compared: there shouldn't be any in general (Valentin, 26 December).
+- **No margin (Valentin, 26 December).** Once the correct target is separated from the others, loss and gradient are zero. Otherwise the loss is the sum of how much nearer each closer target is. This replaces a small flat margin.
+- **A tiny epsilon says what separated means (Valentin, 27 December).** Two distances that differ by less than 0.001 are not told apart, and still give loss. Without it, a model that gives every segment the same place has no loss, and that is what happened with ranks (design check 8.24). The size is a proposal. It holds for all tasks, so ranks are no exception. For comparison: labels lay 0.5 apart on ten made-up pairs.
+- **Why no margin:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions. A margin is not compared: there shouldn't be any in general (Valentin, 26 December).
 - **The sum is not divided by the number of wrong candidates (Valentin, 26 December, and again on 27 December).** Every pair in the wrong order counts fully. More candidates, or tiers, give more signals. The consequence: a task with many labels weighs more while it is still wrong.
 - Precedence extends this to tiers: earlier tiers nearer than later ones, no order inside a tier.
 - **Two kinds of relative labels (Settled, from Valentin's document of 26 December).** A label can rank answers for one text: a review with 4 stars is nearest to 4, then to 3 and 5, then 2, then 1. That gives 9 comparisons instead of 4. Or it can rank texts for one answer: "Brussels." is more correct than "Antwerp.". Which answers come close belongs to the label of an example, not to the task.
@@ -303,11 +304,7 @@ Paper: 3.5.
 - **A new label:** tune its own value first, and leave the shared features alone. Placing it by averaging its examples is a condition in experiment C. That sets a vector directly, while label embeddings are computed from features.
 
 **Revisit**
-- **Ranks without a margin (27 December, design check 8.24).** Two segments at the same place have equal distances, which gives zero loss. In the check all segments ended up less than 0.0001 apart. That matters for judging the output of language models. Options:
-  - **No margin,** and accept that a rank says who is first and nothing about how clear that is.
-  - **A small margin for ranks only.** It solved the check. Choices and texts stay without one.
-  - **Always combine a rank with a label on the same scale,** such as a score from 1 to 5. That keeps the segments apart where the scores differ. Not tested.
-- Without a margin, all targets on one point also gives zero loss. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
+- Without a margin, all targets on one point also gave zero loss. With the epsilon it no longer does. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
 - Vectors no longer have length 1 (26 December, 3.1), so length counts in the distance as well. That fits Snell et al. (2017), who found Euclidean distance clearly better than cosine (68.2 vs 51.5 with five examples).
 - **Projections are limited by a tanh (Valentin, 26 December),** so that they lie in the same range as the labels, and an averaged projection can be turned back into an embedding. Without a margin, that did no harm on ten made-up pairs. No limit stays a setting to compare. See `docs/implementation.md`, 8.13.
 - **Without a margin, projections can lie far from their own target:** 1.3 on ten made-up pairs, where targets were 0.5 apart. With a margin of 0.2 it was 0.3. That may matter for placing a new label by averaging.
@@ -322,7 +319,7 @@ Paper: 3.5.
 - **Sentences:** only the signal between inputs, from translations or sentences that mean the same. A sentence has no concept as its target.
 - Shown in S7. Learning from pairs of inputs is well known, such as in SetFit (Tunstall et al., 2022). Don't claim it as new. What to show is that it needs no separate mechanism.
 
-**No margin here either (Settled, 26 December).** The loss is then also zero when all sentences lie on one point. For words, the concepts keep them apart. For sentences only the other tasks do, so S7 trains this signal together with other tasks and reports the spread of the projections.
+**No margin here either (Settled, 26 December).** The loss was then also zero when all sentences lie on one point. With the epsilon of 27 December it no longer is. For words, the concepts keep them apart. For sentences only the other tasks do, so S7 trains this signal together with other tasks and reports the spread of the projections.
 
 **Watch out**
 - Compare projections of the same task only. The language of "dog" and "hond" differs, so for that task they should not be close.

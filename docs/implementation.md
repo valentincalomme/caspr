@@ -24,7 +24,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
-There is no margin, in general (Valentin, 26 December). The setting still exists, and stays at 0.
+There is no margin (Valentin, 26 December), only an `epsilon` of 0.001 that says when two distances count as separated (27 December). Specs: `specs/objective/hinge.md`.
 
 **Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight. The result is a weighted average of the token itself and its groups, with gates as weights (one per number), and a tanh at the end. Changed on 26 December 2026. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
@@ -85,7 +85,7 @@ Before, this list had a Provider between Example and Sampler, without saying wha
 | In the document | In the library | Why |
 |---|---|---|
 | Split by a hash of the first segment | Percentages, with texts that belong together in one split | Settled on 26 December. The hash can put a sentence in two splits (its question 30) |
-| Loss divided per example, margin of 0.05 | No division, no margin | Valentin, 26 and 27 December |
+| Loss divided per example, margin of 0.05 | No division, and only a tiny epsilon | Valentin, 26 and 27 December |
 | A place in the input as an answer | Not built | Which vectors the places would have is not worked out |
 | Samplers per chain can mix kinds of weights | One kind for all chains | No experiment needs the mix |
 | A recorder makes a live feed repeatable | Not built | There is no live feed |
@@ -499,7 +499,7 @@ rounds = 100
 batch_size = 32
 learning_rate = 1e-3
 weight_decay = 0.05
-margin = 0.0
+epsilon = 0.001           # two distances that differ by less are not told apart
 
 [training.stop.learned]
 kind = "nothing left to learn"

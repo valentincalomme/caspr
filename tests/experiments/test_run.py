@@ -207,9 +207,9 @@ def test_every_task_has_its_own_columns(tiny: RunSettings) -> None:
 
 @pytest.mark.spec("CONFIG-17")
 def test_what_is_kept_along_the_way_does_not_make_another_run(tiny: RunSettings) -> None:
-    """Measuring more often doesn't repeat what is finished. Another margin does."""
+    """Measuring more often doesn't repeat what is finished. Another epsilon does."""
     often = replace(tiny.training, metrics=EverySettings(every=7), checkpoints=EverySettings(every=7))
-    other = replace(tiny.training, margin=0.5)
+    other = replace(tiny.training, epsilon=0.5)
     name = fingerprint(tiny, "v1")
     assert fingerprint(replace(tiny, training=often), "v1") == name
     assert fingerprint(replace(tiny, training=other), "v1") != name

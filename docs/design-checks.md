@@ -480,18 +480,25 @@ Three ways to give attention the segments (`specs/model/positions.md`), in the m
 - The low scores for ranks have another cause as well, see 8.24.
 - **Not tested:** both together, real text, and longer training. The first two tasks alone, with 15 rounds and a margin of 0.1, gave always the same answer in all four runs that finished, so that was too short to compare.
 
-## 8.24 Ranks without a margin (27 December 2026, `segments.py` with a margin and one task)
-A rank only says that one segment has to be nearer to the high end than another. **If a model gives every segment the same place, both distances are equal, and without a margin the loss is zero.** A choice has a similar way out, a place exactly between its candidates. That was not measured here.
+## 8.24 Ranks need an epsilon (27 December 2026, `segments.py` with one task)
+A rank only says that one segment has to be nearer to the high end than another. **If a model gives every segment the same place, both distances are equal, and without an epsilon the loss is zero.** A choice has a similar way out, a place exactly between its candidates. That was not measured here.
 
-Only the task about the most a's: 2,500 texts, 12 rounds, two seeds.
+With an epsilon, two distances have to differ by at least that much before the loss is zero. Only the task about the most a's: 2,500 texts, 12 rounds, two seeds. Pairs in the right order, and how far the two distances of neighbors in the order are apart (the median):
 
-| | Pairs in order, 2 or 3 segments | 5 segments | Pairs less than 0.0001 apart |
-|---|---|---|---|
-| Running on, no margin | 82, 78 | 57, 55 | 100% |
-| Running on, margin 0.1 | 100, 100 | 100, 100 | 0% |
-| Related, no margin | 100, 100 | 97, 96 | 100% |
-| Related, margin 0.1 | 100, 100 | 100, 100 | 0.4% |
+| | Epsilon | 2 or 3 segments | 5 segments | Difference, 2 or 3 segments |
+|---|---|---|---|---|
+| Running on | 0 | 82, 78 | 57, 55 | under 0.0001 |
+| Running on | 0.0001 | 100, 100 | 100, 100 | 0.001 |
+| Running on | 0.001 | 100, 100 | 100, 100 | 0.010 |
+| Running on | 0.01 | 100, 100 | 100, 100 | 0.05 to 0.06 |
+| Running on | 0.1 | 100, 100 | 100, 100 | not measured |
+| Related | 0 | 100, 100 | 97, 96 | under 0.0001 |
+| Related | 0.0001 | 100, 100 | 100, 100 | 0.001 |
+| Related | 0.001 | 100, 100 | 100, 99 | 0.007 to 0.009 |
+| Related | 0.01 | 100, 100 | 99, 99 | 0.05 |
+| Related | 0.1 | 100, 100 | 100, 100 | not measured |
 
-- **Without a margin all segments end up at almost the same place.** The order can still be right, but by differences so small that rounding may decide them.
-- With a small margin the differences are real, and the way to tell segments apart no longer matters on this task.
-- **Open:** Valentin wants no margin in general. Options are in `docs/research.md`, 3.6.
+- **Without an epsilon all segments end up at almost the same place.** The order can still be right, but by differences so small that rounding may decide them.
+- **Any of these epsilons solves it,** also the smallest. The differences end up roughly five to ten times as large as the epsilon, because the loss pulls as hard on a tiny mistake as on a large one.
+- With an epsilon, the way to tell segments apart no longer matters on this task. The low ranks in 8.23 were made without one.
+- **Limit:** one easy task on made-up texts. Whether an epsilon helps or hurts choices was not compared.
