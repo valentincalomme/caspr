@@ -51,7 +51,8 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Licence of Breaking NLI | To be looked up. SIB-200 is CC BY-SA 4.0 | Experiments A and C |
-| Which datasets first, and how do word tasks treat small kinds and words with several answers? | Proposals in `docs/datasets.md` | Section 4 and the tasks to build |
+| Which datasets first? | Proposal in `docs/datasets.md`, section 1 | Section 4 and the tasks to build |
+| Word tasks as grounding: a phase first or alongside, and do word pairs keep a test on new words? | `docs/datasets.md`, section 3 | Experiments B and C, `specs/data/word_pairs.md` |
 | Does the design of the codebase hold? | Proposal in `docs/implementation.md`, section 8 | Implementation |
 | Leave texts of different lengths in one batch? | Built that way. It costs time and no accuracy. `specs/data/mix.md` | Speed of several tasks |
 | Which changes make a run a trial? | Built with code, experiments, `uv.lock` and the data manifest. Documents don't count. `specs/experiments/run.md` | Every table |

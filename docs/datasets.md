@@ -132,11 +132,16 @@ Which languages have gender and case is general knowledge. Only the Dutch treeba
 
 So WordNet suits large kinds, such as animals. For small ones (colours, seasons, fruit) a list by hand of 10 to 50 words per language is better, checked by Valentin for Dutch.
 
+**Word tasks are grounding (Valentin, 27 December).** They inject knowledge, and are not results in themselves. A language uses fewer words than it seems. If the model learns most of them, with their part of speech, what they mean and their translations, that is a kind of pre-training. Together with the self-supervised tasks (masked text, shuffled words) and the features of characters (vowel, consonant, punctuation), it should give the model a basic idea of what language is.
+- **What is measured:** whether the model keeps this knowledge while it learns new things. Not whether it guesses new words.
+- **So small lists are training data:** months, days, seasons and colours are taught, not tested on unseen words.
+
 **What this runs into (Open)**
-1. **Small kinds can't be tested on new words.** There are twelve months, and nobody can guess a month they never saw. Options: use such lists for training only, as vocabulary. Or test across languages: learn the English months, then ask for the Dutch ones.
-2. **A word alone can have several right answers.** "Orange" is a fruit and a colour. In German, "Frauen" fits every case, and "See" has two genders. Options: leave such words out. Ask within a sentence, with Universal Dependencies. Or allow several right answers, which a label can't say today.
-3. **Features can give the answer away.** If "apple" has the feature that it is a fruit, the task is only copying. `given_away_by` in Valentin's document covers this, if we fill it in for every word task.
-4. **All forms of a word belong in one split.** Otherwise "liep" in training gives away "liepen" in test.
+1. **Does word knowledge come first, or alongside?** "Pre-training" can mean a phase before the other tasks, or tasks that are always in the mix. `docs/experiments.md` (B) warns against easy tasks first: in decaNLP that order was the worst of three. Options: a phase first, all together from the start, or both as conditions of B.
+2. **Does grounding replace the test on new words for word pairs?** `specs/data/word_pairs.md` (WORD_PAIRS-12) keeps every narrow word in one split, so that word pairs are tested on new words. If word pairs are grounding too, all words could go into training, and the test becomes retention. Options: keep the split, so that RQ1 and RQ3 can still say something about new words. Or put all words in training, with retention measured on the training words. Or both, a split for the experiments and everything for the final model.
+3. **A word alone can have several right answers.** "Orange" is a fruit and a colour. In German, "Frauen" fits every case, and "See" has two genders. Options: leave such words out. Ask within a sentence, with Universal Dependencies. Or allow several right answers, which a label can't say today.
+4. **Features can give the answer away.** If "apple" has the feature that it is a fruit, the task is only copying. `given_away_by` in Valentin's document covers this, if we fill it in for every word task.
+5. **All forms of a word belong in one split.** Otherwise "liep" in training gives away "liepen" in test. This only matters for the forms that are tested.
 
 ## 4. What to decide or watch
 
