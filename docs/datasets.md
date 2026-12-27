@@ -109,6 +109,8 @@ Valentin's idea (27 December): learn words the way a language learner does, from
 | Gender | "huis" is neuter | Choice | Universal Dependencies, Wiktionary | nl, fr, de, es, ar, hi |
 | Case | "dem Hund" is dative | Choice | Universal Dependencies, UniMorph | de, fi, ar, hi. In Dutch, pronouns only |
 
+Which languages have gender and case is general knowledge. Only the Dutch treebanks were checked for it.
+
 **The sources**
 - **UniMorph does have Dutch.** Its [2.0 paper](https://ar5iv.labs.arxiv.org/html/1810.11101) lists 4,993 words with 55,467 forms, next to 22,765 words for English, 7,535 for French, 15,060 for German, 5,460 for Spanish and 57,642 for Finnish. Our notes said that Dutch isn't mentioned, which is about the 3.0 paper. The Dutch file is CC BY-SA 3.0. Its rows were not looked at.
 - **Wiktionary**, as extracted by kaikki.org: 138,944 Dutch words, with forms and labels such as gender. Licence of the extracted file: not found. The current Dutch file is marked as outdated in its form, so it may move.
