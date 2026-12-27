@@ -10,7 +10,7 @@ uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only xnl
 
 ## Learned by heart
 
-Of 278 checks, 268 were learned: a score of 100% with no loss left. The others are below, and three of them, French verbs, are not finished. "Steps" is how many it took, from the quickest language to the slowest.
+Of 278 checks, 271 were learned: a score of 100% with no loss left. The others are below. "Steps" is how many it took, from the quickest language to the slowest.
 
 | Dataset | Task | Languages | Steps |
 |---|---|---|---|
@@ -47,8 +47,9 @@ Of 278 checks, 268 were learned: a score of 100% with no loss left. The others a
 | UniMorph | `plural` | en, de | 7216 to 12257 |
 | Universal Dependencies | `plural_from_treebank` | nl, fr | 4015 to 9471 |
 | UniMorph | `past_participle` | en, nl, fr, de | 3575 to 11858 |
-| UniMorph | `conjugation` | en, nl, de | 6696 to 12728 |
-| UniMorph | `subjunctive` | nl, de | 3672 to 8325 |
+| UniMorph | `conjugation` | en, nl, fr, de | 6696 to 84660 |
+| UniMorph | `subjunctive` | nl, fr, de | 3672 to 83106 |
+| UniMorph | `conditional` | fr | 74664 |
 | Universal Dependencies | `gender` | nl, fr, de, es, hi | 312 to 504 |
 | Universal Dependencies | `case` | de, fi, ar, hi, and pronouns in en, nl, es | 456 to 696 |
 | Rosetta Code | `programming_language` |  | 360 |
@@ -79,7 +80,6 @@ The self-supervised tasks were done on the requests of MASSIVE:
 | Comparing answers in Dutch (HelpSteer3) | 13 samples instead of 32, all learned. There are only 22 Dutch comparisons with one turn and at most 1,000 characters per text |
 | The made-up word pairs for translation | 24 samples, all learned. There are no more |
 | Plurals in Dutch and French (UniMorph) | The files have no nouns in these languages. Their plurals come from Universal Dependencies, and those were learned |
-| French verbs: conjugation, subjunctive and conditional | Still running. Each verb has up to 24 forms to write, so it takes longer |
 | The subjunctive in English | UniMorph has none there |
 | English into English, Dutch into Dutch | Nothing to ask |
 | The order of segments | No dataset here has texts in a fixed order |
@@ -92,6 +92,7 @@ The self-supervised tasks were done on the requests of MASSIVE:
 - **Words in Hindi and Arabic** were cut into pieces at their vowel signs. That is repaired.
 - **Programs in Python** could mostly not be parsed, because the website puts a special space in empty lines. With normal spaces, 792 of 1,139 can.
 - **Answers of XQuAD** stand one character off in 149 cases, 100 of them in Chinese. They are looked up nearby.
+- **French verbs took the longest**, because 186 to 192 forms were learned there instead of 32. The check takes whole verbs, and some French ones have only one form in the file, so it took more of them.
 
 ## What it doesn't check
 
