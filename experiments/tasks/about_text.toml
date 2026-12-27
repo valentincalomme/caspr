@@ -1,0 +1,78 @@
+# Tasks that need no labels, because they are about the text itself. On Dutch requests to a voice assistant
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.requests]
+source = "massive"
+language = "nl"
+split = { train = 60, dev = 20, test = 20, seed = 0, stratified_by = "intent" }
+
+[named.hidden_character]
+kind = "hidden character"
+data = "requests"
+share = 0.15            # of the characters of a text
+metric = "accuracy"
+
+[named.hidden_word]
+kind = "hidden word"
+data = "requests"
+metric = "accuracy"
+
+[named.missing_space]
+kind = "missing space"
+data = "requests"
+metric = "accuracy"
+
+[named.shuffled_characters]
+kind = "changed or not"
+data = "requests"
+change = "shuffled characters"
+metric = "accuracy"
+
+[named.shuffled_words]
+kind = "changed or not"
+data = "requests"
+change = "shuffled words"
+metric = "accuracy"
+
+[named.shuffled_in_words]
+kind = "changed or not"
+data = "requests"
+change = "shuffled in words"
+metric = "accuracy"
+
+[named.reversed_characters]
+kind = "changed or not"
+data = "requests"
+change = "reversed characters"
+metric = "accuracy"
+
+[named.reversed_in_words]
+kind = "changed or not"
+data = "requests"
+change = "reversed in words"
+metric = "accuracy"
+
+[named.random_characters]
+kind = "changed or not"
+data = "requests"
+change = "random characters"
+metric = "accuracy"
+
+[named.random_words]
+kind = "changed or not"
+data = "requests"
+change = "random words"
+metric = "accuracy"
+
+[named.typo]
+kind = "changed or not"
+data = "requests"
+change = "typo"
+metric = "accuracy"
+
+[named.dropped_word]
+kind = "changed or not"
+data = "requests"
+change = "dropped word"
+metric = "accuracy"

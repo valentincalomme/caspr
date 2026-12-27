@@ -12,11 +12,11 @@ from caspr.core.tokens import Token
 from caspr.data.adapters import Corpus, Length
 from caspr.data.chains import Chain
 from caspr.data.features import Declare
-from caspr.data.helpsteer import helpsteer2, helpsteer3
+from caspr.data.helpsteer import COMPARED, helpsteer2, helpsteer3
 from caspr.data.manifest import fetch, read_manifest
-from caspr.data.massive import massive
-from caspr.data.records import Dataset, Record, take
-from caspr.data.sick import sick
+from caspr.data.massive import LOCALES, massive
+from caspr.data.records import Dataset, Language, Record, take
+from caspr.data.sick import COLUMNS, sick
 from caspr.data.splits import Split
 from caspr.evaluation.scores import (
     NEGATIONS,
@@ -100,22 +100,42 @@ def load(settings: DataSettings, needs: frozenset[str]) -> Dataset:
     if settings.source not in CORPORA:
         msg = f"there is no source '{settings.source}', only {', '.join(CORPORA)}"
         raise ValueError(msg)
-    corpus = CORPORA[settings.source](settings)
+    corpus = CORPORA[settings.source].open(settings)
     if settings.longest is not None:
         corpus = replace(corpus, filters=(*corpus.filters, Length(at_most=settings.longest)))
     return corpus.read(settings.split, needs=needs)
 
 
-# A new dataset is one more line here
-CORPORA: Mapping[str, Callable[[DataSettings], Corpus]] = {
-    "helpsteer2": lambda settings: helpsteer2(
-        lambda: [file("helpsteer2_train"), file("helpsteer2_validation")], language=settings.language
+@dataclass(frozen=True, kw_only=True)
+class Known:
+    """A dataset that can be named in the settings, and the languages that it has."""
+
+    languages: tuple[Language, ...]
+    open: Callable[[DataSettings], Corpus]
+
+
+# A new dataset is one more entry here
+CORPORA: Mapping[str, Known] = {
+    "helpsteer2": Known(
+        languages=("en",),
+        open=lambda settings: helpsteer2(
+            lambda: [file("helpsteer2_train"), file("helpsteer2_validation")], language=settings.language
+        ),
     ),
-    "helpsteer3": lambda settings: helpsteer3(
-        lambda: [file("helpsteer3_train"), file("helpsteer3_validation")], language=settings.language
+    "helpsteer3": Known(
+        languages=COMPARED,
+        open=lambda settings: helpsteer3(
+            lambda: [file("helpsteer3_train"), file("helpsteer3_validation")], language=settings.language
+        ),
     ),
-    "massive": lambda settings: massive(lambda: file("massive"), language=settings.language),
-    "sick": lambda settings: sick(lambda: file("sick"), language=settings.language),
+    "massive": Known(
+        languages=tuple(LOCALES),
+        open=lambda settings: massive(lambda: file("massive"), language=settings.language),
+    ),
+    "sick": Known(
+        languages=tuple(COLUMNS),
+        open=lambda settings: sick(lambda: file("sick"), language=settings.language),
+    ),
 }
 
 
