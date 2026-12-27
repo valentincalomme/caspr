@@ -1,12 +1,12 @@
 # CASPr references
 
-139 sources, one row each. Last checked on 27 December 2026. What they say, and what it means for CASPr, is in `literature/reading-notes.md`.
+140 sources, one row each. Last checked on 27 December 2026. What they say, and what it means for CASPr, is in `literature/reading-notes.md`.
 
 **How far each source was checked**
 
 | Level | Meaning | Count |
 |---|---|---|
-| Read | Claude went through the full paper with specific questions, using a reading tool that returns answers rather than the text. Figures are not visible to it | 138 |
+| Read | Claude went through the full paper with specific questions, using a reading tool that returns answers rather than the text. Figures are not visible to it | 139 |
 | Abstract | Abstract read, and our sentence matches it | 1 |
 
 None of this replaces reading the closest papers yourself. "Unconfirmed" next to a venue means that only the venue still has to be checked.
@@ -90,6 +90,7 @@ None of this replaces reading the closest papers yourself. "Unconfirmed" next to
 | Pagnoni et al. (2025) | Byte Latent Transformer | ACL 2025 | [2025.acl-long.453](https://aclanthology.org/2025.acl-long.453) | Read | 1.4, 2.1 |
 | Pappas and Henderson (2019) | GILE: A Generalized Input-Label Embedding for Text Classification | TACL 7 | [Q19-1009](https://aclanthology.org/Q19-1009) | Read | 1.4, 1.7, 2.5 |
 | Pappas et al. (2020) | Grounded Compositional Outputs for Adaptive Language Modeling | EMNLP 2020 | [2020.emnlp-main.96](https://aclanthology.org/2020.emnlp-main.96) | Read | 2.5, 2.9 |
+| Pasini et al. (2021) | XL-WSD: An Extra-Large and Cross-Lingual Evaluation Framework for Word Sense Disambiguation | AAAI 2021 | [link](https://cdn.aaai.org/ojs/17609/17609-13-21103-1-2-20210518.pdf) | Read | 4.4 |
 | Peters et al. (2019) | Knowledge Enhanced Contextual Word Representations (KnowBert) | EMNLP 2019 | [D19-1005](https://aclanthology.org/D19-1005) | Read | 2.2 |
 | Petrov et al. (2023) | Language Model Tokenizers Introduce Unfairness Between Languages | NeurIPS 2023 | [2305.15425](https://arxiv.org/abs/2305.15425) | Read | 1.4 |
 | Pfeiffer et al. (2021) | AdapterFusion | EACL 2021 | [2021.eacl-main.39](https://aclanthology.org/2021.eacl-main.39) | Read | 2.6 |

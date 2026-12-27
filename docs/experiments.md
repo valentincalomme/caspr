@@ -197,6 +197,24 @@ On the trained model from C, including its new language or task. No weights chan
 
 **What it changes:** character features say little about meaning. For NLI, features must sit on words, for example means `concept:dog`, which is_a `concept:animal`, from a resource such as WordNet. Words have several senses, so the lookup will make mistakes. Measure that.
 
+### Words as features (Valentin, 27 December 2026)
+Valentin's point: knowledge about words is not always possible. The language may be unknown, the same letters can mean something else in another language, and one word can have several meanings.
+- **How it is declared:** a token that covers the word, with its concept as a feature: `segment:word` means `concept:cat`. That a cat is an animal is a feature of the concept, one level further. The model can represent this today. Finding the words and looking them up is issue 25, and not built.
+- **How often it goes wrong, counted on 27 December.** In the wordnets, English and Dutch have 5,345 nouns that are spelled the same, and 799 of those share no meaning, such as "room" and "brand". In the sentences of SICK, about 80% of the English words that can be a noun have several meanings as a noun, and 68% of the Dutch ones. That is a rough upper limit: a word such as "playing" is counted as a noun too. In a Dutch test, always taking the most common meaning is right in 45% of cases (Pasini et al., 2021).
+- **Rule (proposal):** unknown language, no word features. Otherwise compare three versions: only the most common meaning, all meanings with weights, and only words with one meaning. Leave meanings out at random in training.
+- **Meaning as a task (idea of Valentin):** guess the meaning of a word in a sentence. Data: XL-WSD for the concept, WiC-NL and XL-WiC for "the same meaning in two sentences?". With a single word, declaring another language should change the answer: "meer" is a lake in Dutch and a sea in German. That also suits experiment D.
+
+### Code (Valentin, 27 December 2026)
+Valentin's idea: a parser knows exactly what every part of a program is, and spans can say so.
+- **Data (proposal):** [Rosetta Code](https://huggingface.co/datasets/christopher/rosetta-code), GFDL. Downloaded and counted: 79,013 programs, 1,182 problems, 1,006 names of languages, of which 53 have at least 500 programs. 41,290 programs have at most 500 characters. The programs were not checked for errors, and 121 are empty.
+- **Tasks:** which programming language, do two programs solve the same problem, and what is this part (a loop, a comment, the name of a function). The labels of the last one come from a parser.
+- **Parser:** [tree-sitter-language-pack](https://pypi.org/project/tree-sitter-language-pack), MIT, 426 languages according to its page. Not tried. It needs to know the language, so its features give the answer away when the language is asked.
+- **Watch out:** with six common languages, guessing is nearly solved: a pretrained model reports over 99.9% ([CodeBERTa](https://huggingface.co/huggingface/codeberta-language-id)). Short pieces and languages that look alike make it harder.
+- **Later:** finding faulty functions in C (Devign, 21,000 for training), but its functions may be long.
+
+### Learning 32 examples by heart (Settled, Valentin, 27 December 2026)
+Before an experiment uses a dataset, a model learns 32 of its examples by heart, for every combination of task, dataset and language. It shows that the data loads, examples are made, features are added, and the loss reaches zero.
+
 ### Relations between pairs (links everything)
 
 NLI, translation detection, synonyms and "same kind of thing" share one input form: two texts and a question about them.

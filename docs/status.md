@@ -14,7 +14,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | 4. Experimental setup | Draft 1, in the Doc only. Waits for comments. Choices that are not decided carry a comment there |
 | 5 to 7. Results, conclusions, future work | Only the shape, in `docs/research.md` |
 | Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
-| Literature | 139 sources, 138 read with a reading tool that can't see figures |
+| Literature | 140 sources, 139 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below. |
 | Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size, with given weights or adaptively. The data pipeline of `docs/inputs-and-tasks.md` is built: a dataset is an adapter, and a task a few lines of settings. It has every kind of answer in that document, except a place in the text. Only SICK is read with it so far. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
@@ -57,6 +57,8 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
 | Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
+| Which meanings does a word in a sentence get? | Proposal: all possible ones, weighted by how common they are, against only the most common one, and against only words with one meaning. Nothing if the language is unknown. `docs/experiments.md`, section 4 | Experiment A, issue 25 |
+| Does code become part of the thesis? | Valentin would like it (27 December). Proposal: guessing the programming language on Rosetta Code first, then parts of a program from a parser. It was future work in `docs/research.md` | Section 4 |
 | What is declared about intents? | Nothing yet, so experiment A on intents would mostly test the features of characters. Option: the subject and the action of an intent, such as alarm and set | Experiment A |
 | How many examples are "little data"? | Proposal: 100, 400, 1,500 and all | Experiments A and B |
 | Which pretrained encoder is the baseline, and which score for translation? | Not chosen. The encoder should know the four core languages | Experiments A and C, generation |

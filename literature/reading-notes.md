@@ -703,6 +703,12 @@ Ten papers, read with the reading tool, some from stored copies.
 - **Bond and Foster (2013), Open Multilingual Wordnet:** wordnets linked through the concepts of the English one. Senses added from Wiktionary were 94% right on average, German 85%.
 - **For CASPr:** "the longer answer" is a reference to report when answers are compared. Coherence and complexity have weak labels. The errors in the Dutch wordnet become errors in our features.
 
+### Pasini et al. (2021), XL-WSD: which meaning a word has in a sentence
+- **What:** test sets in 18 languages, with Dutch (4,400 words, from the example sentences of Open Dutch WordNet), German (862) and French. English training data from SemCor (226,036 words) and WordNet glosses. For Dutch and German the training data was translated by machine.
+- **Numbers:** always the most common meaning is right in 44.6% of cases in Dutch and 76.0% in German. The best model gets 59.2 and 83.2.
+- **License:** non-commercial, according to its website.
+- **For CASPr:** declaring only the most common meaning of a word would often be wrong in Dutch. The Dutch test sentences come from the resource that we take meanings from, so hide those features.
+
 ### What the endings of long papers added
 - **BabyLM (Warstadt et al.):** several submissions with built-in linguistic structure or ordered training saw little or no gain. Evidence against us, and now in 2.2.
 - **PIXEL (Rust et al.):** less sample-efficient than subword models, by the authors' own account.
