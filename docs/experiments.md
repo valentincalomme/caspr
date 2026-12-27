@@ -169,7 +169,10 @@ On the trained model from C, including its new language or task. No weights chan
 - **Tension:** the supervisor prefers complex tasks over entity tagging. Entities and part of speech are now in the list, next to the harder tasks and not instead of them.
 
 **Judging the output of language models (Valentin, 27 December: "I think so").** A third core experiment, next to NLI and generation. A criterion such as correctness is a task, and "this answer is better than that one" is a label. HelpSteer would be a great dataset for it, because it shows a modern and linguistically interesting task. Sentence ordering and dependency parsing look better as showcases.
-- **Data named in the document:** HelpSteer3 for comparisons of answers, HelpSteer for scores on several criteria. Neither was checked here: the licence, the languages and the lengths of the texts come first.
+- **Data named in the document:** HelpSteer3 for comparisons of answers, HelpSteer for scores on several criteria. Checked and built on 27 December with HelpSteer2, the successor of HelpSteer, and HelpSteer3 (`specs/data/helpsteer.md`). Both are CC BY 4.0.
+- **A bar to beat for comparisons:** in the English comparisons of HelpSteer3 up to 1,000 characters, people prefer the longer answer 54% of the time. So a model that only looks at the length gets 54%. The library doesn't report this next to the scores yet.
+- **First look, not a result:** a tiny model learned the correctness of 16 pairs of short answers by heart, and the preference in nearly all of 16 others. So training works. The test parts had 6 pairs, too few to say anything.
+- **It is slow without a graphics card.** With texts up to 500 characters, one round of 600 examples took about 2 minutes on a processor.
 - **To read before any claim:** TinyRM and other small reward models. Learning from comparisons is not new. What needs evidence is one model for many criteria, absolute and relative labels, and several languages.
 - **Watch out:** an answer of a language model can be far longer than the short texts we settled on.
 - **To decide:** which research question it answers. The proposal is RQ2, many criteria and languages in one model, and RQ3, a criterion that is new.

@@ -139,11 +139,21 @@ type ChangeName = Literal[
 
 @dataclass(frozen=True, kw_only=True)
 class DataSettings:
-    """Where records come from, and which are for training, development and test. That holds for every task on them."""
+    """Where records come from, and which are for training, development and test. That holds for every task on them.
+
+    A record with a text of more than `longest` characters is left out, before the split is made.
+    """
 
     source: str
     language: Language
     split: SplitPlan
+    longest: int | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse to leave out everything."""
+        if self.longest is not None and self.longest < 1:
+            msg = f"longest has to be at least 1, got {self.longest}"
+            raise ValueError(msg)
 
 
 @dataclass(frozen=True, kw_only=True)
