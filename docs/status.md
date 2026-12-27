@@ -11,10 +11,10 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | 1. Introduction | Draft 13. Draft 11 was accepted, changes since are small |
 | 2. Related work | Draft 13, after a wider search. Waits for comments |
 | 3. CASPr | Draft 7, with a new merge in 3.2 and twelve figures. Waits for comments |
-| 4. Experimental setup | Not written. The main choices are made, so it can start |
+| 4. Experimental setup | Draft 1, in the Doc only. Waits for comments. Choices that are not decided carry a comment there |
 | 5 to 7. Results, conclusions, future work | Only the shape, in `docs/research.md` |
 | Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
-| Literature | 129 sources, 128 read with a reading tool that can't see figures |
+| Literature | 140 sources, 139 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below. |
 | Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size, with given weights or adaptively. The data pipeline of `docs/inputs-and-tasks.md` is built: a dataset is an adapter, and a task a few lines of settings. It has every kind of answer in that document, except a place in the text. All datasets of Section 4 are read with it, and `docs/by-heart.md` says for which tasks and languages 32 samples can be learned by heart. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
@@ -34,7 +34,7 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 **Next to the code:**
 1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
 2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
-3. **Write Section 4.** It can start now.
+3. **Decide what Section 4 leaves open.** The comments in the Doc list it, and the main points are among the open questions below.
 
 Getting clearly above 74.8% with word pairs, and then with WordNet, is now in milestones 4 and 5.
 
@@ -62,6 +62,12 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
 | Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
+| When is the meaning of a word certain? | Settled: no meaning if we are not sure, a bare token at most. Proposal: certain means that the language is known and the resource lists one meaning, or that the data was made from the resource. This leaves few features on running text. `docs/experiments.md`, section 4 | Experiment A, issue 25 |
+| Which tasks and data for code? | Code is in the thesis, to show breadth (Settled, 27 December). Proposal: the programming language on Rosetta Code first, then parts of a program from a parser. `docs/experiments.md`, section 4 | Section 4 |
+| What is declared about intents? | Nothing yet, so experiment A on intents would mostly test the features of characters. Option: the subject and the action of an intent, such as alarm and set | Experiment A |
+| How many examples are "little data"? | Proposal: 100, 400, 1,500 and all | Experiments A and B |
+| Which pretrained encoder is the baseline, and which score for translation? | Not chosen. The encoder should know the four core languages | Experiments A and C, generation |
+| Does 3.5.3 still hold? | It says that orderings of answers are not tested. Judging answers does learn from ranks, and the table in 3.4.2 has no row for it | Section 3 |
 | SICK or MultiNLI as main training set? | Depends on the first long runs on SICK | Experiment A |
 | Which datasets first? | Proposal in `docs/datasets.md`, section 1 | Section 4 and the tasks to build |
 | Does the adaptive sampler make the order of tasks matter less? | Valentin expects so, and grounding may come first. To test in B: grounding first against all together. `docs/datasets.md`, section 3 | Experiment B |
