@@ -208,7 +208,7 @@ Valentin's point: knowledge about words is not always possible. The language may
 - **When is a meaning certain? (proposal)** The language is known and the resource lists one meaning, or the data was made from the resource, as with templates and word pairs.
 - **What the rule costs.** In the sentences of SICK, 20% of the English words that can be a noun have one meaning, and 32% of the Dutch ones. "Dog" has seven, so in running text it gets a bare token. About 40% of the sentences get no meaning at all. So in experiment A the features of words can do little on SICK, and knowledge about words has to come from the grounding tasks.
 - **Do bare tokens help?** They made no difference on made-up texts (design check 8.16), which were short, with 60 words. Experiment A gets one extra version: with and without them, on real text.
-- **Meaning as a task (idea of Valentin):** guess the meaning of a word in a sentence. Data: XL-WSD for the concept, WiC-NL and XL-WiC for "the same meaning in two sentences?". With a single word, declaring another language should change the answer: "meer" is a lake in Dutch and a sea in German. That also suits experiment D.
+- **Meaning as a task (idea of Valentin):** guess the meaning of a word in a sentence. Data: XL-WSD for the concept (the copy that can be loaded has German, French and Spanish, not Dutch), WiC-NL and XL-WiC for "the same meaning in two sentences?". With a single word, declaring another language should change the answer: "meer" is a lake in Dutch and a sea in German. That also suits experiment D.
 
 ### Code (Valentin, 27 December 2026)
 **Part of the thesis (Settled, Valentin, 27 December):** it shows that CASPr can handle any shape of task, and the breadth of what it learns. The data and the tasks below are proposals.
@@ -260,7 +260,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 ### Inflection (generative by nature)
 - Make a word plural, or give its past tense or base form. What to produce is a feature of the task: expects `number:plural`.
-- Data: UniMorph for English, French and German. Dutch is there too, with 4,993 words according to the UniMorph 2.0 paper (looked up 27 December, the file itself was not opened). Universal Dependencies is the other source.
+- Data: UniMorph, with participles in English, Dutch, French and German. Plurals only in English and German: the Dutch and French files have no nouns (found while building the check on 32 examples, 27 December). So "a plural in French" needs another source. Universal Dependencies is the other source.
 - Short outputs with mostly one right answer, so a good first test for generation, before translation.
 - **Combining:** on made-up data, asking for French and plural at once fails if the two were never trained together (8.18). Test it with a few combinations in training, and with two steps.
 
