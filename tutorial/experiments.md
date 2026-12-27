@@ -193,6 +193,12 @@ uv run python -m caspr.experiments.table experiments/sick.toml
 uv run mlflow ui --backend-store-uri sqlite:///runs/runs.db
 ```
 
+To check that a dataset and its tasks work before a long run, let a small model learn 32 samples by heart. Without `--only`, it does that for every task, dataset and language that is in `experiments/tasks/`:
+
+```console
+uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only massive/nl
+```
+
 To find out how fast your machine is before a long run:
 
 ```console

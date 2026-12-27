@@ -308,6 +308,7 @@ def f(é):  # é: a comment
     for a in é: b = 'é'; c = 1
     return [
         1]
+f(1)
 """
 
 
@@ -317,7 +318,7 @@ def test_the_parts_of_a_program(tmp_path: Path) -> None:
     rows = [{"task_url": "a", "language_name": "Python", "code": one} for one in (CODE, "print 1")]
     corpus = program_parts(files(tmp_path, table, lambda _: rows * ENOUGH), language="en")
     record = read(corpus)[0]
-    function = CODE.partition("\n")[2].rstrip()
+    function = CODE.partition("\n")[2].removesuffix("\nf(1)\n")
     assert stretches(record, "program_part") == [
         ("import os", "import"),
         (function, "function"),
