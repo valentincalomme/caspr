@@ -3,6 +3,7 @@
 import hashlib
 import io
 import urllib.request
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,26 @@ def test_an_incomplete_source_is_an_error(tmp_path: Path, change: str) -> None:
         read_manifest(tmp_path / "manifest.toml")
 
 
+def test_a_dataset_can_have_several_files(tmp_path: Path) -> None:
+    """Each has a checksum of its own, and the rest is the same for all."""
+    text = """[a]
+address = "https://example.org/v1/"
+version = "1"
+licence = "MIT"
+cite = "Nobody"
+
+[a.files]
+"en/test.txt" = "12"
+"nl/test.txt" = "34"
+"""
+    (tmp_path / "manifest.toml").write_text(text, encoding="utf-8")
+    found = read_manifest(tmp_path / "manifest.toml")
+    assert set(found) == {"a/en/test.txt", "a/nl/test.txt"}
+    assert found["a/nl/test.txt"] == SourceFile(
+        address="https://example.org/v1/nl/test.txt", version="1", sha256="34", licence="MIT", cite="Nobody"
+    )
+
+
 def test_a_file_is_downloaded_once(tmp_path: Path) -> None:
     """The second time, the file that is there is used, and it is what was downloaded."""
     asked: list[str] = []
@@ -47,6 +68,12 @@ def test_a_file_is_downloaded_once(tmp_path: Path) -> None:
     assert first == second
     assert first.read_bytes() == CONTENT
     assert asked == ["https://example.org/a/file.txt"]
+
+
+def test_questions_in_an_address_are_not_in_the_name_of_the_file(tmp_path: Path) -> None:
+    """Windows can't save a file with a question mark in its name."""
+    asked = replace(source(), address="https://example.org/a/download?id=1&confirm=t")
+    assert fetch(asked, tmp_path, get=lambda _: CONTENT).name.endswith("-download")
 
 
 def test_a_wrong_download_is_refused_and_not_kept(tmp_path: Path) -> None:

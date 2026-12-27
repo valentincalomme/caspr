@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from caspr.core.tokens import Token
 from caspr.data.massive import LOCALES, massive
-from caspr.data.records import At, Choice, Dataset, Label, Language
+from caspr.data.records import At, Choice, Dataset, Label, Language, Text
 from caspr.data.splits import SplitPlan
 
 PLAN = SplitPlan(train=60, dev=20, test=20, seed=0)
@@ -55,13 +56,24 @@ def test_a_request_with_everything_that_is_known(tmp_path: Path) -> None:
     dataset = read(tmp_path, "nl")
     [first] = [record for record in dataset.records() if record.origin.name == "0"]
     assert [(one.name, one.text) for one in first.segments] == [("request", "maak me deze week wakker")]
-    assert set(first.labels) == {
+    translations = first.about("translation")
+    assert set(first.labels) - set(translations) == {
         Label("intent", Choice("alarm_set")),
         Label("scenario", Choice("alarm")),
         Label("slot", Choice("date"), At(0, 8, 17)),
         Label("language", Choice("dutch")),
     }
     assert [(drop.origin.name, drop.reason) for drop in dataset.dropped] == [("2", "slots of another text")]
+
+
+@pytest.mark.spec("MASSIVE-6")
+def test_a_request_has_its_translations(tmp_path: Path) -> None:
+    """Each says in which language it is. The request itself is not one of them."""
+    [first] = [record for record in read(tmp_path, "nl").records() if record.origin.name == "0"]
+    found = {label.answer for label in first.about("translation")}
+    assert len(found) == len(LOCALES) - 1
+    assert Text("这周五点叫我起床", frozenset({Token(language="chinese")})) in found
+    assert Text("maak me deze week wakker", frozenset({Token(language="dutch")})) not in found
 
 
 @pytest.mark.spec("MASSIVE-2")

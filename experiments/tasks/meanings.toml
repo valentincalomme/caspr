@@ -1,0 +1,27 @@
+# What does this word mean?
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.sentences]
+source = "xl_wsd"
+language = "nl"         # or en, fr, de, es, zh, ja
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.nouns]
+source = "wordnet"
+language = "nl"         # or en
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.meaning]
+kind = "label"
+data = "sentences"
+concept = "meaning"
+asked_of = "stretch"    # only the words that have a meaning in the data
+metric = "accuracy"
+
+[named.kind_of_thing]
+kind = "label"
+data = "nouns"
+concept = "kind"
+metric = "accuracy"

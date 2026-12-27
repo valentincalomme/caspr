@@ -1,0 +1,50 @@
+# What do people think of a text? Sentiment, irony and toxicity
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.reviews]
+source = "dbrd"
+language = "nl"
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.tweets]
+source = "tweets"
+language = "en"         # or fr, de, es, ar, hi
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.replies]
+source = "multipico"
+language = "en"         # or nl, fr, de, es, ar, hi
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.messages]
+source = "textdetox"
+language = "en"         # or fr, de, es, zh, ja, ar, hi
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.review_sentiment]
+kind = "label"
+data = "reviews"
+concept = "sentiment"
+metric = "accuracy"
+
+[named.tweet_sentiment]
+kind = "label"
+data = "tweets"
+concept = "sentiment"
+metric = "accuracy"
+
+[named.irony]
+kind = "label"
+data = "replies"
+concept = "irony"
+metric = "accuracy"
+
+[named.toxicity]
+kind = "label"
+data = "messages"
+concept = "toxicity"
+metric = "accuracy"

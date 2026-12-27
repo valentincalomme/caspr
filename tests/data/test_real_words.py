@@ -49,12 +49,14 @@ def test_nouns_and_what_is_broader_are_read(tmp_path: Path) -> None:
         entry("dog", ("dog", 42), ("hotdog", 0)),
         entry("Dog", ("name", 1)),
         entry("dog", ("follow", 5), kind="v"),
-        f'<Synset id="omw-en-dog-n">{broader}{narrower}</Synset><Synset id="omw-en-poodle-n">{narrower}</Synset>',
+        f'<Synset id="omw-en-dog-n" lexfile="noun.animal">{broader}{narrower}</Synset>',
+        f'<Synset id="omw-en-poodle-n">{narrower}</Synset><Synset id="omw-en-red-a" lexfile="adj.all" />',
     )
     found = read_wordnet(path)
     meanings = [("dog-n", 42), ("hotdog-n", 0), ("name-n", 1)]
     assert found.nouns == {"dog": tuple(Meaning(concept=concept, count=count) for concept, count in meanings)}
     assert found.broader == {"dog-n": ("animal-n",)}
+    assert found.kinds == {"dog-n": "animal"}
 
 
 def test_a_concept_has_the_same_name_in_every_language(tmp_path: Path) -> None:

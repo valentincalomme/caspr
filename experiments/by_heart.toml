@@ -1,0 +1,15 @@
+name = "by_heart"
+description = "For caspr.experiments.by_heart: can every task be learned by heart, for each dataset and language by itself?"
+seed = 0
+features = "default"
+model = "tiny"
+training = "by_heart"
+
+[override.features]
+size = 64
+
+[sweep]
+tasks = [
+  "sick", "inference", "massive", "translation", "helpsteer", "opinions", "entities", "word_classes", "reading",
+  "word_pairs", "meanings", "inflection", "about_text", "programs",
+]

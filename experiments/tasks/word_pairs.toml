@@ -1,0 +1,47 @@
+# Two words at a time: do they mean the same, are they the same kind of thing, is one a kind of the other?
+[sampler]
+kind = "everything"
+
+[data]
+
+[named.few_translation]
+kind = "few words"
+relation = "translation"
+metric = "accuracy"
+
+[named.few_same_kind]
+kind = "few words"
+relation = "same kind"
+metric = "accuracy"
+
+[named.few_is_a]
+kind = "few words"
+relation = "is a"
+metric = "accuracy"
+
+[named.translation]
+kind = "real words"
+relation = "translation"
+nouns = 2000
+meaning = "most common"
+dutch_from = ["conceptnet", "wordnet"]
+at_most = 2000
+metric = "accuracy"
+
+[named.same_kind]
+kind = "real words"
+relation = "same kind"
+nouns = 2000
+meaning = "most common"
+dutch_from = ["conceptnet", "wordnet"]
+at_most = 2000
+metric = "accuracy"
+
+[named.is_a]
+kind = "real words"
+relation = "is a"
+nouns = 2000
+meaning = "most common"
+dutch_from = ["conceptnet", "wordnet"]
+at_most = 2000
+metric = "accuracy"

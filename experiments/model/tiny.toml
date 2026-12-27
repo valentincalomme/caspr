@@ -1,0 +1,15 @@
+# Only to check that something can be learned by heart. No dropout, because it is there to prevent that
+size = 64
+dropout = 0.0
+projection = "tanh"
+segments = "related"
+
+[encoder]
+kind = "transformer"
+layers = 2
+heads = 4
+
+[reader]
+kind = "attention"
+layers = 1
+heads = 4

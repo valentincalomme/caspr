@@ -15,7 +15,7 @@ The way from a file or a feed to examples, in steps that can be exchanged: a sou
 **Source**
 - **PIPELINE-1** A source gives a number of raw records at a time, goes on where it stopped, and says when nothing will follow. If it has a length, every record can be looked up.
 - **PIPELINE-2** A source without a length is read up to a number of records, or until it has nothing right now. Reading never waits.
-- **PIPELINE-3** A table with commas or tabs and a file with a JSON object per line give the same raw records.
+- **PIPELINE-3** A table with commas or tabs, a file with a JSON object per line, and a parquet file give the same raw records.
 
 **Adapter and filter**
 - **PIPELINE-4** An adapter is data. It takes segments and labels from fields, computes them with a function, or gives every record the same label.
@@ -24,7 +24,7 @@ The way from a file or a feed to examples, in steps that can be exchanged: a sou
 
 **Chain**
 - **PIPELINE-7** A label that a task needs and the adapter doesn't provide is an error before anything is read.
-- **PIPELINE-8** Chains on the same dataset share its splits, and know its values, which are the candidates of a task that lists none. So another language is one more adapter, without a change to a task.
+- **PIPELINE-8** Chains on the same dataset share its splits, and know its values, which are the candidates of a task that lists none. So another language is one more adapter, without a change to a task. A text that has to be written is compared with the characters of texts like it, such as all translations into French.
 
 ## Not included
 - A database or a web feed as a source. They fit the same protocol, and come when an experiment needs one.

@@ -9,8 +9,9 @@ import tarfile
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from caspr.data.adapters import Adapter, Constant, Corpus, Derive, Take, TakeSegment, UnusableError
-from caspr.data.records import LANGUAGES, At, Choice, Language
+from caspr.core.tokens import Token
+from caspr.data.adapters import Adapter, Corpus, Derive, Take, TakeSegment, UnusableError, written_in
+from caspr.data.records import LANGUAGES, At, Choice, Language, Text
 from caspr.data.sources import ListSource, Raw
 
 LOCALES: Mapping[Language, str] = {
@@ -43,7 +44,8 @@ def massive(path: Callable[[], Path], *, language: Language) -> Corpus:
                 Take(key="intent", into="intent"),
                 Take(key="scenario", into="scenario"),
                 Derive(into="slot", function=_slots),
-                Constant(into="language", answer=Choice(LANGUAGES[language])),
+                Derive(into="translation", function=_translations(language)),
+                written_in(language),
             ),
             belongs_with=tuple(LOCALES.values()),
             clean=_clean,
@@ -68,6 +70,17 @@ def _requests(path: Path, language: Language) -> list[Raw]:
         raise ValueError(msg)
     texts = {locale: {one["id"]: one["utt"] for one in own} for locale, own in lines.items()}
     return [{**one, **{locale: own[one["id"]] for locale, own in texts.items()}} for one in lines[LOCALES[language]]]
+
+
+def _translations(own: Language) -> Callable[[Raw], Iterator[tuple[Text, None]]]:
+    """Give the request in every other language."""
+    others = {locale: frozenset({Token(language=LANGUAGES[one])}) for one, locale in LOCALES.items() if one != own}
+
+    def translations(raw: Raw) -> Iterator[tuple[Text, None]]:
+        for locale, properties in others.items():
+            yield Text(_clean(str(raw[locale])), properties), None
+
+    return translations
 
 
 def _slots(raw: Raw) -> Iterator[tuple[Choice, At]]:

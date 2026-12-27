@@ -11,7 +11,7 @@ PACKAGE = Path(__file__).resolve().parents[1] / "src" / "caspr"
 # What each package may import, next to itself and the standard library
 ALLOWED = {
     "core": set[str](),
-    "data": {"caspr.core"},
+    "data": {"caspr.core", "pyarrow"},
     "model": {"caspr.core", "torch"},
     "objective": {"torch"},
     "evaluation": {"caspr.core", "torch"},

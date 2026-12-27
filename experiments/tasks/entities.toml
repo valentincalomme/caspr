@@ -1,0 +1,17 @@
+# Which words name a person, a place, an animal and so on?
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.sentences]
+source = "multinerd"
+language = "nl"         # or en, fr, de, es, zh
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.entity]
+kind = "label"
+data = "sentences"
+concept = "entity"
+asked_of = "word"
+otherwise = "none"      # most words are in no entity
+metric = "accuracy"

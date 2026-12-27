@@ -1,23 +1,32 @@
 """Prepares the tasks of a run, and trains one model on them, as the settings say."""
 
 from bisect import bisect_right
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from itertools import accumulate
 from pathlib import Path
+from typing import Protocol
 
 from caspr.core.requests import Example
 from caspr.core.tokens import Token
 from caspr.data.adapters import Corpus, Length
 from caspr.data.chains import Chain
+from caspr.data.entities import NAMED, multinerd
 from caspr.data.features import Declare
-from caspr.data.helpsteer import helpsteer2, helpsteer3
-from caspr.data.manifest import fetch, read_manifest
-from caspr.data.massive import massive
-from caspr.data.records import Dataset, Record, take
-from caspr.data.sick import sick
+from caspr.data.helpsteer import COMPARED, helpsteer2, helpsteer3
+from caspr.data.inference import TRANSLATED, breaking_nli, xnli
+from caspr.data.inflection import INFLECTED, WITHOUT_NOUNS, inflection, treebank_nouns
+from caspr.data.manifest import Files, fetch, read_manifest
+from caspr.data.massive import LOCALES, massive
+from caspr.data.meanings import IN_SENTENCES, NOUNS, noun_kinds, word_senses
+from caspr.data.opinions import IRONIC, TOXIC, TWEETS, dbrd, multipico, toxicity, tweets
+from caspr.data.programs import program_pairs, program_parts, programs
+from caspr.data.reading import ASKED, squad_nl, xquad
+from caspr.data.records import Dataset, Language, Record, take
+from caspr.data.sick import COLUMNS, sick
 from caspr.data.splits import Split
+from caspr.data.treebanks import TREEBANKS, treebank
 from caspr.evaluation.scores import (
     NEGATIONS,
     Distances,
@@ -100,22 +109,67 @@ def load(settings: DataSettings, needs: frozenset[str]) -> Dataset:
     if settings.source not in CORPORA:
         msg = f"there is no source '{settings.source}', only {', '.join(CORPORA)}"
         raise ValueError(msg)
-    corpus = CORPORA[settings.source](settings)
+    known = CORPORA[settings.source]
+    if settings.language not in known.languages:
+        msg = f"'{settings.source}' is in {', '.join(known.languages)}, not in {settings.language}"
+        raise ValueError(msg)
+    corpus = known.open(settings)
     if settings.longest is not None:
         corpus = replace(corpus, filters=(*corpus.filters, Length(at_most=settings.longest)))
     return corpus.read(settings.split, needs=needs)
 
 
-# A new dataset is one more line here
-CORPORA: Mapping[str, Callable[[DataSettings], Corpus]] = {
-    "helpsteer2": lambda settings: helpsteer2(
-        lambda: [file("helpsteer2_train"), file("helpsteer2_validation")], language=settings.language
+@dataclass(frozen=True, kw_only=True)
+class Known:
+    """A dataset that can be named in the settings, and the languages that it has."""
+
+    languages: tuple[Language, ...]
+    open: Callable[[DataSettings], Corpus]
+
+
+class OpenIn(Protocol):
+    """Describes a dataset in one language. `file` gives the path of a source in the manifest."""
+
+    def __call__(self, file: Files, /, *, language: Language) -> Corpus:
+        """Read nothing yet."""
+
+
+def _known(languages: Iterable[Language], corpus: OpenIn) -> Known:
+    return Known(languages=tuple(languages), open=lambda settings: corpus(file, language=settings.language))
+
+
+def _parts(file: Files, name: str) -> list[Path]:
+    return [file(f"{name}_{part}") for part in ("train", "validation")]
+
+
+# A new dataset is one more entry here
+CORPORA: Mapping[str, Known] = {
+    "breaking_nli": _known(("en",), breaking_nli),
+    "dbrd": _known(("nl",), dbrd),
+    "helpsteer2": _known(
+        ("en",), lambda file, language: helpsteer2(lambda: _parts(file, "helpsteer2"), language=language)
     ),
-    "helpsteer3": lambda settings: helpsteer3(
-        lambda: [file("helpsteer3_train"), file("helpsteer3_validation")], language=settings.language
+    "helpsteer3": _known(
+        COMPARED, lambda file, language: helpsteer3(lambda: _parts(file, "helpsteer3"), language=language)
     ),
-    "massive": lambda settings: massive(lambda: file("massive"), language=settings.language),
-    "sick": lambda settings: sick(lambda: file("sick"), language=settings.language),
+    "massive": _known(LOCALES, lambda file, language: massive(lambda: file("massive"), language=language)),
+    "multinerd": _known(NAMED, multinerd),
+    "multipico": _known(IRONIC, multipico),
+    # Programs are not in a natural language. Most of their comments are in English
+    "program_pairs": _known(("en",), program_pairs),
+    "program_parts": _known(("en",), program_parts),
+    "programs": _known(("en",), programs),
+    "sick": _known(COLUMNS, lambda file, language: sick(lambda: file("sick"), language=language)),
+    "squad_nl": _known(("nl",), squad_nl),
+    "textdetox": _known(TOXIC, toxicity),
+    "treebank_nouns": _known(WITHOUT_NOUNS, treebank_nouns),
+    "treebanks": _known(TREEBANKS, treebank),
+    "tweets": _known(TWEETS, tweets),
+    "unimorph": _known(INFLECTED, inflection),
+    "wordnet": _known(NOUNS, noun_kinds),
+    "xl_wsd": _known(IN_SENTENCES, word_senses),
+    "xnli": _known(TRANSLATED, xnli),
+    "xquad": _known(ASKED, xquad),
 }
 
 

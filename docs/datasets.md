@@ -6,6 +6,8 @@ Which data could give CASPr more tasks and languages. A list to choose from, for
 
 Languages: the core is en, nl, fr, de. The broad group is es, zh, ja, ar, hi. Finnish (fi) is held out.
 
+**What can be read now.** All datasets that Section 4 of the write-up names: SICK, XNLI, Breaking NLI (CC BY-SA 4.0), MASSIVE, HelpSteer2 and 3, DBRD, Tweet Sentiment Multilingual, MultiPICo, TextDetox, MultiNERD, Universal Dependencies, SQuAD-NL, XQuAD, UniMorph, WordNet, ConceptNet, Rosetta Code, and XL-WSD in seven languages. The licence of XL-WSD allows only non-commercial use, and copies may only be passed on to research institutions. Their files are in `data/manifest.toml`, and the choices in `specs/data/`.
+
 ## 1. Proposal: what to add first
 
 Each one adds a kind of answer or a language that the others lack. The words Choice, Text, At and Rank are the kinds of answers in Valentin's document on inputs and tasks.
@@ -114,7 +116,7 @@ Each one adds a kind of answer or a language that the others lack. The words Cho
 Which languages have gender and case is general knowledge. Only the Dutch treebanks were checked for it.
 
 **The sources**
-- **UniMorph does have Dutch.** Its [2.0 paper](https://ar5iv.labs.arxiv.org/html/1810.11101) lists 4,993 words with 55,467 forms, next to 22,765 words for English, 7,535 for French, 15,060 for German, 5,460 for Spanish and 57,642 for Finnish. Our notes said that Dutch isn't mentioned, which is about the 3.0 paper. The Dutch file is CC BY-SA 3.0. Its rows were not looked at.
+- **UniMorph does have Dutch.** Its [2.0 paper](https://ar5iv.labs.arxiv.org/html/1810.11101) lists 4,993 words with 55,467 forms, next to 22,765 words for English, 7,535 for French, 15,060 for German, 5,460 for Spanish and 57,642 for Finnish. Our notes said that Dutch isn't mentioned, which is about the 3.0 paper. The Dutch file is CC BY-SA 3.0. Its rows are verbs and adjectives only, no nouns (looked at on 27 December). Dutch and French plurals therefore come from Universal Dependencies.
 - **Wiktionary**, as extracted by kaikki.org: 138,944 Dutch words, with forms and labels such as gender. Licence of the extracted file: not found. The current Dutch file is marked as outdated in its form, so it may move.
 - **Universal Dependencies** marks gender, number, case and tense of words in sentences, annotated by hand for Dutch.
 - **CLDR** (49.1.0, Unicode licence) is what software uses to show dates and names. It is clean and has all ten languages. It also gives the gender of 157 or 158 units in Dutch, French and German.
@@ -180,5 +182,5 @@ Valentin (27 December): next to knowledge about language, knowledge about the wo
 **Open questions**
 1. **How long may a text be?** Answered by Valentin on 27 December: in theory there is no limit, and in practice we focus on shorter texts. So long ones are left out by a filter on length, for example in HelpSteer3, which averages over 4,000 characters per comparison, and SQuAD-NL, which goes up to 4,000. The number is the setting `longest`. For HelpSteer it is now 1,000 characters per text, as a proposal. For the others it still has to be chosen from the lengths.
 2. **Can we judge language models in Dutch?** With about 190 comparisons, HelpSteer3 can test a little in Dutch and not train. Only 22 of them have one turn and texts up to 1,000 characters. Options: train in English and test in Dutch, which is a real RQ3 experiment. Or judge in English only.
-3. **How do we load from Hugging Face?** Not all datasets load the same way: those marked "Script" are refused by the current library. Options: add the `datasets` library, for one way of loading. Or download the files ourselves through `data/manifest.toml`, with a checksum, as for SICK. The second needs a reader for the parquet format, and also works for sources outside Hugging Face. HelpSteer is loaded the second way. It comes as JSON lines, so no reader for parquet was needed.
+3. **How do we load from Hugging Face?** Not all datasets load the same way: those marked "Script" are refused by the current library. Options: add the `datasets` library, for one way of loading. Or download the files ourselves through `data/manifest.toml`, with a checksum, as for SICK. The second needs a reader for the parquet format, and also works for sources outside Hugging Face. HelpSteer is loaded the second way. Answered in practice on 27 December: the other datasets come the same way, and there is a reader for parquet now.
 4. **Is data for non-commercial use only fine?** MultiNERD and XL-WiC have that limit, and SICK already does. For a thesis it is allowed, but the trained model may inherit questions.

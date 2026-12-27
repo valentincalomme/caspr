@@ -1,0 +1,25 @@
+# Does one sentence follow from another? Pairs in seven languages, and pairs that differ in one word
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.translated]
+source = "xnli"
+language = "en"         # or fr, de, es, zh, ar, hi. The split is the same in all of them
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.one_word]
+source = "breaking_nli"
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.xnli_entailment]
+kind = "label"
+data = "translated"
+concept = "entailment"
+metric = "accuracy"
+
+[named.one_word_entailment]
+kind = "label"
+data = "one_word"
+concept = "entailment"
+metric = "accuracy"

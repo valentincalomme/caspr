@@ -3,11 +3,12 @@
 import hashlib
 import tomllib
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, fields
 from pathlib import Path
 
 type Download = Callable[[str], bytes]
+type Files = Callable[[str], Path]  # gives the path of a source by its name, and can download it for that
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -22,15 +23,29 @@ class SourceFile:
 
 
 def read_manifest(path: Path) -> Mapping[str, SourceFile]:
-    """Read all sources, by name."""
+    """Read all sources, by name.
+
+    A dataset of several files has a table `files` with their checksums. What stands before a checksum is the end of
+    the address, and also of the name, as in `xnli/en/test.parquet`.
+    """
     sources = {}
-    for name, entry in tomllib.loads(path.read_text(encoding="utf-8")).items():
+    for name, entry in _files(tomllib.loads(path.read_text(encoding="utf-8"))):
         expected = {field.name for field in fields(SourceFile)}
         if set(entry) != expected or not all(entry.values()):
             msg = f"'{name}' in {path} needs exactly these fields, all filled in: {', '.join(sorted(expected))}"
             raise ValueError(msg)
-        sources[name] = SourceFile(**entry)
+        sources[name] = SourceFile(**{field: str(value) for field, value in entry.items()})
     return sources
+
+
+def _files(entries: Mapping[str, dict[str, object]]) -> Iterator[tuple[str, dict[str, object]]]:
+    for name, entry in entries.items():
+        files = entry.pop("files", None)
+        if not isinstance(files, dict):
+            yield name, entry
+            continue
+        for end, sha256 in files.items():
+            yield f"{name}/{end}", {**entry, "address": f"{entry.get('address', '')}{end}", "sha256": sha256}
 
 
 def download(address: str) -> bytes:
@@ -45,7 +60,7 @@ def download(address: str) -> bytes:
 
 def fetch(source: SourceFile, folder: Path, *, get: Download = download) -> Path:
     """Return the path of the file in this folder, after downloading it if it isn't there."""
-    path = folder / f"{source.sha256[:12]}-{source.address.rpartition('/')[2]}"
+    path = folder / f"{source.sha256[:12]}-{source.address.rpartition('/')[2].partition('?')[0]}"
     content = path.read_bytes() if path.exists() else get(source.address)
     found = hashlib.sha256(content).hexdigest()
     if found != source.sha256:

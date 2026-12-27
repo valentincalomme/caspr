@@ -34,10 +34,14 @@ def test_records_with_and_without_labels_go_together() -> None:
 
 
 @pytest.mark.spec("RECORDS-1")
-def test_a_text_as_a_label_counts_as_known_characters() -> None:
-    """A translation can have letters that the text itself doesn't have."""
-    dataset = divide([text("ab", topic("sport"), Label("translation", Text("éa")))], PLAN)
-    assert dataset.characters == ("a", "b", "é")
+def test_the_characters_of_labels_are_kept_apart() -> None:
+    """A translation can have letters that no text has. What is hidden in a text is not compared with those."""
+    french = Token(language="french")
+    translation = Label("translation", Text("éa", frozenset({french})))
+    dataset = divide([text("ab", topic("sport"), translation, Label("translation", Text("ß")))], PLAN)
+    assert dataset.characters == ("a", "b")
+    assert dataset.written("translation", frozenset({french})) == ("a", "é")
+    assert dataset.written("topic", frozenset()) == ()
     assert dataset.values("translation") == ()
 
 
@@ -86,6 +90,23 @@ def test_words_and_punctuation_have_places() -> None:
     found = [record.segments[at.segment].text[at.start : at.end] for at in record.words()]
     assert found == ["Hé", ",", "jij", "!", "ja"]
     assert record.words()[-1] == At(1, 1, 3)
+
+
+@pytest.mark.spec("RECORDS-8")
+@pytest.mark.parametrize(
+    ("written", "words"),
+    [
+        ("叫我 5點", ["叫", "我", "5", "點"]),
+        ("ソング。", ["ソ", "ン", "グ", "。"]),
+        ("मुझे कल", ["मुझे", "कल"]),
+        ("\u0645\u064e\u0631\u0652 \u0628", ["\u0645\u064e\u0631\u0652", "\u0628"]),
+        ("50% ok_1", ["50", "%", "ok_1"]),
+    ],
+)
+def test_words_in_every_script(written: str, words: list[str]) -> None:
+    """Chinese and Japanese have no spaces, and Hindi and Arabic have signs that belong to the letter before."""
+    found = Record(origin=ORIGIN, segments=(Segment(name="a", text=written),)).words()
+    assert [written[at.start : at.end] for at in found] == words
 
 
 @pytest.mark.spec("RECORDS-3")

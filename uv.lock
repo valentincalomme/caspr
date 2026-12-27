@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.15"
 resolution-markers = [
     "platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -212,6 +212,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "mlflow" },
+    { name = "pyarrow" },
     { name = "pydantic" },
     { name = "torch" },
 ]
@@ -228,6 +229,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "mlflow", specifier = ">=3.19.0" },
+    { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "torch", specifier = ">=2.16.0" },
 ]

@@ -189,7 +189,7 @@ On the trained model from C, including its new language or task. No weights chan
 | SICK (English) and SICK-NL (Dutch) | The same ~10,000 pairs in both languages, short sentences, small vocabulary, entailment and relatedness | Main test bed. Add Dutch in C |
 | MultiNLI | Large English training set | More training data, if needed |
 | XNLI | 7,500 dev and test pairs in 15 languages, including English, French, German. **No Dutch** | Transfer to other languages |
-| Glockner et al. (2018), Breaking NLI | Pairs that differ in one word. Used by Chen et al. | Direct comparison for A. Check licence |
+| Glockner et al. (2018), Breaking NLI | Pairs that differ in one word. Used by Chen et al. | Direct comparison for A. CC BY-SA 4.0 |
 | HELP and MED | Entailment from replacing a word by a more general or specific one, up and down | Linguistic test bed for A, D and E |
 
 **Why it suits CASPr**
@@ -289,7 +289,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 **Word pairs (Settled, 25 December 2026):** Wordnet and ConceptNet together. How they are combined is a proposal: Wordnet gives the meanings and what is broader, ConceptNet gives most of the Dutch words (`specs/data/lexicon.md`). German needs another source, because its wordnet lacks words such as "Hund".
 
-**Open:** SICK or MultiNLI as main training set, French and German NLI training data, and the licence of Breaking NLI.
+**Open:** SICK or MultiNLI as main training set, and French and German NLI training data.
 
 ### Languages (Settled: as many as useful, without bloating the experiments)
 

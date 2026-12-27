@@ -1,0 +1,19 @@
+# Many small steps on a few samples, until none gives any loss
+rounds = 400            # the most difficult ones need many, and most tasks far fewer
+batch_size = 4          # with 8, questions about a paragraph were not learned
+learning_rate = 5e-4   # higher, and it does not learn to write words
+weight_decay = 0.0
+epsilon = 0.001         # two distances that differ by less are not told apart
+
+[stop.learned]
+kind = "nothing left to learn"
+
+[metrics]
+every = 50              # rounds between two looks at the scores
+
+[checkpoints]
+every = 50              # rounds between two moments from which a run can go on
+
+[logging]
+kind = "mlflow"
+file = "runs/runs.db"

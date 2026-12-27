@@ -1,0 +1,33 @@
+# Which words of a paragraph answer the question?
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.dutch]
+source = "squad_nl"
+language = "nl"
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.translated]
+source = "xquad"
+language = "en"         # or de, es, zh, ar, hi. The split is the same in all of them
+longest = 500          # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.dutch_answer]
+kind = "label"
+data = "dutch"
+concept = "answer"
+asked_of = "word"       # is this word a part of the answer?
+otherwise = "no"
+candidates = ["yes", "no"]
+metric = "accuracy"
+
+[named.answer]
+kind = "label"
+data = "translated"
+concept = "answer"
+asked_of = "word"       # is this word a part of the answer?
+otherwise = "no"
+candidates = ["yes", "no"]
+metric = "accuracy"

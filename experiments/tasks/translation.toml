@@ -1,0 +1,22 @@
+# Write a request in another language
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.requests]
+source = "massive"
+language = "nl"         # or en, fr, de, es, zh, ja, ar, hi, fi. The split is the same in all of them
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.to_english]
+kind = "text"
+data = "requests"
+concept = "translation"
+expects = ["language:english"]
+metric = "accuracy"
+
+[named.to_dutch]
+kind = "text"
+data = "requests"
+concept = "translation"
+expects = ["language:dutch"]
+metric = "accuracy"

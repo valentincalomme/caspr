@@ -6,8 +6,8 @@ Spec: specs/data/sick.md
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from caspr.data.adapters import Adapter, Constant, Corpus, Take, TakeSegment
-from caspr.data.records import LANGUAGES, Choice, Language
+from caspr.data.adapters import Adapter, Corpus, Take, TakeSegment, written_in
+from caspr.data.records import Language
 from caspr.data.sources import table_source
 
 COLUMNS: Mapping[Language, tuple[str, str]] = {
@@ -34,7 +34,7 @@ def sick(path: Callable[[], Path], *, language: Language) -> Corpus:
             segments=(TakeSegment(key=premise, into="premise"), TakeSegment(key=hypothesis, into="hypothesis")),
             labels=(
                 Take(key="entailment_label", into="entailment", values=ANSWERS),
-                Constant(into="language", answer=Choice(LANGUAGES[language])),
+                written_in(language),
             ),
             belongs_with=tuple(column for columns in COLUMNS.values() for column in columns),
             clean=lambda text: text.strip().lower(),

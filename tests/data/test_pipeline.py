@@ -4,13 +4,16 @@ import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import pyarrow as pa  # type: ignore[import-untyped]
 import pytest
+from pyarrow import parquet
 
+from caspr.core.tokens import Token
 from caspr.data.adapters import Adapter, Constant, Corpus, Derive, Length, Take, TakeSegment, UnusableError
 from caspr.data.chains import Chain
 from caspr.data.prepare import CHANGES, ChangeText
-from caspr.data.records import At, Choice, Dropped, Label, Record, Text
-from caspr.data.sources import ListSource, Polled, Raw, collect, lines_source, table_source
+from caspr.data.records import At, Choice, Dropped, Label, Origin, Record, Segment, Text, divide
+from caspr.data.sources import ListSource, Polled, Raw, collect, lines_source, parquet_source, table_source
 from caspr.data.splits import SplitPlan
 from caspr.data.tasks import Annotator, Task
 
@@ -84,6 +87,8 @@ def test_formats_give_the_same_raw_records(tmp_path: Path) -> None:
     assert collect(table_source(tmp_path / "one.csv")) == rows
     assert collect(table_source(tmp_path / "one.tsv", delimiter="\t", quotes=False)) == rows
     assert collect(lines_source(tmp_path / "one.jsonl")) == rows
+    parquet.write_table(pa.Table.from_pylist(rows), tmp_path / "one.parquet")
+    assert collect(parquet_source(tmp_path / "one.parquet")) == rows
     (tmp_path / "one.jsonl").write_text("{}\n[1]", encoding="utf-8")
     with pytest.raises(ValueError, match=r"line 2 of .*one\.jsonl is not an object"):
         lines_source(tmp_path / "one.jsonl")
@@ -231,3 +236,17 @@ def test_a_chain_knows_the_values_in_its_data() -> None:
     assert "z" in chain.spaces["character"]
     [example, *_] = chain.examples(chain.records("train"), seed="0")
     assert len(example.targets[0].candidates) == 5
+
+
+@pytest.mark.spec("PIPELINE-8")
+def test_a_text_is_written_with_the_characters_of_texts_like_it() -> None:
+    """So a translation into French is not compared with the letters of other languages."""
+    french, greek = (frozenset({Token(language=one)}) for one in ("french", "greek"))
+    labels = (Label("translation", Text("é", french)), Label("translation", Text("π", greek)))
+    records = [
+        Record(origin=Origin(source="a", position=number), segments=(Segment(name="a", text="x"),), labels=labels)
+        for number in range(2)
+    ]
+    data = divide(records, PLAN)
+    writing = Task(concept="translation", answer=Text, expects=french)
+    assert Chain(name="a", data=data, annotator=Annotator(tasks=(writing,))).spaces["character"] == ("é",)
