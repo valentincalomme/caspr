@@ -10,7 +10,8 @@ split = { train = 60, dev = 20, test = 20, seed = 0 }  # percent. The same for e
 [named.entailment]      # supervised: there is a label
 kind = "label"
 data = "sentences"
-field = "entailment"
+concept = "entailment"
+space = "relation"      # the answers are relation:entailment, relation:neutral and relation:contradiction
 metric = "accuracy"
-train_items = "all"     # or a number, and the same for dev_items and test_items
+train_records = "all"   # or a number, and the same for dev_records and test_records
 references = ["word overlap"]

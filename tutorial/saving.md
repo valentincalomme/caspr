@@ -27,12 +27,13 @@ To load a model, the library has to build it again first. So a model that you wa
 <!-- code: tests/usage/test_saving.py:build -->
 ```python
 examples = ten_pairs(build=SegmentInput())
-vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
+vocabulary = Vocabulary.of(token for example in examples for token in example.tokens())
 features = FeatureSettings(size=32, levels=1, merge=GatedSettings(kind="gated"), files={})
 settings = ModelSettings(
     size=64,
     dropout=0.0,
     projection="tanh",
+    segments="related",
     encoder=TransformerSettings(kind="transformer", layers=2, heads=4),
     reader=AttentionSettings(kind="attention", layers=1, heads=4),
 )
@@ -46,7 +47,7 @@ Train `predictor.model` as in [training](training.md), or not, and save it. The 
 save_model(folder / "small.pt", predictor, features, settings)
 loaded = load_model(folder / "small.pt")
 
-request = examples[0].request
+[request] = examples[0].requests()
 assert loaded.predict(request) == predictor.predict(request)
 
 entailment = request.candidates[0]
@@ -67,7 +68,7 @@ assert not vocabulary.knows(spanish)
 
 Training(
     model=loaded.model,
-    examples=[Example(request=in_spanish, answer=entailment)],
+    examples=[Example.single(request=in_spanish, answer=entailment)],
     vocabulary=vocabulary,
     objective=RankingHinge(),
     course=RoundsByLength([in_spanish.input.length], batch_size=1, seed=0),

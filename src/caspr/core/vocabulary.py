@@ -107,6 +107,6 @@ def _which(symbol: Symbol) -> int:
 def _symbols(token: Token) -> Iterator[Symbol]:
     yield key_symbol(token)
     yield value_symbol(token)
-    for feature in token.features:
+    for feature, _ in token.features:
         yield from _symbols(feature.role)
         yield from _symbols(feature.token)

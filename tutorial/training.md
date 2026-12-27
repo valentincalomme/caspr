@@ -52,13 +52,13 @@ def small_training(*, rounds: int) -> Training:
         examples=examples,
         vocabulary=vocabulary,
         objective=RankingHinge(),
-        course=RoundsByLength([example.request.input.length for example in examples], batch_size=4, seed=0),
+        course=RoundsByLength([example.input.length for example in examples], batch_size=4, seed=0),
         rules=[NothingLeftToLearn()],
         settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.05),
     )
 ```
 
-- **`objective`** says how wrong an answer is. `RankingHinge` gives no loss once the right candidate is the nearest. If the right one is at 0.9 and two wrong ones at 0.5 and 0.7, the loss is 0.4 + 0.2: every wrong one that is too near counts. With `RankingHinge(margin=0.2)` the right one also has to be nearer by 0.2.
+- **`objective`** says how wrong an answer is. `RankingHinge` gives no loss once the right candidate is the nearest. If the right one is at 0.9 and two wrong ones at 0.5 and 0.7, the loss is 0.4 + 0.2: every wrong one that is too near counts. Two distances have to differ by at least a tiny `epsilon`, 0.001, to count as separated. Otherwise a model that says the same about everything would have no loss.
 - **`course`** decides which examples are in which batch. `RoundsByLength` uses every example once per round.
 - **`rules`** decide when to stop. The number of rounds always ends training as well.
 - **`settings`** has the numbers, such as the learning rate.
@@ -102,8 +102,11 @@ Compare the score with something simple. On these ten pairs, always giving the m
 
 <!-- code: tests/usage/test_training.py:score -->
 ```python
-right = [example.answer for example in examples]
-given = [prediction.answer for prediction in predictor.predict_all([example.request for example in examples])]
+right = [answer for example in examples for answer in example.answers()]
+given = [
+    prediction.answer
+    for prediction in predictor.predict_all([request for example in examples for request in example.requests()])
+]
 assert accuracy(given, right) == 100
 
 always_the_same = MostCommonAnswer.learn(right)

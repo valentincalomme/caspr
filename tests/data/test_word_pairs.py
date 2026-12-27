@@ -41,15 +41,14 @@ def ask(relation: Relation, *, others: int = 1000, seed: int = 0) -> PairExample
 
 def texts(example: Example) -> tuple[str, str]:
     """Read the two words back from the input."""
-    tokens = example.request.input.tokens
-    whole = "".join(placed.token.value for placed in tokens if placed.token.key == "character")
-    border = next(placed.end for placed in tokens if placed.token == FIRST)
-    return whole[:border], whole[border:]
+    letters = [placed for placed in example.input.tokens if placed.token.key == "character"]
+    first, second = ("".join(one.token.value for one in letters if one.segment == number) for number in (0, 1))
+    return first, second
 
 
 def answers(examples: Sequence[Example]) -> dict[tuple[str, str], bool]:
     """The answer for every pair."""
-    return {texts(example): example.answer == YES for example in examples}
+    return {texts(example): example.answers() == [YES] for example in examples}
 
 
 @pytest.mark.spec("WORD_PAIRS-1")

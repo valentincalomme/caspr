@@ -18,5 +18,5 @@ def test_learn_ten_pairs_and_ask_one() -> None:
     predictor, _ = learn_by_heart(examples, seed=0, rounds=300)
 
     a_dog_runs = examples[0]
-    assert predictor.predict(a_dog_runs.request).answer == ENTAILMENT
+    assert predictor.predict(a_dog_runs.requests()[0]).answer == ENTAILMENT
     # --8<-- [end:learn]

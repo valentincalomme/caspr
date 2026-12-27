@@ -9,7 +9,7 @@ Labels: **Settled**, **Open**, **Revisit** (a reason to look again), **Parked**.
 | 1. Introduction | Yes, draft 13: small changes to the accepted draft 11 | Nothing |
 | 2. Related work | Draft 13, after a wider search | Your comments |
 | 3. CASPr | Draft 6, with twelve figures | Your comments |
-| 4. Experimental setup | Yes, main choices made | A first long run, and the second task for RQ1 |
+| 4. Experimental setup | Yes, main choices made | A first long run |
 | 5. Results | Only the shape | Running experiments |
 | 6. Conclusions | Only the shape | Results |
 | 7. Future work | Yes | Nothing |
@@ -207,7 +207,7 @@ Paper: 3.3.1 and 3.3.2.
 - What is said about a sentence reaches its characters through attention: in 8.1 every character found the label of its own segment.
 - The version without explicit knowledge is the same model with nothing declared.
 - **What is given up:** nothing guarantees that sentences are in order, don't overlap and cover the whole text. Where a task needs that, check it when the input is built.
-- **Positions:** every input token has a start and an end, end exclusive, and nothing else. They run on across segments: premise 0 to 30, hypothesis 30 to 55, the whole text 0 to 55.
+- **Positions:** every input token has a segment, a start and an end, end exclusive. **Segments know that they don't continue each other, and that they still belong together (Valentin, 27 December).** How is open, see below. Before, positions ran on across segments: premise 0 to 30, hypothesis 30 to 55, the whole text 0 to 55.
 - Rotary attention, half of the dimensions for the start and half for the end, so token vectors stay unchanged.
 - Two tokens can share an interval, such as a one-letter word and its letter. The key tells them apart.
 - Labels have no position. A task gets one when it is placed on a text (3.3). Neither enters the encoder.
@@ -215,11 +215,22 @@ Paper: 3.3.1 and 3.3.2.
 **Rejected**
 - **Adding a position vector** changes the token itself, and clashes with a space shared with labels, which have no position.
 - **One number per token** loses the length of a span (8.1).
-- **Restarting positions in every segment** makes character 5 of both texts look like the same place.
+- **Restarting positions in every segment, and nothing else,** makes character 5 of both texts look like the same place.
+- **Running on, and nothing else,** makes the last character of one text and the first of the next look like neighbors (Valentin, 27 December).
 
 **Watch out:** the model can learn "first text = premise" and ignore the declared role. Experiment A should also shuffle the order of the segments.
 
 **Precedent:** images use rotary positions with two axes, half of the dimensions each (Heo et al., 2024). We found no paper that uses start and end as the two axes, after one short search. Don't claim it as new.
+
+**Open: how a segment is made explicit.** Valentin's options (27 December): a third item next to the start and the end, or another way. Built as a setting of the model, and compared in design check 8.23:
+
+| Setting | How |
+|---|---|
+| Numbered, the third item | Every segment starts at 0. A quarter of the rotation follows the number of the segment |
+| Related | Every segment starts at 0. Every head learns how much it prefers the same segment, an earlier one, a later one, or the whole input |
+| Running on, as it was | One count over all segments. Only to compare with |
+
+Related was the best in the check, and numbered came second. The settings now use related, until Valentin chooses. In all three, a task on the whole input has no segment, and goes from 0 to the total length. The paper (3.3.2) still describes running on, and changes once this is chosen.
 
 **Revisit:** Heo et al. let each head learn its own mix of the two axes. That was usually, not always, a little better, for about 0.01% extra parameters. In our case a mix of start and end can express the middle or the length.
 
@@ -234,6 +245,12 @@ Paper: 3.3.4 and 3.4.
 - **Tasks about two separate places,** such as whether "she" is "Anna", are future work. In generation, tasks are placed where the next characters will come (used in 8.17).
 
 **Rejected:** mixing in the encoded vector of the place it is about. With rotary positions that vector no longer says where it is, and in the check mixing learned slower and failed a new task with a frozen encoder (8.2).
+
+**A task is a projection onto a space (Settled, from Valentin's document of 26 December).** Its label says what must be closer than what: once projected, the text must be closer to X than to Y. See `docs/inputs-and-tasks.md`, sections 1 to 6.
+- **Four kinds of answers (proposal):** a choice from a space, a text to write, a place in the input, and a rank that only says before or after. A place covers question answering and the head of a word.
+- **Candidates are what an answer is compared with,** not the only answers that exist.
+- **A generated text is a prediction, not an extra segment (Settled).** How the characters that were already written are kept apart from the input is open. The library puts them in a segment of their own.
+- **The answer of a masked text is the text that was masked (Settled).** The library hides a word or characters, and asks for all of them at once, one answer per character.
 
 **Relations between two texts (Settled as an idea, details open).** The input has two segments, the task covers both, and only the task changes. Examples are in the paper, 3.4.4.
 - One pair can hold several relations at once: "maandag" and "Monday" are a translation and the same kind of thing. So ask one yes/no task per relation, instead of forcing one label.
@@ -277,15 +294,17 @@ Paper: 3.3.3.
 ### 3.6 Learning objective (Settled)
 Paper: 3.5.
 
-- **No margin (Valentin, 26 December).** If the correct target is the nearest, loss and gradient are zero, however small the difference. Otherwise the loss is the sum of how much nearer each closer target is. This replaces a small flat margin.
-- **Why:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions. A margin is not compared: there shouldn't be any in general (Valentin, 26 December).
-- **The sum is not divided by the number of wrong candidates (Valentin, 26 December).** Every pair in the wrong order is a signal. More candidates, or tiers, give more signals. The consequence: a task with many labels weighs more while it is still wrong.
+- **No margin (Valentin, 26 December).** Once the correct target is separated from the others, loss and gradient are zero. Otherwise the loss is the sum of how much nearer each closer target is. This replaces a small flat margin.
+- **A tiny epsilon says what separated means (Valentin, 27 December).** Two distances that differ by less than 0.001 are not told apart, and still give loss. Without it, a model that gives every segment the same place has no loss, and that is what happened with ranks (design check 8.24). The size is a proposal. It holds for all tasks, so ranks are no exception. For comparison: labels lay 0.5 apart on ten made-up pairs.
+- **Why no margin:** a margin doesn't change the prediction, only how pronounced it is. Stopping once the prediction is right may also prevent overfitting, and with many tasks, items are not expected to stay right at a boundary. Both are assumptions. A margin is not compared: there shouldn't be any in general (Valentin, 26 December).
+- **The sum is not divided by the number of wrong candidates (Valentin, 26 December, and again on 27 December).** Every pair in the wrong order counts fully. More candidates, or tiers, give more signals. The consequence: a task with many labels weighs more while it is still wrong.
 - Precedence extends this to tiers: earlier tiers nearer than later ones, no order inside a tier.
+- **Two kinds of relative labels (Settled, from Valentin's document of 26 December).** A label can rank answers for one text: a review with 4 stars is nearest to 4, then to 3 and 5, then 2, then 1. That gives 9 comparisons instead of 4. Or it can rank texts for one answer: "Brussels." is more correct than "Antwerp.". Which answers come close belongs to the label of an example, not to the task.
 - Reciprocal distance is for reporting only.
 - **A new label:** tune its own value first, and leave the shared features alone. Placing it by averaging its examples is a condition in experiment C. That sets a vector directly, while label embeddings are computed from features.
 
 **Revisit**
-- Without a margin, all targets on one point also gives zero loss. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
+- Without a margin, all targets on one point also gave zero loss. With the epsilon it no longer does. It didn't happen on ten made-up pairs: labels stayed as far apart as with a margin, in 8 of 8 runs. The right answer was nearer by 0.001 to 0.005 on average, against 0.3 with a margin of 0.2.
 - Vectors no longer have length 1 (26 December, 3.1), so length counts in the distance as well. That fits Snell et al. (2017), who found Euclidean distance clearly better than cosine (68.2 vs 51.5 with five examples).
 - **Projections are limited by a tanh (Valentin, 26 December),** so that they lie in the same range as the labels, and an averaged projection can be turned back into an embedding. Without a margin, that did no harm on ten made-up pairs. No limit stays a setting to compare. See `docs/implementation.md`, 8.13.
 - **Without a margin, projections can lie far from their own target:** 1.3 on ten made-up pairs, where targets were 0.5 apart. With a margin of 0.2 it was 0.3. That may matter for placing a new label by averaging.
@@ -300,7 +319,7 @@ Paper: 3.5.
 - **Sentences:** only the signal between inputs, from translations or sentences that mean the same. A sentence has no concept as its target.
 - Shown in S7. Learning from pairs of inputs is well known, such as in SetFit (Tunstall et al., 2022). Don't claim it as new. What to show is that it needs no separate mechanism.
 
-**No margin here either (Settled, 26 December).** The loss is then also zero when all sentences lie on one point. For words, the concepts keep them apart. For sentences only the other tasks do, so S7 trains this signal together with other tasks and reports the spread of the projections.
+**No margin here either (Settled, 26 December).** The loss was then also zero when all sentences lie on one point. With the epsilon of 27 December it no longer is. For words, the concepts keep them apart. For sentences only the other tasks do, so S7 trains this signal together with other tasks and reports the spread of the projections.
 
 **Watch out**
 - Compare projections of the same task only. The language of "dog" and "hond" differs, so for that task they should not be close.
@@ -366,7 +385,7 @@ Details in `docs/experiments.md`. The section needs: tasks and data, model sizes
 
 **Direction (Settled):** NLI as the main task, generation (translation, inflection) as a core task as well, cheap word-level tasks as signals. The deadline is loose. Trained on Valentin's own laptop (Dell XPS 15, 32 GB), but compute doesn't decide what the thesis claims: every claim gets the evidence it needs, and shorter ablations are reported as such (experiments doc, section 4).
 
-**Missing:** a long run on a graphics card, the second task for RQ1, two licences, and a protocol per experiment. See `docs/status.md`.
+**Missing:** a long run on a graphics card, two licences, and a protocol per experiment. See `docs/status.md`.
 
 ## 5. Results
 

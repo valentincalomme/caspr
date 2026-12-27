@@ -170,7 +170,7 @@ vocabulary = Vocabulary.of(Token(character=x, features=known.features(Token(char
 
 accented = Token(character="é")
 assert not vocabulary.knows(accented)
-assert any(vocabulary.knows(feature.token) for feature in known.features(accented))
+assert any(vocabulary.knows(feature.token) for feature, _ in known.features(accented))
 ```
 
 Next: [put a model together](model.md).

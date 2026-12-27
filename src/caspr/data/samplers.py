@@ -123,12 +123,25 @@ class UniformSampler(_FixedSampler):
 
 
 class SizeSampler(_FixedSampler):
-    """Every example equally often, so large tasks more often than small ones."""
+    """Large tasks more often than small ones. With an exponent of 1 every example is drawn equally often."""
 
-    def __init__(self, *, tasks: Sequence[TaskExamples], rounds: Rounds) -> None:
-        """Divide the places over the training examples."""
-        total = sum(task.training for task in tasks)
-        super().__init__(tasks=tasks, rounds=rounds, shares={task.name: task.training / total for task in tasks})
+    def __init__(self, *, tasks: Sequence[TaskExamples], rounds: Rounds, exponent: float = 1.0) -> None:
+        """Take a lower exponent to follow the sizes less. With 0, every task gets the same share."""
+        super().__init__(
+            tasks=tasks, rounds=rounds, shares=_shares({task.name: task.training**exponent for task in tasks})
+        )
+
+
+class GivenSampler(_FixedSampler):
+    """Every task as often as it is told."""
+
+    def __init__(self, *, tasks: Sequence[TaskExamples], rounds: Rounds, weights: Mapping[str, float]) -> None:
+        """Take one weight per task. Only how they compare matters."""
+        names = {task.name for task in tasks}
+        if set(weights) != names or min(weights.values(), default=0) <= 0:
+            msg = f"every task needs a weight above 0, and the tasks are {sorted(names)}, got {dict(weights)}"
+            raise ValueError(msg)
+        super().__init__(tasks=tasks, rounds=rounds, shares=_shares(weights))
 
 
 class AdaptiveSampler:
@@ -200,6 +213,11 @@ class _Draws:
         number = self.drawn[name]
         self.drawn[name] += 1
         return Draw(task=name, example=self._tasks[name].draw(number, seed=self._rounds.seed))
+
+
+def _shares(weights: Mapping[str, float]) -> dict[str, float]:
+    total = sum(weights.values())
+    return {name: weight / total for name, weight in weights.items()}
 
 
 def _fill(shares: Mapping[str, float], *, places: int, offset: float) -> list[str]:

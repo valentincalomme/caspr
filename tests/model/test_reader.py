@@ -16,7 +16,13 @@ def reader() -> AttentionReader:
 @pytest.fixture
 def two_tasks() -> Places:
     """One task on the first character, one on the whole text."""
-    return Places(starts=torch.tensor([[0, 0]]), ends=torch.tensor([[1, 3]]), present=torch.tensor([[True, True]]))
+    return Places(
+        starts=torch.tensor([[0, 0]]),
+        ends=torch.tensor([[1, 3]]),
+        segments=torch.tensor([[0, 0]]),
+        offsets=torch.tensor([[0, 0]]),
+        present=torch.tensor([[True, True]]),
+    )
 
 
 @pytest.mark.spec("READER-3")

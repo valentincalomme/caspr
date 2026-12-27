@@ -2,12 +2,13 @@
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import accumulate
 
 import torch
 from torch import Tensor
 
-from caspr.core.requests import PlacedToken, Request
-from caspr.core.tokens import Feature, Token
+from caspr.core.requests import Input, PlacedToken, Request
+from caspr.core.tokens import Token, Weighted
 from caspr.core.vocabulary import Vocabulary
 
 
@@ -59,25 +60,41 @@ class TokenIds:
 
 @dataclass(frozen=True, kw_only=True)
 class Places:
-    """Where tokens start and end, and which ones are really there. All of shape (rows, tokens)."""
+    """Where tokens start and end in their segment, and which ones are really there. All of shape (rows, tokens).
+
+    A token on the whole input has segment -1. The offset is how many characters come before the segment.
+    """
 
     starts: Tensor
     ends: Tensor
+    segments: Tensor
+    offsets: Tensor
     present: Tensor
 
     def to(self, device: torch.device) -> Places:
         """Copy the tensors to a device."""
-        return Places(starts=self.starts.to(device), ends=self.ends.to(device), present=self.present.to(device))
+        return Places(
+            starts=self.starts.to(device),
+            ends=self.ends.to(device),
+            segments=self.segments.to(device),
+            offsets=self.offsets.to(device),
+            present=self.present.to(device),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
 class Batch:
-    """Requests as tensors: one row per request, and one list of candidates for all of them."""
+    """Requests as tensors, with one list of candidates for all of them.
+
+    Requests about the same input share a row, so that it is read once. `rows` and `columns` say where each request is.
+    """
 
     inputs: TokenIds
     input_places: Places
     tasks: TokenIds
     task_places: Places
+    rows: Tensor
+    columns: Tensor
     candidates: TokenIds
     allowed: Tensor
     candidate_tokens: tuple[Token, ...]
@@ -89,6 +106,8 @@ class Batch:
             input_places=self.input_places.to(device),
             tasks=self.tasks.to(device),
             task_places=self.task_places.to(device),
+            rows=self.rows.to(device),
+            columns=self.columns.to(device),
             candidates=self.candidates.to(device),
             allowed=self.allowed.to(device),
             candidate_tokens=self.candidate_tokens,
@@ -97,31 +116,55 @@ class Batch:
 
 def make_batch(requests: Sequence[Request], vocabulary: Vocabulary) -> Batch:
     """Put requests in one batch, also if their lengths and candidates differ."""
-    inputs, input_places = _placed([request.input.tokens for request in requests], vocabulary)
-    tasks, task_places = _placed([(request.task,) for request in requests], vocabulary)
+    # By identity: comparing whole inputs takes longer than reading one twice
+    rows = {number: row for row, number in enumerate(dict.fromkeys(id(request.input) for request in requests))}
+    inputs: list[Input] = [requests[0].input] * len(rows)
+    tasks: list[list[PlacedToken]] = [[] for _ in rows]
+    where: list[tuple[int, int]] = []
+    for request in requests:
+        row = rows[id(request.input)]
+        inputs[row] = request.input
+        where.append((row, len(tasks[row])))
+        tasks[row].append(request.task)
+    offsets = [list(accumulate(one.segment_lengths, initial=0)) for one in inputs]
+    input_ids, input_places = _placed([one.tokens for one in inputs], offsets, vocabulary)
+    task_ids, task_places = _placed(tasks, offsets, vocabulary)
     candidates = tuple(dict.fromkeys(token for request in requests for token in request.candidates))
-    allowed = [[token in request.candidates for token in candidates] for request in requests]
+    asked = [frozenset(request.candidates) for request in requests]
     return Batch(
-        inputs=inputs,
+        inputs=input_ids,
         input_places=input_places,
-        tasks=tasks,
+        tasks=task_ids,
         task_places=task_places,
+        rows=_numbers(row for row, _ in where),
+        columns=_numbers(column for _, column in where),
         candidates=token_ids([candidates], vocabulary),
-        allowed=torch.tensor(allowed),
+        allowed=torch.tensor([[token in own for token in candidates] for own in asked]),
         candidate_tokens=candidates,
     )
 
 
-def _placed(rows: Sequence[Sequence[PlacedToken]], vocabulary: Vocabulary) -> tuple[TokenIds, Places]:
+def _placed(
+    rows: Sequence[Sequence[PlacedToken]], offsets: Sequence[Sequence[int]], vocabulary: Vocabulary
+) -> tuple[TokenIds, Places]:
     """Fill up short rows by repeating their first token, marked as absent."""
     longest = max(len(row) for row in rows)
     full = [[*row, *[row[0]] * (longest - len(row))] for row in rows]
     places = Places(
         starts=torch.tensor([[placed.start for placed in row] for row in full]),
         ends=torch.tensor([[placed.end for placed in row] for row in full]),
+        segments=torch.tensor([[-1 if placed.segment is None else placed.segment for placed in row] for row in full]),
+        offsets=torch.tensor(
+            [[_offset(placed, own) for placed in row] for row, own in zip(full, offsets, strict=True)]
+        ),
         present=torch.tensor([[position < len(row) for position in range(longest)] for row in rows]),
     )
     return token_ids([[placed.token for placed in row] for row in full], vocabulary), places
+
+
+def _offset(placed: PlacedToken, offsets: Sequence[int]) -> int:
+    """Count the characters before a segment. One that has no characters yet comes right after the last."""
+    return 0 if placed.segment is None else offsets[min(placed.segment, len(offsets) - 1)]
 
 
 def token_ids(rows: Sequence[Sequence[Token]], vocabulary: Vocabulary) -> TokenIds:
@@ -143,27 +186,28 @@ def _with_features(tokens: Iterable[Token]) -> dict[Token, int]:
         token = waiting.pop()
         if token not in table:
             table[token] = len(table)
-            waiting.extend(feature.token for feature in token.features)
+            waiting.extend(feature.token for feature, _ in token.features)
     return table
 
 
 def _feature_ids(table: Mapping[Token, int], vocabulary: Vocabulary) -> FeatureIds:
     """Group the features of every token by role and key."""
-    groups: dict[tuple[Token, int, int], list[Feature]] = {}
+    groups: dict[tuple[Token, int, int], list[Weighted]] = {}
     for token in table:
-        for feature in token.features:
-            group = (token, vocabulary.value(feature.role), vocabulary.key(feature.token))
-            groups.setdefault(group, []).append(feature)
+        for one in token.features:
+            group = (token, vocabulary.value(one.feature.role), vocabulary.key(one.feature.token))
+            groups.setdefault(group, []).append(one)
     for (token, _, _), members in groups.items():
-        if not any(feature.weight for feature in members):
-            msg = f"'{token}' has {members[0].role} {members[0].token.key} features, and all of them have weight 0"
+        if not any(weight for _, weight in members):
+            first = members[0].feature
+            msg = f"'{token}' has {first.role} {first.token.key} features, and all of them have weight 0"
             raise ValueError(msg)
-    features = [(number, feature) for number, members in enumerate(groups.values()) for feature in members]
+    features = [(number, *one) for number, members in enumerate(groups.values()) for one in members]
     return FeatureIds(
-        tokens=_numbers(table[feature.token] for _, feature in features),
-        polarities=torch.tensor([float(feature.polarity) for _, feature in features]),
-        weights=torch.tensor([float(feature.weight) for _, feature in features]),
-        groups=_numbers(number for number, _ in features),
+        tokens=_numbers(table[feature.token] for _, feature, _ in features),
+        polarities=torch.tensor([float(feature.polarity) for _, feature, _ in features]),
+        weights=torch.tensor([float(weight) for _, _, weight in features]),
+        groups=_numbers(number for number, _, _ in features),
         group_owners=_numbers(table[token] for token, _, _ in groups),
         group_roles=_numbers(role for _, role, _ in groups),
         group_keys=_numbers(key for _, _, key in groups),
@@ -173,7 +217,7 @@ def _feature_ids(table: Mapping[Token, int], vocabulary: Vocabulary) -> FeatureI
 
 def _depth(token: Token) -> int:
     """Count how many features one can follow, one after another."""
-    return max((1 + _depth(feature.token) for feature in token.features), default=0)
+    return max((1 + _depth(feature.token) for feature, _ in token.features), default=0)
 
 
 def _numbers(numbers: Iterable[int]) -> Tensor:

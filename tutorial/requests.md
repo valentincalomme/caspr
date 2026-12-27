@@ -8,7 +8,7 @@ from caspr.core.requests import Example, Input, PlacedToken, Request
 from caspr.core.tokens import Token
 from caspr.data.entailment import ENTAILMENT, entailment_request
 from caspr.data.features import Declare
-from caspr.data.segments import Segment, SegmentInput
+from caspr.data.segments import SegmentInput, Shown
 ```
 
 ## From text to input
@@ -18,7 +18,7 @@ Every character becomes a token, and a **segment** is a token that covers a whol
 <!-- code: tests/usage/test_requests.py:segments -->
 ```python
 build = SegmentInput()
-text = build([Segment(token=Token(segment="greeting"), text="hi")])
+text = build([Shown(token=Token(segment="greeting"), text="hi")])
 
 assert [(str(placed.token), placed.start, placed.end) for placed in text.tokens] == [
     ("character:h", 0, 1),
@@ -40,23 +40,24 @@ text = Input(
 )
 
 assert text.length == 2
-assert text == SegmentInput()([Segment(token=Token(segment="greeting"), text="hi")])
+assert text == SegmentInput()([Shown(token=Token(segment="greeting"), text="hi")])
 ```
 
-With two texts, the second one goes on where the first one ends. The segments say which is which.
+With two texts, each has positions of its own, which start at 0. Every token also has the number of its segment. A task on both together has no segment, and counts over all of them.
 
 <!-- code: tests/usage/test_requests.py:two-texts -->
 ```python
 text = SegmentInput()(
     [
-        Segment(token=Token(segment="premise"), text="a dog runs"),
-        Segment(token=Token(segment="hypothesis"), text="an animal runs"),
+        Shown(token=Token(segment="premise"), text="a dog runs"),
+        Shown(token=Token(segment="hypothesis"), text="an animal runs"),
     ]
 )
 
 premise, hypothesis = text.tokens[-2:]
 assert (premise.start, premise.end) == (0, 10)
-assert (hypothesis.start, hypothesis.end) == (10, 24)
+assert (hypothesis.start, hypothesis.end) == (0, 14)
+assert (premise.segment, hypothesis.segment) == (0, 1)
 ```
 
 ## Place a task
@@ -65,7 +66,7 @@ A **task** is a token on the text. Its start and end say what it is about, here 
 
 <!-- code: tests/usage/test_requests.py:request -->
 ```python
-text = SegmentInput()([Segment(token=Token(segment="review"), text="what a lovely film")])
+text = SegmentInput()([Shown(token=Token(segment="review"), text="what a lovely film")])
 request = Request(
     input=text,
     task=PlacedToken(token=Token(task="sentiment"), start=0, end=text.length),
@@ -77,7 +78,7 @@ The task doesn't have to cover everything. This one is only about "bad sound", f
 
 <!-- code: tests/usage/test_requests.py:part -->
 ```python
-text = SegmentInput()([Segment(token=Token(segment="review"), text="nice film, bad sound")])
+text = SegmentInput()([Shown(token=Token(segment="review"), text="nice film, bad sound")])
 about_the_sound = PlacedToken(token=Token(task="sentiment"), start=11, end=20)
 request = Request(
     input=text,
@@ -94,7 +95,7 @@ An **example** is a request with its answer. That is what a model learns from.
 
 <!-- code: tests/usage/test_requests.py:example -->
 ```python
-example = Example(request=request, answer=Token(sentiment="positive"))
+example = Example.single(request=request, answer=Token(sentiment="positive"))
 ```
 
 The answer has to be one of the candidates.
@@ -102,7 +103,7 @@ The answer has to be one of the candidates.
 <!-- code: tests/usage/test_requests.py:mistake -->
 ```python
 with pytest.raises(ValueError, match="the answer 'relation:maybe' is not one of the candidates"):
-    Example(request=request, answer=Token(relation="maybe"))
+    Example.single(request=request, answer=Token(relation="maybe"))
 ```
 
 ## Entailment
@@ -112,7 +113,7 @@ For the running example the library has the request ready:
 <!-- code: tests/usage/test_requests.py:entailment -->
 ```python
 request = entailment_request("a dog runs", "an animal runs", build=SegmentInput())
-example = Example(request=request, answer=ENTAILMENT)
+example = Example.single(request=request, answer=ENTAILMENT)
 
 assert [str(token) for token in request.candidates] == [
     "relation:entailment",
@@ -132,7 +133,7 @@ declared = Declare(levels=1).request(request)
 
 first_letter = declared.input.tokens[0].token
 assert str(first_letter) == "character:a"
-assert "sound:vowel" in [str(feature.token) for feature in first_letter.features]
+assert "sound:vowel" in [str(feature.token) for feature, _ in first_letter.features]
 ```
 
 `levels` says how far features of features are followed. It also ends loops: Dutch is similar to German, and German to Dutch, so without a limit this would never stop. For your own features, pass `Declare(source=own, levels=1)`. With `None` as the source, the request stays as it was, so a version without features needs no other code:
@@ -150,7 +151,7 @@ If a task asks whether a letter is a vowel, the input must not say so. `Declare`
 
 <!-- code: tests/usage/test_requests.py:hidden -->
 ```python
-text = SegmentInput()([Segment(token=Token(segment="word"), text="é")])
+text = SegmentInput()([Shown(token=Token(segment="word"), text="é")])
 request = Request(
     input=text,
     task=PlacedToken(token=Token(task="sound"), start=0, end=1),
@@ -158,7 +159,7 @@ request = Request(
 )
 declared = Declare(levels=1).request(request)
 
-known = [str(feature.token) for feature in declared.input.tokens[0].token.features]
+known = [str(feature.token) for feature, _ in declared.input.tokens[0].token.features]
 assert "accent:acute" in known
 assert "sound:vowel" not in known
 ```

@@ -1,6 +1,6 @@
 # Status
 
-Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 26 December 2026.
+Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 27 December 2026.
 
 **Deadline:** about three months from now, and loose. **Machine:** Valentin's own laptop, a Dell XPS 15 with 32 GB of memory and a graphics card, probably with 4 GB.
 
@@ -16,7 +16,7 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
 | Literature | 129 sources, 128 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below. |
-| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size or adaptively. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
+| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size, with given weights or adaptively. The data pipeline of `docs/inputs-and-tasks.md` is built: a dataset is an adapter, and a task a few lines of settings. It has every kind of answer in that document, except a place in the text. Only SICK is read with it so far. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
 | Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private). The merge on it is the earlier one, until it is published again |
 
@@ -29,6 +29,8 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 
 **Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Specs of the parts are in `specs/`.
 
+**Then more data.** With the pipeline in place, datasets can be added one by one, starting with MASSIVE for intents and HelpSteer for judging.
+
 **Next to the code:**
 1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
 2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
@@ -40,7 +42,12 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 
 | Question | Options or proposal | Decides |
 |---|---|---|
-| Second task for RQ1, next to NLI | Proposal: intents in MASSIVE, because it has all languages and 60 labels that can be described by features | Experiment A |
+| Which datasets for the wider set of tasks? | Question answering, sentiment, translation, named entities, part of speech, toxicity, sarcasm. `docs/experiments.md`, section 4 | Every table with results |
+| How do segments show that they don't continue each other? | Valentin: not by running on alone. A number per segment, or a learned preference per head. Both are built. The preference was best on made-up data, and is used until this is chosen. `docs/research.md`, 3.2 | How the model reads two texts, and paper 3.3.2 |
+| How large is the epsilon of the loss? | Two distances closer than this are not told apart. Built with 0.001. 0.0001 and 0.01 also worked on made-up ranks. `docs/research.md`, 3.6 | The loss |
+| Which tasks are asked together in one example? | The library can, the settings give every task its own. `specs/data/tasks.md` | Attention between tasks, S5 |
+| Which research question does judging the output of language models answer? | It is the third core experiment, with HelpSteer. Proposal: RQ2 and RQ3. `docs/experiments.md`, section 4 | Its protocol |
+| The 37 questions in `docs/inputs-and-tasks.md` | The library answers some of them. `docs/implementation.md`, section 3 | Differs per question |
 | Are the three depths of evidence and the order of experiments right? | `docs/experiments.md`, section 4 | The whole plan |
 | Is "a dog runs" the running example? | It is used everywhere, but not confirmed | Paper, figures and slides |
 | Which graphics card, and how fast? | Run `caspr.experiments.speed` | Size of the models |
@@ -61,8 +68,7 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Do the development plan and the structure of the specs hold? | `docs/plan.md` and `specs/README.md` | Implementation |
 | Which meaning does a noun with several get? | Built with the most common one, and leaving such nouns out as the other setting. `specs/data/lexicon.md` | Milestone 4 |
 | Does the adaptive sampler look at the last look only, or also at the history? | Built with half history, as in the design check. `specs/data/samplers.md` | Experiment B |
-| Do all seeds of a run train on the same 100 pairs, or each on others? | Built: the same ones. `specs/data/items.md` | Experiment A |
-| What if the same text is in two sources? | Split all sources together, or check for it. `specs/data/items.md` | Adding a second source |
+| What if the same text is in two sources? | Split all sources together, or check for it. `specs/data/records.md` | Adding a second source |
 | How is a checkpoint named? | Built with a path. `specs/experiments/configuration.md` | Experiment C |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Which real data is quick enough to compare versions of a part? | SICK needs a graphics card. Word pairs may do for a first look. `docs/implementation.md`, 8.12 | Every design decision |

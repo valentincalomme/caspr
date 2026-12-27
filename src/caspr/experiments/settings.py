@@ -15,15 +15,16 @@ from typing import Annotated, Literal
 from pydantic import Discriminator, Field, Tag, TypeAdapter, ValidationError
 from pydantic_core import ErrorDetails
 
-from caspr.data.items import Language
+from caspr.data.records import Language
 from caspr.data.splits import Split, SplitPlan
+from caspr.data.tasks import Where
 
 AS_NEW, AS_SAVED = "as new", "as checkpoint"  # what Pydantic calls the two ways to give a part
 PARTS = ("features", "model", "tasks", "training")
 
 type Table = Mapping[str, object]
 type RelationName = Literal["translation", "same kind", "is a"]
-type MetricName = Literal["accuracy"]
+type MetricName = Literal["accuracy", "pairs in order"]
 type ModelPart = Literal["connector", "encoder", "reader", "projector"]
 
 
@@ -96,6 +97,7 @@ class ModelSettings:
     size: int
     dropout: float
     projection: Literal["tanh", "no limit"]  # with a tanh, it stays in the range of the candidates
+    segments: Literal["running on", "numbered", "related"]  # how attention tells segments apart
     encoder: TransformerSettings
     reader: AttentionSettings
 
@@ -121,7 +123,7 @@ type OneModel = Annotated[
 ]
 
 
-type Items = int | Literal["all"]
+type Count = int | Literal["all"]
 type ChangeName = Literal[
     "shuffled characters",
     "shuffled words",
@@ -137,7 +139,7 @@ type ChangeName = Literal[
 
 @dataclass(frozen=True, kw_only=True)
 class DataSettings:
-    """Where items come from, and which are for training, development and test. That holds for every task on them."""
+    """Where records come from, and which are for training, development and test. That holds for every task on them."""
 
     source: str
     language: Language
@@ -146,34 +148,72 @@ class DataSettings:
 
 @dataclass(frozen=True, kw_only=True)
 class OnData:
-    """What every task on data says: on which, how it is scored, and how many items of each split it uses."""
+    """What every task on data says: on which, and how many records of each split it uses.
+
+    `known` names labels that the model is told, as features of the segments, such as the language.
+    """
 
     data: str
-    metric: MetricName
-    train_items: Items = "all"
-    dev_items: Items = "all"
-    test_items: Items = "all"
+    known: tuple[str, ...] = ()
+    train_records: Count = "all"
+    dev_records: Count = "all"
+    test_records: Count = "all"
 
     def __post_init__(self) -> None:
         """Refuse to use nothing."""
-        for split, items in self.items().items():
-            if items != "all" and items < 1:
-                msg = f"{split}_items has to be at least 1, got {items}"
+        for split, count in self.records().items():
+            if count != "all" and count < 1:
+                msg = f"{split}_records has to be at least 1, got {count}"
                 raise ValueError(msg)
 
-    def items(self) -> Mapping[Split, Items]:
-        """Return how many items of each split are used."""
-        return {"train": self.train_items, "dev": self.dev_items, "test": self.test_items}
+    def records(self) -> Mapping[Split, Count]:
+        """Return how many records of each split are used."""
+        return {"train": self.train_records, "dev": self.dev_records, "test": self.test_records}
 
 
 @dataclass(frozen=True, kw_only=True)
 class LabelSettings(OnData):
-    """Supervised: what is the label in this field? "last" hides every segment but the last, as a control."""
+    """Supervised: which value does this concept have? Asked about the whole input, every segment, word or stretch.
+
+    What can be left out is explained at `Task` in `caspr.data.tasks`. "last" hides every segment but the last, as a
+    control.
+    """
 
     kind: Literal["label"]
-    field: str
+    concept: str
+    metric: Literal["accuracy"]
+    asked_of: Where = "input"
+    candidates: tuple[str, ...] = ()
+    space: str | None = None
+    otherwise: str | None = None
+    given_away_by: tuple[str, ...] = ()
     segments: Literal["all", "last"] = "all"
     references: tuple[Literal["word overlap"], ...] = ()  # next to the most common answer. For two segments
+
+
+@dataclass(frozen=True, kw_only=True)
+class RankSettings(OnData):
+    """Supervised: which segment comes before which, between a low and a high end."""
+
+    kind: Literal["rank"]
+    concept: str
+    metric: Literal["pairs in order"]
+    low: str
+    high: str
+    given_away_by: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class TextSettings(OnData):
+    """Supervised: write a text, one character at a time. `expects` says what it is like, such as `language:english`.
+
+    The accuracy is that of single characters, after the right ones before them.
+    """
+
+    kind: Literal["text"]
+    concept: str
+    metric: Literal["accuracy"]
+    expects: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -181,6 +221,7 @@ class ChangedSettings(OnData):
     """Self-supervised: whether this change was made to the text."""
 
     kind: Literal["changed or not"]
+    metric: Literal["accuracy"]
     change: ChangeName
 
 
@@ -189,7 +230,16 @@ class HiddenCharacterSettings(OnData):
     """Self-supervised: which character was here."""
 
     kind: Literal["hidden character"]
+    metric: Literal["accuracy"]
     share: float  # of the characters of a text
+
+
+@dataclass(frozen=True, kw_only=True)
+class HiddenWordSettings(OnData):
+    """Self-supervised: which word was here, character by character and all at once."""
+
+    kind: Literal["hidden word"]
+    metric: Literal["accuracy"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -197,6 +247,15 @@ class MissingSpaceSettings(OnData):
     """Self-supervised: whether there was a space after this character."""
 
     kind: Literal["missing space"]
+    metric: Literal["accuracy"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class OrderSettings(OnData):
+    """Self-supervised: in which order the segments were, after shuffling them."""
+
+    kind: Literal["order"]
+    metric: Literal["pairs in order"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -204,7 +263,7 @@ class FewWordSettings:
     """One relation between nine made-up concepts, to try things out."""
 
     kind: Literal["few words"]
-    metric: MetricName
+    metric: Literal["accuracy"]
     relation: RelationName
 
 
@@ -213,7 +272,7 @@ class RealWordSettings:
     """One relation between common nouns. The first source in `dutch_from` with Dutch words for a noun decides."""
 
     kind: Literal["real words"]
-    metric: MetricName
+    metric: Literal["accuracy"]
     relation: RelationName
     nouns: int
     meaning: Literal["most common", "only"]
@@ -229,43 +288,79 @@ class EverythingSettings:
 
 
 @dataclass(frozen=True, kw_only=True)
-class FixedMixSettings:
-    """Shares that never change. A task with at least `watch_from` examples keeps `watched` of them apart."""
+class MixSettings:
+    """Rounds of a number of steps. A task with at least `watch_from` examples keeps `watched` of them apart."""
 
-    kind: Literal["uniform", "by size"]
     steps: int
     watched: int
     watch_from: int
 
 
 @dataclass(frozen=True, kw_only=True)
-class AdaptiveSettings:
+class UniformSettings(MixSettings):
+    """Every task equally often."""
+
+    kind: Literal["uniform"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SizeSettings(MixSettings):
+    """Large tasks more often: 1 follows the number of examples, 0 ignores it, and 0.5 is in between."""
+
+    kind: Literal["by size"]
+    exponent: float
+
+
+@dataclass(frozen=True, kw_only=True)
+class GivenSettings(MixSettings):
+    """A weight for every task, by its name."""
+
+    kind: Literal["given"]
+    weights: Mapping[str, float]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AdaptiveSettings(MixSettings):
     """More of the tasks whose answers still change. The minimum is a part of an equal share."""
 
     kind: Literal["adaptive"]
-    steps: int
-    watched: int
-    watch_from: int
     minimum_share: float
 
 
-type TaskOnData = LabelSettings | ChangedSettings | HiddenCharacterSettings | MissingSpaceSettings
-type OneTask = Annotated[
+type TaskOnData = (
     LabelSettings
+    | RankSettings
+    | TextSettings
     | ChangedSettings
     | HiddenCharacterSettings
+    | HiddenWordSettings
     | MissingSpaceSettings
+    | OrderSettings
+)
+type OneTask = Annotated[
+    LabelSettings
+    | RankSettings
+    | TextSettings
+    | ChangedSettings
+    | HiddenCharacterSettings
+    | HiddenWordSettings
+    | MissingSpaceSettings
+    | OrderSettings
     | FewWordSettings
     | RealWordSettings,
     Field(discriminator="kind"),
 ]
+type Mix = UniformSettings | SizeSettings | GivenSettings | AdaptiveSettings
 
 
 @dataclass(frozen=True, kw_only=True)
 class TaskSettings:
     """The data and the tasks on it, by name, and how the tasks are mixed. Tasks about words bring their own data."""
 
-    sampler: Annotated[EverythingSettings | FixedMixSettings | AdaptiveSettings, Field(discriminator="kind")]
+    sampler: Annotated[
+        EverythingSettings | UniformSettings | SizeSettings | GivenSettings | AdaptiveSettings,
+        Field(discriminator="kind"),
+    ]
     data: Mapping[str, DataSettings]
     named: Mapping[str, OneTask]
 
@@ -327,7 +422,7 @@ class TrainingSettings:
     batch_size: int
     learning_rate: float
     weight_decay: float
-    margin: float
+    epsilon: float  # from which difference on two distances count as separated
     stop: Mapping[str, OneRule]  # the first one that applies is the reason
     metrics: EverySettings
     checkpoints: EverySettings

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from caspr.data.items import Dataset
+from caspr.data.records import Dataset
 from caspr.evaluation.scores import accuracy
 from caspr.experiments import run as module
 from caspr.experiments import table
@@ -61,7 +61,7 @@ class Runner:
             version=version,
             tracker=self.tracker,
             folder=self.folder,
-            read=lambda _: self.dataset,
+            read=lambda *_: self.dataset,
             show=show,
         )
         return lines
@@ -135,9 +135,9 @@ def test_the_trained_model_is_kept(
     runner(replace(experiment, runs=experiment.runs[:1]), version)
     (record,) = runner.tracker.finished("test")
     predictor = load_model(tmp_path / "models" / f"{record.run_id}.pt")
-    test = prepare(experiment.runs[0], read=lambda _: dataset)["entailment"].splits["test"]
-    given = [prediction.answer for prediction in predictor.predict_all([example.request for example in test])]
-    assert accuracy(given, [example.answer for example in test]) == record.scores["entailment/test"]
+    test = prepare(experiment.runs[0], read=lambda *_: dataset)["entailment"].splits["test"]
+    given = [prediction.answer for prediction in predictor.predict_all([example.requests()[0] for example in test])]
+    assert accuracy(given, [example.answers()[0] for example in test]) == record.scores["entailment/test"]
 
 
 @pytest.mark.spec("RUN-4")
@@ -207,9 +207,9 @@ def test_every_task_has_its_own_columns(tiny: RunSettings) -> None:
 
 @pytest.mark.spec("CONFIG-17")
 def test_what_is_kept_along_the_way_does_not_make_another_run(tiny: RunSettings) -> None:
-    """Measuring more often doesn't repeat what is finished. Another margin does."""
+    """Measuring more often doesn't repeat what is finished. Another epsilon does."""
     often = replace(tiny.training, metrics=EverySettings(every=7), checkpoints=EverySettings(every=7))
-    other = replace(tiny.training, margin=0.5)
+    other = replace(tiny.training, epsilon=0.5)
     name = fingerprint(tiny, "v1")
     assert fingerprint(replace(tiny, training=often), "v1") == name
     assert fingerprint(replace(tiny, training=other), "v1") != name
@@ -268,7 +268,7 @@ def test_the_commands_run_a_file_and_show_the_table(  # noqa: PLR0913, PLR0917, 
     for part in (module, table):
         monkeypatch.setattr(part, "read_experiment", lambda _: one)
     monkeypatch.setattr(module, "current_version", lambda _: replace(VERSION, trial=trial))
-    monkeypatch.setattr(run_all, "__kwdefaults__", {**(run_all.__kwdefaults__ or {}), "read": lambda _: dataset})
+    monkeypatch.setattr(run_all, "__kwdefaults__", {**(run_all.__kwdefaults__ or {}), "read": lambda *_: dataset})
     module.main(["some.toml"])
     shown = capsys.readouterr().out
     assert ("these runs are trials" in shown) == trial

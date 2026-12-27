@@ -5,9 +5,8 @@ from collections.abc import Sequence
 
 from caspr.core.requests import Request
 from caspr.core.tokens import Token
-from caspr.data.items import Item, Origin
-from caspr.data.segments import Segment, SegmentInput
-from caspr.data.tasks import END, Produce, make_examples
+from caspr.data.records import Label, Origin, Record, Segment, Text
+from caspr.data.tasks import END, Annotator, Task, make_examples, write
 from caspr.experiments.first_prediction import learn_by_heart
 
 # --8<-- [end:imports]
@@ -16,31 +15,33 @@ from caspr.experiments.first_prediction import learn_by_heart
 def test_write_plurals() -> None:
     """Learned by heart, one character at a time."""
     # --8<-- [start:task]
-    singular, plural = Token(segment="singular"), Token(segment="plural")
     pairs = [("dog", "dogs"), ("baby", "babies"), ("bus", "buses")]
-    items = [
-        Item(
-            origin=Origin(source="made up", item=one, line=line, language="en"),
-            segments=(Segment(token=singular, text=one), Segment(token=plural, text=several)),
+    records = [
+        Record(
+            origin=Origin(source="made up", position=position),
+            segments=(Segment(name="word", text=singular),),
+            labels=(Label("plural", Text(plural)),),
         )
-        for line, (one, several) in enumerate(pairs)
+        for position, (singular, plural) in enumerate(pairs)
     ]
-    letters = tuple(Token(character=letter) for letter in "abcdefghijklmnopqrstuvwxyz")
-    write_plural = Produce(
-        task=Token(task="plural"), source=singular, target=plural, characters=letters, build=SegmentInput()
-    )
+    spaces = {"character": tuple("abcdefghijklmnopqrstuvwxyz")}
+
+    plural = Task(concept="plural", answer=Text)
+    annotator = Annotator(tasks=(plural,))
     # --8<-- [end:task]
     # --8<-- [start:examples]
-    examples = make_examples(write_plural, items, seed="0")
+    examples = make_examples(annotator, records, spaces=spaces, seed="0")
 
-    assert [example.answer.value for example in examples[:5]] == ["d", "o", "g", "s", "end"]
-    assert examples[4].answer == END
+    answers = [answer for example in examples for answer in example.answers()]
+    assert [answer.value for answer in answers[:5]] == ["d", "o", "g", "s", "end"]
+    assert answers[4] == END
     # --8<-- [end:examples]
     # --8<-- [start:write]
     predictor, _ = learn_by_heart(examples, seed=0, rounds=300)
 
-    def answer(requests: Sequence[Request]) -> list[Token]:
+    def predict(requests: Sequence[Request]) -> list[Token]:
         return [prediction.answer for prediction in predictor.predict_all(requests)]
 
-    assert write_plural.write(["dog", "baby", "bus"], answer=answer, at_most=10) == ["dogs", "babies", "buses"]
+    written = write(annotator, records, task=plural, spaces=spaces, predict=predict, at_most=10)
+    assert written == ["dogs", "babies", "buses"]
     # --8<-- [end:write]

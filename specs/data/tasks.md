@@ -5,34 +5,41 @@ code: src/caspr/data/tasks.py
 thesis: 3.4.1 A Task Is a Token on the Text
 needed for: all
 ---
-# Tasks
+# Tasks and annotators
 
 ## Purpose
-Turns items into examples. An example has the same form for every task: an input, a task token placed on it, the candidates and the right one (`specs/core/requests.md`). So the model and training don't know which kind of task they get. The self-supervised tasks are in `src/caspr/data/self_supervised.py`. Which ones there are was chosen by Valentin on 26 December 2026.
+A task says what is asked, where, and what kind of answer it has. An annotator turns records into examples for one or more tasks. An example has the same form for every task: an input, task tokens placed on it, and per task the candidates and the right answer (`specs/core/requests.md`). So the model and training don't know which kind of task they get.
 
 ## Promises
 
 **All tasks**
-- **TASKS-1** Every task makes no, one or many examples of an item, all of the same type. One model can learn all kinds of tasks at once.
-- **TASKS-2** Examples are only made from the items of one split.
-- **TASKS-3** The same items and seed give the same examples.
-- **TASKS-11** A task that varies gives other examples in every round of training, and always as many (Valentin, 26 December 2026). An example at one position is about the same item in every round. Development and test are made once, and are the same for every seed of the run.
+- **TASKS-1** Every task makes no, one or many examples of a record, all of the same type. One model can learn all kinds of tasks at once.
+- **TASKS-2** Examples are only made from the records of one split.
+- **TASKS-3** The same records and seed give the same examples.
+- **TASKS-11** An annotator that varies gives other examples in every round of training, and always as many (Valentin, 26 December 2026). An example at one position is about the same record in every round. Development and test are made once, and are the same for every seed of the run.
+- **TASKS-4** A task is asked of the whole input, of every segment, of every word, or only of the stretches that have a label. A place without a label is not asked about, unless the task says what the answer is there, such as `entity:none`.
+- **TASKS-12** Every kind of answer becomes comparisons: a choice, a ranked choice, a text and a rank. On the examples of `docs/inputs-and-tasks.md` there are as many as that document counts.
+- **TASKS-13** Tasks that are asked together share one input. A label with a rank and a choice for the same concept share their candidates.
+- **TASKS-16** Candidates are listed by the task, or are all values that the data has. An answer that isn't one of them is an error.
 
-**Supervised**
-- **TASKS-4** A label is asked about where it is: all of the text, or a part. An item without a label in the field gives no example.
-- **TASKS-5** A text is produced one character at a time. Every example sees the right characters before it, and the last answer says that the text ends. A trained model sees its own characters instead.
+**Answers that are texts**
+- **TASKS-5** A text is written one character at a time. Every example sees the right characters before it, and the last answer says that the text ends. A trained model sees its own characters instead.
+- **TASKS-8** A text that is part of the input is hidden behind placeholders, all of it at once, and every character of it is asked for.
+- **TASKS-14** A task can say what the text has to be like, such as in English. Its token has that as a feature with the role `expects`, and texts without that property are not used.
 
-**Self-supervised**
-- **TASKS-6** Every text is used once per round, also if it occurs in several items.
-- **TASKS-7** For every kind of change, about half of the texts are changed, and the model says whether this one was. The changes are: shuffled characters, shuffled words, characters shuffled within words, the text reversed, every word reversed, random characters, random words, a typo, and a dropped word. A text that a change leaves as it is, such as a single word, is not used.
-- **TASKS-8** Hidden characters are replaced by a placeholder, a share of them per text and at least one. Each is asked for, and the others stay hidden.
-- **TASKS-9** Without spaces, the model says for a character whether a space came after it. All places with a space are asked about, and as many without one, as far as there are.
+**What the model is told**
+- **TASKS-15** Labels that are known, such as the language, become features of the segments that they are about. A task whose answer would be told, or given away, is an error.
+
+**Moved**
+- **TASKS-6** Dropped: moved to PREPARE-1.
+- **TASKS-7** Dropped: moved to PREPARE-2.
+- **TASKS-9** Dropped: moved to PREPARE-5.
 
 ## Not included
-- Whether two halves belong to one text. Many random halves also fit another text, so there is often no right answer. It was built and removed again (Valentin, 26 December 2026).
-- Hiding a whole word. The answer is then a text, so it needs producing.
-- A field that says which words have no label. Tagging needs that.
+- Making labels from the text itself: `specs/data/prepare.md`.
+- Which data a task gets: `specs/data/pipeline.md`.
 
 ## Open questions
-- Shuffled words can still be a right sentence, such as "a cat and a dog", and a dropped word can leave one. Those answers are then not fair.
-- Producing text runs the whole model again for every character. For long texts that is slow.
+- **Which tasks are asked together?** An annotator can ask several at once, which reads the text once. In the settings every task still has an annotator of its own, because the sampler gives a share to each task. Asking them together would tie their shares.
+- Writing text runs the whole model again for every character. For long texts that is slow.
+- A word is a stretch of letters and numbers, or one other sign. That doesn't work for Chinese or Japanese, which have no spaces.

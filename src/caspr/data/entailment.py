@@ -2,7 +2,7 @@
 
 from caspr.core.requests import PlacedToken, Request
 from caspr.core.tokens import Token
-from caspr.data.segments import InputBuilder, Segment
+from caspr.data.segments import InputBuilder, Shown
 
 TASK = Token(task="entailment")
 PREMISE = Token(segment="premise")
@@ -14,6 +14,6 @@ CONTRADICTION = Token(relation="contradiction")
 
 def entailment_request(premise: str, hypothesis: str, *, build: InputBuilder) -> Request:
     """Place the task on both sentences together."""
-    text = build([Segment(token=PREMISE, text=premise), Segment(token=HYPOTHESIS, text=hypothesis)])
-    task = PlacedToken(token=TASK, start=0, end=text.length)
+    text = build([Shown(token=PREMISE, text=premise), Shown(token=HYPOTHESIS, text=hypothesis)])
+    task = PlacedToken(token=TASK, segment=None, start=0, end=text.length)
     return Request(input=text, task=task, candidates=(ENTAILMENT, NEUTRAL, CONTRADICTION))

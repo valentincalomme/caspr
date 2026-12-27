@@ -18,7 +18,7 @@ Trains a model on examples until a rule ends it, with a loop in plain PyTorch.
 - **FIT-5** The model ends with the weights of the last step, never with earlier ones that scored better.
 - **FIT-6** The same seed gives the same weights on the same machine.
 - **FIT-7** There is always a last round, so training ends even if some loss never goes away.
-- **FIT-8** Every example counts equally within a batch.
+- **FIT-8** The loss of a batch is the sum over all comparisons, divided by the number of examples. So every pair in the wrong order counts equally, whatever the task.
 - **FIT-9** The learning rate rises evenly in the first tenth of all steps, and then falls to zero along a cosine.
 - **FIT-10** With a checkpoint, a run that was broken off goes on from its last finished round, and ends with exactly the same weights and progress as one that was not, on the same machine. Only the hours differ.
 - **FIT-11** A run that had already ended doesn't train any further when it is started again.

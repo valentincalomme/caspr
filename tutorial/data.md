@@ -1,113 +1,202 @@
 # Your own data
 
-<!-- code: tests/usage/test_experiments.py:data-imports -->
+<!-- code: tests/usage/test_data.py:imports -->
 ```python
 import pytest
 
+from caspr.core.requests import Rank, compare
 from caspr.core.tokens import Token
-from caspr.data.entailment import CONTRADICTION, ENTAILMENT, HYPOTHESIS, NEUTRAL, PREMISE
-from caspr.data.items import Dataset, Item, Label, Origin, divide
-from caspr.data.segments import Segment, SegmentInput
-from caspr.data.self_supervised import ChangedOrNot, shuffle_words
+from caspr.data.adapters import Adapter, Constant, Corpus, Derive, Length, Take, TakeSegment
+from caspr.data.chains import Chain
+from caspr.data.prepare import ChangeText, HideWord, shuffle_words
+from caspr.data.records import At, Choice, Label, Origin, Record, Segment, Text
+from caspr.data.sources import ListSource, Raw
 from caspr.data.splits import SplitPlan
-from caspr.data.tasks import AskLabel, RenewedExamples, make_examples
+from caspr.data.tasks import Annotator, Task
 ```
 
-These sentences are made up, and stand for whatever you have.
+From a file to examples takes four steps, and each only knows its own part:
 
-<!-- code: tests/usage/test_experiments.py:pairs -->
+| Step | What it knows |
+|---|---|
+| **Source** | How to read the file: raw records, with a field per column |
+| **Adapter** | What those fields mean in this dataset |
+| **Task** | What to ask, and what kind of answer it has |
+| **Chain** | Which tasks go with which data |
+
+## Read the data
+
+These reviews are made up, and stand for whatever you have. The library also reads tables with `table_source`, and files with one JSON object per line with `lines_source`.
+
+<!-- code: tests/usage/test_data.py:raw -->
 ```python
-SENTENCES = (
-    ("a dog runs", "an animal runs", ENTAILMENT),
-    ("a dog runs", "no dog runs", CONTRADICTION),
-    ("a cat sleeps", "an animal sleeps", ENTAILMENT),
-    ("a cat sleeps", "a cat dreams", NEUTRAL),
-    ("a bird sings", "no bird sings", CONTRADICTION),
-    ("a bird sings", "a bird flies", NEUTRAL),
-    ("a horse eats", "an animal eats", ENTAILMENT),
-    ("a horse eats", "a horse drinks", NEUTRAL),
+REVIEWS = ListSource[Raw](
+    [
+        {"text": "What a lovely film", "stars": 5, "english": "What a lovely film"},
+        {"text": "Mooie muziek, zwak verhaal", "stars": 3, "english": "Nice music, weak story"},
+        {"text": "Slechte film", "stars": 1, "english": "Bad film"},
+        {"text": "Ik heb erg gelachen", "stars": 4, "english": "I laughed a lot"},
+        {"text": "Veel te lang en saai", "stars": 2, "english": "Far too long and dull"},
+        {"text": "Ok", "stars": 3, "english": "Ok"},
+        {"text": "", "stars": 4, "english": "Great"},
+    ]
 )
 ```
 
-An `Item` holds one or more segments of text, and labels. Its `Origin` says where it comes from, so that every example can be traced back.
+An `Adapter` says what the fields mean. `Take` copies a field as a label:
 
-<!-- code: tests/usage/test_experiments.py:dataset -->
+<!-- code: tests/usage/test_data.py:take -->
 ```python
-def read_sentences(plan: SplitPlan) -> Dataset:
-    """Turn the sentences into items, and give each a split."""
-    items = [
-        Item(
-            origin=Origin(source="made up", item=str(line), line=line, language="en"),
-            segments=(Segment(token=PREMISE, text=premise), Segment(token=HYPOTHESIS, text=hypothesis)),
-            labels=(Label(field="entailment", value=answer),),
-        )
-        for line, (premise, hypothesis, answer) in enumerate(SENTENCES)
-    ]
-    return divide(items, plan)
+relation = Take(key="label", into="entailment", values={"0": "entailment", "1": "neutral", "2": "contradiction"})
 ```
 
-`divide` gives every item a split, by percentage. Items that share a text stay together, so no text is in two splits. This happens before any task sees the items, so it holds for all tasks.
+If a label has to be computed, write a function and pass it to `Derive`. Here four stars are close to three and five, and a translation says in which language it is:
 
-<!-- code: tests/usage/test_experiments.py:splits -->
+<!-- code: tests/usage/test_data.py:derive -->
 ```python
-dataset = read_sentences(SplitPlan(train=50, dev=25, test=25, seed=0))
-assert {split: len(items) for split, items in dataset.splits.items()} == {"train": 4, "dev": 2, "test": 2}
+def stars(raw: Raw) -> list[tuple[Choice, None]]:
+    """The number of stars, and then the other numbers by how many steps away they are."""
+    given = int(str(raw["stars"]))
+    groups = [tuple(str(n) for n in range(1, 6) if abs(n - given) == steps) for steps in range(1, 5)]
+    return [(Choice(str(given), then=tuple(group for group in groups if group)), None)]
 
-train, _, test = ({text for item in items for text in item.texts()} for items in dataset.splits.values())
-assert train.isdisjoint(test)
+
+def translation(raw: Raw) -> list[tuple[Text, None]]:
+    """The English text, which says that it is English."""
+    return [(Text(str(raw["english"]), frozenset({Token(language="english")})), None)]
 ```
 
-If all items are connected through shared sentences, they all go to training. That happens with the ten pairs of the earlier pages.
+A `Corpus` puts the source and the adapter together. `Constant` gives every record the same label, and a filter leaves records out:
 
-## Items without labels
-
-An item doesn't need a label, and a label can be about a part of the text:
-
-<!-- code: tests/usage/test_experiments.py:other-items -->
+<!-- code: tests/usage/test_data.py:corpus -->
 ```python
-origin = Origin(source="made up", item="1", line=1, language="en")
-segments = (Segment(token=Token(segment="text"), text="wake me at nine"),)
+reviews = Corpus(
+    name="reviews",
+    open=lambda: REVIEWS,
+    adapter=Adapter(
+        segments=(TakeSegment(key="text", into="review"),),
+        labels=(
+            Constant(into="language", answer=Choice("dutch")),
+            Derive(into="rating", function=stars),
+            Derive(into="translation", function=translation),
+        ),
+    ),
+    filters=(Length(at_least=5),),
+)
+```
 
-plain = Item(origin=origin, segments=segments)
-labeled = Item(
-    origin=origin,
-    segments=segments,
+Reading it gives every record a split, by percentage. Records that share a text stay together, so no text is in two splits. This happens before any task sees the records, so it holds for all tasks. What can't be used is counted with its reason, and `dataset.report()` shows all counts.
+
+<!-- code: tests/usage/test_data.py:read -->
+```python
+dataset = reviews.read(SplitPlan(train=60, dev=20, test=20, seed=0))
+
+assert [len(records) for records in dataset.splits.values()] == [3, 1, 1]
+assert [(drop.origin.position, drop.reason) for drop in dataset.dropped] == [
+    (5, "under 5 characters"),
+    (6, "empty text"),
+]
+```
+
+## Records and labels
+
+The result is a `Record`: one or more segments of text, with any number of labels. A label is about everything, about a segment, or about a stretch of one. `At(0, 11, 16)` is characters 11 to 16 of the first segment.
+
+<!-- code: tests/usage/test_data.py:record -->
+```python
+record = Record(
+    origin=Origin(source="made up", position=0),
+    segments=(Segment(name="text", text="Anna loves Ghent"),),
     labels=(
-        Label(field="intent", value=Token(intent="set_alarm")),
-        Label(field="slot", value=Token(slot="time"), start=11, end=15),
+        Label("sentiment", Choice("positive")),
+        Label("entity", Choice("person"), At(0, 0, 4)),
+        Label("entity", Choice("place"), At(0, 11, 16)),
     ),
 )
 ```
 
-## From items to examples
+There are three kinds of answers:
 
-A **task** turns items into examples. Examples have the same type for every task, so one model can learn from all of them together.
+- **`Choice`**: one of several values. It can also say what comes second and third.
+- **`Text`**: characters to write or to fill in, such as a translation.
+- **`Rank`**: a number that only means before or after others.
 
-- **Supervised:** `AskLabel` asks for the label of one field.
-- **Self-supervised:** `ChangedOrNot` changes about half of the texts, and asks whether this one was. No labels are needed. The other self-supervised tasks hide characters, remove spaces, or swap the second half of a text.
+## Ask something
 
-<!-- code: tests/usage/test_experiments.py:to-examples -->
+A `Task` names the label that it asks for, and where. This one asks about every word, and words without a label are `none`:
+
+<!-- code: tests/usage/test_data.py:word-task -->
 ```python
-entailment = AskLabel(
-    task=Token(task="entailment"),
-    field="entailment",
-    candidates=dataset.values("entailment"),
-    build=SegmentInput(),
+entities = Task(
+    concept="entity",
+    answer=Choice,
+    asked_of="word",
+    candidates=("person", "place", "none"),
+    otherwise="none",
 )
-shuffled = ChangedOrNot(task=Token(task="shuffled_words"), change=shuffle_words)
 
-items = dataset.splits["train"]
-examples = [*make_examples(entailment, items, seed="0"), *make_examples(shuffled, items, seed="0")]
-
-assert {str(example.request.task.token) for example in examples} == {"task:entailment", "task:shuffled_words"}
-assert {str(example.answer) for example in examples[4:]} == {"answer:yes", "answer:no"}
+assert [answer for _, answer in entities.places(record)] == [Choice("person"), Choice("none"), Choice("place")]
 ```
 
-One text gives many self-supervised examples. `RenewedExamples` makes other ones in every round, about the same texts. The seed and the number of the round decide which, so they can be made again:
+An `Annotator` holds the tasks. A chain puts it together with the data, and makes examples:
 
-<!-- code: tests/usage/test_experiments.py:renewed -->
+<!-- code: tests/usage/test_data.py:chain -->
 ```python
-renewed = RenewedExamples(shuffled, items, seed="0")
+rating = Task(concept="rating", answer=Choice, candidates=("1", "2", "3", "4", "5"))
+hidden = Task(concept="hidden_word", answer=Text, asked_of="stretch")
+annotator = Annotator(tasks=(rating, hidden), known=("language",), prepare=HideWord(concept="hidden_word"))
+
+chain = Chain(name="reviews", data=dataset, annotator=annotator)
+examples = chain.examples(chain.records("train"), seed="0")
+```
+
+- Every example here has two kinds of targets, on the same text: the rating, and the characters of a hidden word.
+- `known` lists labels that the model is told. The language becomes a feature of the segment.
+
+## Answers that say more
+
+A choice with a second and third best gives more to learn from. The four stars of this review say nine things, such as "nearer to 4 than to 3" and "nearer to 5 than to 2":
+
+<!-- code: tests/usage/test_data.py:ranked -->
+```python
+rating = Task(concept="rating", answer=Choice, candidates=("1", "2", "3", "4", "5"))
+chain = Chain(name="reviews", data=dataset, annotator=Annotator(tasks=(rating,)))
+
+[four] = [record for record in dataset.records() if record.segments[0].text == "Ik heb erg gelachen"]
+[example] = chain.examples([four], seed="0")
+assert len(list(compare(example))) == 9
+```
+
+With ranks, segments are compared with each other. The better answer has to be nearer to `quality:good` than the other one, and the worse one nearer to `quality:bad`:
+
+<!-- code: tests/usage/test_data.py:rank -->
+```python
+judged = Record(
+    origin=Origin(source="made up", position=0),
+    segments=(
+        Segment(name="question", text="What is the capital of Belgium?"),
+        Segment(name="answer", text="Brussels."),
+        Segment(name="answer", text="I don't know."),
+    ),
+    labels=(Label("quality", Rank(2), At(1)), Label("quality", Rank(1), At(2))),
+)
+quality = Task(concept="quality", answer=Rank, asked_of="segment", candidates=("bad", "good"))
+```
+
+## Data without labels
+
+The text itself can also give the answer. A step such as `ChangeText` changes about half of the texts and adds a label that says which. Other steps hide characters or a word, remove spaces, or put segments in another order.
+
+One text gives many such examples. `renewed` makes other ones in every round, about the same texts. The seed and the number of the round decide which, so they can be made again:
+
+<!-- code: tests/usage/test_data.py:self-supervised -->
+```python
+shuffled = Task(concept="shuffled", answer=Choice, candidates=("yes", "no"), space="answer")
+prepare = ChangeText(concept="shuffled", change=shuffle_words)
+chain = Chain(name="shuffled", data=dataset, annotator=Annotator(tasks=(shuffled,), prepare=prepare))
+
+renewed = chain.renewed(chain.records("train"), seed="0")
+assert renewed is not None
 first, second, again = renewed.in_round(1), renewed.in_round(2), renewed.in_round(1)
 
 positions = range(len(renewed))
@@ -115,8 +204,22 @@ assert [first(position) for position in positions] != [second(position) for posi
 assert [first(position) for position in positions] == [again(position) for position in positions]
 ```
 
-From here on it is the same as in [training](training.md): declare features, make a vocabulary, train.
+## Mistakes
 
-`dataset.report()` counts the items per split and label, and what was dropped with the reason.
+A label that isn't there is found before anything is read, and so is a task whose answer the model would be told:
+
+<!-- code: tests/usage/test_data.py:mistakes -->
+```python
+with pytest.raises(ValueError, match="'reviews' doesn't provide the label sentiment"):
+    reviews.read(SplitPlan(train=60, dev=20, test=20, seed=0), needs=frozenset({"sentiment"}))
+
+same_language = Task(
+    concept="same_language", answer=Choice, candidates=("yes", "no"), given_away_by=frozenset({"language"})
+)
+with pytest.raises(ValueError, match="'same_language' would be given away by what is known: language"):
+    Annotator(tasks=(same_language,), known=("language",))
+```
+
+From here on it is the same as in [training](training.md): declare features, make a vocabulary, train.
 
 Next: [let the model write](producing.md).

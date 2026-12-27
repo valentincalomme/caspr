@@ -11,7 +11,7 @@ from typing import Literal
 
 from caspr.core.requests import Example, PlacedToken, Request
 from caspr.core.tokens import Token
-from caspr.data.segments import InputBuilder, Segment
+from caspr.data.segments import InputBuilder, Shown
 from caspr.data.tasks import NO, YES
 
 FIRST, SECOND = Token(segment="first"), Token(segment="second")
@@ -219,10 +219,10 @@ class PairMaker:
         return list(found.values())
 
     def _example(self, first: Word, second: Word, link: Link, relation: Relation) -> Example:
-        text = self.build([Segment(token=FIRST, text=first.text), Segment(token=SECOND, text=second.text)])
-        placed = PlacedToken(token=relation.task, start=0, end=text.length)
+        text = self.build([Shown(token=FIRST, text=first.text), Shown(token=SECOND, text=second.text)])
+        placed = PlacedToken(token=relation.task, segment=None, start=0, end=text.length)
         request = Request(input=text, task=placed, candidates=(YES, NO))
-        return Example(request=request, answer=YES if link in relation.yes else NO)
+        return Example.single(request=request, answer=YES if link in relation.yes else NO)
 
 
 def _telling(lexicon: Lexicon, relation: Relation) -> Iterator[Found]:

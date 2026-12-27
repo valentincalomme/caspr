@@ -12,9 +12,11 @@ import torch
 from torch import Tensor
 from torch.nn import functional
 
+from caspr.core.requests import Example, compare
 from caspr.core.tokens import Token
 
 type TextPair = tuple[str, str]
+type Distances = Sequence[Mapping[Token, float]]  # of one example: per target, to every candidate
 
 NEGATIONS: Mapping[str, frozenset[str]] = {
     "en": frozenset({"no", "not", "nobody", "nothing", "none", "without", "n't", "isn't"}),
@@ -28,6 +30,26 @@ def accuracy(given: Sequence[Token], right: Sequence[Token]) -> float:
         msg = "there are no answers to score"
         raise ValueError(msg)
     return 100 * sum(one == other for one, other in zip(given, right, strict=True)) / len(right)
+
+
+def right_answers(examples: Sequence[Example], distances: Sequence[Distances]) -> float:
+    """Return the percentage of targets for which the right answer is the nearest candidate."""
+    given = [min(one, key=one.__getitem__) for own in distances for one in own]
+    return accuracy(given, [answer for example in examples for answer in example.answers()])
+
+
+def pairs_in_order(examples: Sequence[Example], distances: Sequence[Distances]) -> float:
+    """Return the percentage of comparisons that hold: what has to be nearer is nearer. Guessing gives about 50."""
+    held = [
+        own[near.target][example.targets[near.target].candidates[near.candidate]]
+        < own[far.target][example.targets[far.target].candidates[far.candidate]]
+        for example, own in zip(examples, distances, strict=True)
+        for near, far in compare(example)
+    ]
+    if not held:
+        msg = "there are no comparisons to score"
+        raise ValueError(msg)
+    return 100 * sum(held) / len(held)
 
 
 class Reference(Protocol):

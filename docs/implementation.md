@@ -24,7 +24,7 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
-There is no margin, in general (Valentin, 26 December). The setting still exists, and stays at 0.
+There is no margin (Valentin, 26 December), only an `epsilon` of 0.001 that says when two distances count as separated (27 December). Specs: `specs/objective/hinge.md`.
 
 **Merging (Settled).** Group features by role and key, multiply features by their polarity, average each group by weight. The result is a weighted average of the token itself and its groups, with gates as weights (one per number), and a tanh at the end. Changed on 26 December 2026. The identity is half key, half value. Details and open points in the research doc, section 3.1.
 
@@ -61,17 +61,49 @@ Section 8 proposes how. **Also:**
 
 ## 3. Data pipeline
 
-Source, Adapter, Filter, Annotator, Example, Provider, Sampler. The separation is good: a new dataset touches the source or adapter, a new task touches the annotator.
+Valentin's design of 26 December 2026, built on 27 December. The full text, with code that runs, is in `docs/inputs-and-tasks.md`, sections 7 to 15. **Each difference between datasets or tasks is handled in one place.**
+
+| Step | Takes | Gives | In the library |
+|---|---|---|---|
+| **Source** | A list, a table, a file with lines of JSON, or anything that can be polled | Raw records | `data/sources.py` |
+| **Adapter** | One raw record | One record: segments and labels | `data/adapters.py` |
+| **Filter** | One record | A reason to drop it, or nothing | `data/adapters.py`. `Corpus` puts the first three together |
+| **Annotator** | One record and one or more tasks | Examples | `data/tasks.py`, with steps that make labels from the text in `data/prepare.py` |
+| **Chain** | A dataset and an annotator | Examples | `data/chains.py`. Every named task in the settings is one |
+| **Sampler** | Chains and their weights | A mixed stream | `data/samplers.py`: uniform, by size with an exponent, given weights, adaptive |
+
+Before, this list had a Provider between Example and Sampler, without saying what it does. The chain stands in that place.
+
+**Settled (from Valentin's document)**
+- The chain is what gets scheduled. Tasks group chains for reporting.
+- The sampler doesn't care whether a weight is given, inferred or adaptive.
+- Seeds come from outside the source.
+- Live feeds are valid sources, even though they can't be repeated. The protocol allows them, and none is built.
+
+**Where the library differs from the document**
+
+| In the document | In the library | Why |
+|---|---|---|
+| Split by a hash of the first segment | Percentages, with texts that belong together in one split | Settled on 26 December. The hash can put a sentence in two splits (its question 30) |
+| Loss divided per example, margin of 0.05 | No division, and only a tiny epsilon | Valentin, 26 and 27 December |
+| A place in the input as an answer | Not built | Which vectors the places would have is not worked out |
+| Samplers per chain can mix kinds of weights | One kind for all chains | No experiment needs the mix |
+| A recorder makes a live feed repeatable | Not built | There is no live feed |
+
+**What the library answers of the document's questions**
+- Texts that belong together share a split, also when they are a hypothesis or a translation (30): `specs/data/splits.md`.
+- Data starts again every round, in a new order, and self-supervised tasks make new examples (31).
+- Adaptive weights, with a minimum share (32): `specs/data/samplers.md`.
+- A record knows its source and position (33). An example doesn't.
+- Batches with different lengths, numbers of segments and numbers of targets (35): `specs/model/caspr.md`. An input with several targets is read once.
+
+**Open**
+- **Which tasks are asked together (29).** An annotator can ask several, and the settings give every task its own. `specs/data/tasks.md`.
+- **Minimum share.** Per chain or per task? With one chain per language, a floor per chain gives a task with many languages more.
 
 **Keep**
-- Splits by text, so that no text is in two of them (`specs/data/splits.md`). See the experiments doc for official test sets and leakage.
-- An annotator yields zero, one or many examples, and gives the label plus optional precedence tiers.
-- Caching of deterministic steps.
-- One pair annotator, configured by relation, for translation, synonym, same kind, is a and NLI. It should not become five annotators.
-
-**Keep it small**
-- A local-file source and a Hugging Face source are probably enough. No live feeds.
-- One stable content key per example is enough for tracing.
+- An annotator yields zero, one or many examples.
+- One pair annotator, configured by relation, for translation, synonym, same kind, is a and NLI. It should not become five annotators. The word pairs have their own code (`data/word_pairs.py`), because their unit is a concept.
 
 ## 4. Model code
 
@@ -231,8 +263,6 @@ Specs: `specs/data/`.
 - **Every example can be traced** to its source and line. All translations of one sentence are in the same split.
 
 **Not built yet**
-- **The Protocols `Source`, `Adapter` and `Filter`** of section 3. A source is one function that gives items (8.14). What section 3 calls an annotator is now a `Task`.
-- **Filters,** as functions that return the example or a reason. No experiment leaves out usable pairs so far.
 - **A general cache,** under a hash of input, settings and code version. Only what is read from ConceptNet is kept so far.
 
 ### 8.6 From code to thesis and back
@@ -432,6 +462,7 @@ path = "my_features.toml"
 size = 128
 dropout = 0.2
 projection = "tanh"       # or "no limit", to compare
+segments = "running on"   # or "numbered" or "related"
 
 [model.encoder]
 kind = "transformer"
@@ -453,9 +484,10 @@ minimum_share = 0.33
 [tasks.named.entailment]
 kind = "label"
 data = "sentences"
-field = "entailment"
+concept = "entailment"
+space = "relation"        # answers are relation:neutral, and so on
 metric = "accuracy"
-train_items = "all"       # or a number, and the same for dev_items and test_items
+train_records = "all"     # or a number, and the same for dev_records and test_records
 
 [tasks.data.sentences]
 source = "sick"
@@ -467,7 +499,7 @@ rounds = 100
 batch_size = 32
 learning_rate = 1e-3
 weight_decay = 0.05
-margin = 0.0
+epsilon = 0.001           # two distances that differ by less are not told apart
 
 [training.stop.learned]
 kind = "nothing left to learn"
@@ -533,7 +565,7 @@ frozen = ["encoder", "reader"]
 
 - **An experiment has a name and a description.** The research question and the depth are no settings anymore, and the description can mention them.
 - **Every run has an ID,** a UUID of version 7, so that runs sort by time. Next to it, a fingerprint of settings, code and data says whether a run was already done.
-- **Every item is in training, development or test, by percentages.** Random, or stratified by a field. After that, each task can limit them to a number of items, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md` and 8.14.
+- **Every record is in training, development or test, by percentages.** Random, or stratified by a label. After that, each task can limit them to a number of records, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md` and 8.14.
 
 **A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
 
@@ -542,27 +574,33 @@ frozen = ["encoder", "reader"]
 
 The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.
 
-### 8.14 Data and tasks in general (26 December 2026)
+### 8.14 Data and tasks in general (26 and 27 December 2026)
 
-Specs: `specs/data/items.md` and `specs/data/tasks.md`.
+Specs: `specs/data/records.md`, `tasks.md`, `prepare.md` and `pipeline.md`.
 
 **Settled by Valentin:**
 
 - **SICK is a task like any other.** The design has to work for all tasks, supervised and self-supervised.
 - **Every task yields the same type of example,** which goes into CASPr in the same way.
-- **The split is made on the data.** An item is for training, development or test, whatever tasks use it.
+- **The split is made on the data.** A record is for training, development or test, whatever tasks use it.
 - **Self-supervised tasks:** hidden characters, shuffled or reversed characters and words, missing spaces, random texts, typos and dropped words. One about two halves of a text was removed, because it often has no right answer (Valentin, 26 December).
 
 **How it works, from source to model:**
 
 | Step | Type | Example |
 |---|---|---|
-| A source gives items | `Item`: segments of text, and labels, also none | "wake me at nine", intent: set_alarm |
-| Items get a split | `Dataset` | training |
-| A task turns items into examples | `Task` | was a typo made? |
-| CASPr gets examples | `Example`: input, task token on a stretch of it, candidates, answer | "wkae me at nine", `task:typo`, yes or no, yes |
+| A corpus gives records | `Record`: segments of text, and labels, also none | "wake me at nine", intent: set_alarm |
+| Records get a split | `Dataset` | training |
+| An annotator asks tasks about them | `Annotator`, `Task` | was a typo made? |
+| CASPr gets examples | `Example`: input, and per target a task token, candidates and what is right | "wkae me at nine", `task:typo`, yes or no, yes |
+| The loss gets comparisons | `compare` | nearer to `answer:yes` than to `answer:no` |
 
-A new source is a function that gives items. A new change to a text is one function and one name. The model, the loss and training stay as they are.
+**Adding something**
+- **A dataset:** one adapter, and one line in `CORPORA` in `experiments/train.py`.
+- **A supervised task:** a few lines in a settings file.
+- **A change to a text:** one function and one name.
+
+The model, the loss and training stay as they are.
 
 ```toml
 [data.requests]
@@ -573,9 +611,9 @@ split = { train = 60, dev = 20, test = 20, seed = 0 }
 [named.intent]                  # supervised: one label per text
 kind = "label"
 data = "requests"
-field = "intent"
+concept = "intent"
 metric = "accuracy"
-train_items = 100
+train_records = 100             # other ones for every seed
 
 [named.typo]                    # self-supervised: uses all training texts
 kind = "changed or not"
@@ -594,8 +632,6 @@ metric = "accuracy"
 
 **Not built yet**
 - **A second source.** Only SICK can be read, next to the word pairs.
-- **Tagging in full.** A label can be about a part of a text, but nothing asks about the words without one.
-- **Producing text in an experiment.** The task exists, and there is no setting for it, because there is no source with texts to produce.
 
 **New examples in every round (Settled, 26 December).** A sentence gives many self-supervised examples: another typo, other hidden characters. So every round makes new ones.
 

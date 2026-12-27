@@ -7,16 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from caspr.data.sources import Source, download, fetch, read_manifest
+from caspr.data.manifest import SourceFile, download, fetch, read_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTENT = b"two\tcolumns\n"
 
 
-def source(content: bytes = CONTENT) -> Source:
+def source(content: bytes = CONTENT) -> SourceFile:
     """A source that expects this content."""
     digest = hashlib.sha256(content).hexdigest()
-    return Source(address="https://example.org/a/file.txt", version="1", sha256=digest, licence="MIT", cite="Nobody")
+    return SourceFile(
+        address="https://example.org/a/file.txt", version="1", sha256=digest, licence="MIT", cite="Nobody"
+    )
 
 
 def test_the_real_manifest_can_be_read() -> None:

@@ -30,6 +30,7 @@ MODEL = ModelSettings(
     size=64,
     dropout=0.0,
     projection="tanh",
+    segments="related",
     encoder=TransformerSettings(kind="transformer", layers=2, heads=4),
     reader=AttentionSettings(kind="attention", layers=1, heads=4),
 )
@@ -44,7 +45,7 @@ def learn_by_heart(examples: Sequence[Example], *, seed: int, rounds: int) -> tu
         examples=examples,
         vocabulary=vocabulary,
         objective=RankingHinge(),
-        course=RoundsByLength([example.request.input.length for example in examples], batch_size=4, seed=seed),
+        course=RoundsByLength([example.input.length for example in examples], batch_size=4, seed=seed),
         rules=[NothingLeftToLearn()],
         settings=FitSettings(rounds=rounds, seed=seed, learning_rate=1e-3, weight_decay=0.05),
     ).run()
@@ -57,7 +58,7 @@ def main() -> None:
     predictor, outcome = learn_by_heart(examples, seed=0, rounds=300)
     print(f"stopped after {outcome.progress.steps} steps, for: {outcome.reason}")
     for (premise, hypothesis, answer), example in zip(PAIRS, examples, strict=True):
-        prediction = predictor.predict(example.request)
+        prediction = predictor.predict(example.requests()[0])
         distances = ", ".join(f"{token.value} {distance:.2f}" for token, distance in prediction.distances.items())
         print(f"{premise} / {hypothesis}: {prediction.answer.value} (should be {answer.value}) | {distances}")
 

@@ -18,14 +18,14 @@ Divides all examples over training, development and test by percentages, so that
 - **SPLITS-5** The largest group of examples that hang together through their texts is always in training.
 - **SPLITS-6** A name, such as that of a concept, gets the same split every time, and about a tenth goes to test and a tenth to development.
 - **SPLITS-7** A random split leaves the labels to chance. One that is stratified by a field gives every label of it the same percentages, as far as texts that belong together allow it.
-- **SPLITS-8** Items can be drawn from a split. A smaller number gives a part of what a larger one gives, and in a stratified plan the labels keep their shares.
-- **SPLITS-9** Percentages that are not 100 together, or more items than a split has, are an error.
+- **SPLITS-8** Records can be drawn from a split. A smaller number gives a part of what a larger one gives, and in a stratified plan the labels keep their shares. A numbered part gives others, see RECORDS-7.
+- **SPLITS-9** Percentages that are not 100 together, or more records than a split has, are an error.
 
-Percentages, a number of items per split, and the choice between random and stratified are Valentin's (26 December 2026).
+Percentages, a number of records per split, and the choice between random and stratified are Valentin's (26 December 2026).
 
 ## Not included
 - Words that return in another split. They always do, and with the same meaning.
 - Splits by concept, for word pairs: `specs/data/word_pairs.md`.
 
 ## Open questions
-- See `specs/data/items.md`.
+- See `specs/data/records.md`.

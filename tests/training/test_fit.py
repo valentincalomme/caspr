@@ -30,8 +30,8 @@ from caspr.training.fit import Course, FitSettings, OnRound, Outcome, Training, 
 from caspr.training.stopping import MaxExamples, NothingLeftToLearn, StopRule
 
 EXAMPLES = ten_pairs(build=SegmentInput())
-LENGTHS = [example.request.input.length for example in EXAMPLES]
-VOCABULARY = Vocabulary.of(token for example in EXAMPLES for token in example.request.tokens())
+LENGTHS = [example.input.length for example in EXAMPLES]
+VOCABULARY = Vocabulary.of(token for example in EXAMPLES for token in example.tokens())
 HINGE = RankingHinge()
 
 
@@ -88,8 +88,8 @@ def training_on(
         model=model or tiny_model(symbols=len(vocabulary)),
         examples=examples,
         vocabulary=vocabulary,
-        objective=RankingHinge(margin=1.0),
-        course=RoundsByLength([example.request.input.length for example in examples], batch_size=batch_size, seed=0),
+        objective=RankingHinge(epsilon=1.0),
+        course=RoundsByLength([example.input.length for example in examples], batch_size=batch_size, seed=0),
         rules=[],
         settings=FitSettings(rounds=rounds, seed=0, learning_rate=1e-3, weight_decay=0.0),
     )
@@ -97,15 +97,15 @@ def training_on(
 
 def named(language: str) -> Example:
     """The first of the ten pairs, with a language as one more token on the text."""
-    request = EXAMPLES[0].request
-    language_token = PlacedToken(token=Token(language=language), start=0, end=request.input.length)
+    [request] = EXAMPLES[0].requests()
+    language_token = PlacedToken(token=Token(language=language), segment=None, start=0, end=request.input.length)
     placed = Input(tokens=(*request.input.tokens, language_token))
-    return replace(EXAMPLES[0], request=replace(request, input=placed))
+    return replace(EXAMPLES[0], input=placed)
 
 
 def vocabulary_with(*languages: str) -> Vocabulary:
     """Everything of the ten pairs, and these languages."""
-    return Vocabulary.of(token for language in languages for token in named(language).request.tokens())
+    return Vocabulary.of(token for language in languages for token in named(language).tokens())
 
 
 @pytest.mark.spec("FIT-16")
@@ -162,7 +162,7 @@ def test_predicting_adds_nothing() -> None:
     """Only a training example is something to learn from."""
     vocabulary = vocabulary_with("dutch")
     model, size = tiny_model(symbols=len(vocabulary)), len(vocabulary)
-    Predictor(model=model, vocabulary=vocabulary).predict(named("spanish").request)
+    Predictor(model=model, vocabulary=vocabulary).predict(named("spanish").requests()[0])
     assert len(vocabulary) == len(table_of(model)) == size
 
 
@@ -215,12 +215,12 @@ class ScriptedLoss:
     script: list[float]
     checked: list[int] = field(default_factory=list)
 
-    def __call__(self, distances: Tensor, answers: Tensor, /) -> Tensor:
+    def __call__(self, nearer: Tensor, farther: Tensor, /) -> Tensor:
         """Tell training and checking apart by the mode of the model."""
         if self.model.training:
-            return HINGE(distances, answers) + 0.1 * distances.sum(dim=1)
-        self.checked.append(len(answers))
-        return torch.full((len(answers),), self.script.pop(0))
+            return HINGE(nearer, farther) + 0.1 * (nearer + farther)
+        self.checked.append(len(nearer))
+        return torch.full((len(nearer),), self.script.pop(0))
 
 
 @pytest.mark.spec("FIT-1", "FIT-2")
@@ -230,8 +230,8 @@ def test_ten_pairs_are_learned_by_heart() -> None:
     outcome = train(model, NothingLeftToLearn(), rounds=300)
     assert outcome.reason == "nothing left to learn"
     assert not outcome.progress.loss_left
-    predictions = Predictor(model=model, vocabulary=VOCABULARY).predict_all([e.request for e in EXAMPLES])
-    assert [prediction.answer for prediction in predictions] == [example.answer for example in EXAMPLES]
+    predictions = Predictor(model=model, vocabulary=VOCABULARY).predict_all([e.requests()[0] for e in EXAMPLES])
+    assert [prediction.answer for prediction in predictions] == [example.answers()[0] for example in EXAMPLES]
 
 
 @pytest.mark.spec("FIT-2", "FIT-7")
@@ -241,7 +241,7 @@ def test_the_last_round_ends_training_without_any_rule() -> None:
     assert outcome.reason == "rounds"
     assert outcome.progress.steps == 6
     assert outcome.progress.examples == 20
-    assert outcome.progress.characters == 2 * sum(example.request.input.length for example in EXAMPLES)
+    assert outcome.progress.characters == 2 * sum(example.input.length for example in EXAMPLES)
     assert 0 < outcome.progress.hours < 1
 
 
@@ -273,7 +273,7 @@ def test_loss_is_checked_on_everything_and_without_dropout() -> None:
     assert outcome.reason == "nothing left to learn"
     assert outcome.progress.steps == 6
     assert not objective.script
-    assert sum(objective.checked[-3:]) == len(EXAMPLES)
+    assert sum(objective.checked[-3:]) == 2 * len(EXAMPLES)  # two wrong answers each
     assert model.training
 
 
@@ -300,8 +300,8 @@ def test_every_round_is_announced() -> None:
 def test_the_loss_of_a_batch_is_the_average_over_its_examples() -> None:
     """Adding a constant loss to every example adds no gradient, whatever the size of the batch."""
 
-    def shifted(distances: Tensor, answers: Tensor) -> Tensor:
-        return HINGE(distances, answers) + 1
+    def shifted(nearer: Tensor, farther: Tensor) -> Tensor:
+        return HINGE(nearer, farther) + 1
 
     models: Sequence[CasprModel] = (tiny_model(), tiny_model())
     train(models[0])
@@ -361,7 +361,7 @@ def test_a_course_decides_and_sees_the_answers() -> None:
     seen: list[list[str]] = []
 
     def answer(_: int) -> None:
-        requests = [EXAMPLES[position].request for position in course.watched]
+        requests = [EXAMPLES[position].requests()[0] for position in course.watched]
         given = Predictor(model=model, vocabulary=VOCABULARY).predict_all(requests)
         seen.append([str(prediction.answer) for prediction in given])
 

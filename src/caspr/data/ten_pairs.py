@@ -21,6 +21,6 @@ PAIRS = (
 def ten_pairs(*, build: InputBuilder) -> tuple[Example, ...]:
     """Turn the ten pairs into examples."""
     return tuple(
-        Example(request=entailment_request(premise, hypothesis, build=build), answer=answer)
+        Example.single(request=entailment_request(premise, hypothesis, build=build), answer=answer)
         for premise, hypothesis, answer in PAIRS
     )

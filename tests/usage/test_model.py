@@ -38,7 +38,7 @@ def small_model(vocabulary: Vocabulary, *, gates: Gates) -> CasprModel:
 # --8<-- [start:examples]
 declare = Declare(levels=1)
 examples = [declare.example(example) for example in ten_pairs(build=SegmentInput())]
-vocabulary = Vocabulary.of(token for example in examples for token in example.request.tokens())
+vocabulary = Vocabulary.of(token for example in examples for token in example.tokens())
 # --8<-- [end:examples]
 
 
@@ -70,5 +70,5 @@ def test_use_your_own_gates() -> None:
 
     model = small_model(vocabulary, gates=EqualGates())
     # --8<-- [end:own-gates]
-    prediction = Predictor(model=model, vocabulary=vocabulary).predict(examples[0].request)
+    prediction = Predictor(model=model, vocabulary=vocabulary).predict(examples[0].requests()[0])
     assert len(prediction.distances) == 3

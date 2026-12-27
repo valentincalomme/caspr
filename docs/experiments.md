@@ -162,6 +162,18 @@ On the trained model from C, including its new language or task. No weights chan
 
 **Direction from the supervisor:** complex, modern tasks such as natural language inference (NLI) and generation such as translation, rather than entity tagging.
 
+**A wider set of tasks (Settled, 26 December 2026).** Valentin wants a bunch of tasks available, to show performance and generalization across tasks and languages.
+- **Intents in MASSIVE** are the second task for RQ1, next to NLI.
+- **Also wanted:** question answering, sentiment, translation, named entities, part of speech, toxicity and sarcasm. Some of the tasks have to need understanding, and not only syntax.
+- **Open:** the dataset for each, in which languages, and which of them get full depth.
+- **Tension:** the supervisor prefers complex tasks over entity tagging. Entities and part of speech are now in the list, next to the harder tasks and not instead of them.
+
+**Judging the output of language models (Valentin, 27 December: "I think so").** A third core experiment, next to NLI and generation. A criterion such as correctness is a task, and "this answer is better than that one" is a label. HelpSteer would be a great dataset for it, because it shows a modern and linguistically interesting task. Sentence ordering and dependency parsing look better as showcases.
+- **Data named in the document:** HelpSteer3 for comparisons of answers, HelpSteer for scores on several criteria. Neither was checked here: the licence, the languages and the lengths of the texts come first.
+- **To read before any claim:** TinyRM and other small reward models. Learning from comparisons is not new. What needs evidence is one model for many criteria, absolute and relative labels, and several languages.
+- **Watch out:** an answer of a language model can be far longer than the short texts we settled on.
+- **To decide:** which research question it answers. The proposal is RQ2, many criteria and languages in one model, and RQ3, a criterion that is new.
+
 **Split of roles**
 - **Headline tasks** carry the results: NLI, then short translation.
 - **Self-supervised tasks** need no labels, only texts (list by Valentin, 26 December): hidden characters, and saying whether characters or words were shuffled, reversed, random, mistyped or dropped, and where spaces are missing. `specs/data/tasks.md`. Whether they reduce the data that other tasks need is a question for B.
@@ -314,7 +326,7 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 
 | Step | What | Why here |
 |---|---|---|
-| 1 | First runs on SICK (`experiments/sick.toml`), first alone, then with word pairs, then with features. Goal: clearly above 74.8% | Shows whether the task is learnable at this size |
+| 1 | First runs on several different tasks, each against its own simple reference (Valentin wants several tasks, 26 December). SICK is one of them, with 74.8% as its reference | Shows what is learnable at this size |
 | 2 | Our merge against R-GCN | Everything after it uses the winner |
 | 3 | RQ1, full | The heart of the thesis |
 | 4 | RQ3 and RQ4 | They reuse the models of step 3 |
@@ -354,6 +366,7 @@ On a processor without a graphics card, so short: a model of 1.2M parameters, ch
 
 **Settled**
 - Splits are fixed. Validation covers every task. Test never drives a decision.
+- **With little training data, every seed trains on another part of the whole training set** (Valentin, 26 December), so that a result doesn't depend on the exact examples. Development and test stay the same. The versions that are compared, such as with and without features, use the same part per seed (proposal). Not built yet.
 - Use official test sets where they exist, unless a text in them is also in training. Then split by text (25 December). SICK is such a case.
 - Report the weights at the end of training, never the best ones along the way (25 December). If a task may peak early, give it a stopping rule beforehand.
 

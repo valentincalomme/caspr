@@ -57,12 +57,17 @@ def split_by_text(texts: Sequence[Collection[str]], labels: Sequence[str], plan:
     return splits
 
 
-def draw(labels: Sequence[str], count: int, *, seed: str) -> list[int]:
-    """Return the places of some items, every label in about its share. A smaller count gives a part of a larger."""
+def draw(labels: Sequence[str], count: int, *, seed: str, part: int = 0) -> list[int]:
+    """Return the places of some records, every label in about its share. A smaller count gives a part of a larger.
+
+    All records stand in one order, and every part starts somewhere else in it: part 0 at the beginning, 1 at a half, 2
+    and 3 at a quarter and three quarters, and so on. So two parts don't overlap up to half of the records, four parts
+    up to a quarter, and nobody has to say beforehand how many parts there will be.
+    """
     if count > len(labels):
-        msg = f"{count} items are asked for, and there are only {len(labels)}"
+        msg = f"{count} records are asked for, and there are only {len(labels)}"
         raise ValueError(msg)
-    order = random.Random(f"items {seed}").sample(range(len(labels)), k=len(labels))  # noqa: S311, not about secrets
+    order = random.Random(f"records {seed}").sample(range(len(labels)), k=len(labels))  # noqa: S311, not about secrets
     total = Counter(labels)
     seen: Counter[str] = Counter()
     places = {}
@@ -70,7 +75,10 @@ def draw(labels: Sequence[str], count: int, *, seed: str) -> list[int]:
         label = labels[example]
         places[example] = (seen[label] + 0.5) / total[label]
         seen[label] += 1
-    return sorted(sorted(order, key=places.__getitem__)[:count])
+    even = sorted(order, key=places.__getitem__)
+    bits = f"{abs(part):b}"
+    start = int(bits[::-1], 2) * len(even) // 2 ** len(bits)
+    return sorted((even[start:] + even[:start])[:count])
 
 
 def split_by_name(name: str) -> Split:

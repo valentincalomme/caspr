@@ -1,216 +1,337 @@
-"""Tests of turning items into examples, for supervised and self-supervised tasks."""
+"""Tests of finding what to ask about a record, and of turning it into examples.
 
-from collections import Counter
-from collections.abc import Sequence
+The sentences and the numbers of comparisons are those of docs/inputs-and-tasks.md.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from random import Random
 
 import pytest
 
-from caspr.core.requests import Example, Request
+from caspr.core.requests import Example, Rank, Request, compare
 from caspr.core.tokens import Token
-from caspr.data.items import Item, Label, Origin
-from caspr.data.segments import Segment, SegmentInput
-from caspr.data.self_supervised import CHANGES, HIDDEN, ChangedOrNot, Draw, HiddenCharacter, MissingSpace
-from caspr.data.tasks import END, NO, YES, AskLabel, Produce, RenewedExamples, Task, make_examples
+from caspr.data.records import Answer, At, Choice, Label, Origin, Record, Segment, Text
+from caspr.data.segments import HIDDEN, LastSegmentInput
+from caspr.data.tasks import END, Annotator, Task, make_examples, write
 
-ORIGIN = Origin(source="made up", item="1", line=1, language="en")
-TASK, WORD, PLURAL = Token(task="some_task"), Token(segment="word"), Token(segment="plural")
-TEXTS = [f"the {who} {does} in the {where}" for who in ("dog", "cat") for does in ("sits", "eats") for where in "abcde"]
-LETTERS = tuple(Token(character=letter) for letter in "abcdefghijklmnopqrstuvwxyz ")
-SELF_SUPERVISED: dict[str, Task] = {
-    **{name: ChangedOrNot(task=TASK, change=change) for name, change in CHANGES.items()},
-    "hidden": HiddenCharacter(task=TASK, candidates=LETTERS, share=0.2),
-    "space": MissingSpace(task=TASK),
+ENGLISH, FRENCH = Token(language="english"), Token(language="french")
+SPACES = {
+    "character": tuple(" .ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"),
+    "language": ("dutch", "german", "danish", "french", "english", "japanese"),
 }
 
 
-def item(*texts: str, labels: tuple[Label, ...] = ()) -> Item:
-    """An item with these segments."""
-    tokens = (WORD, PLURAL)
-    segments = tuple(Segment(token=token, text=text) for token, text in zip(tokens, texts, strict=False))
-    return Item(origin=ORIGIN, segments=segments, labels=labels)
+def record(*texts: str, labels: Sequence[Label] = (), names: Sequence[str] = ()) -> Record:
+    """These texts, with a name for each."""
+    segments = tuple(
+        Segment(name=name, text=text) for name, text in zip(names or ["text"] * len(texts), texts, strict=True)
+    )
+    return Record(origin=Origin(source="made up", position=0), segments=segments, labels=tuple(labels))
 
 
-def make(task: Task, texts: Sequence[str] = TEXTS, seed: int = 0) -> list[Example]:
-    """The examples of these texts."""
-    return make_examples(task, [item(text) for text in texts], seed=str(seed))
+ANNA = record(
+    "Anna houdt van Gent",
+    labels=[
+        Label("language", Choice("dutch")),
+        Label("sentiment", Choice("positive")),
+        Label("rating", Choice("4", then=(("3", "5"), ("2",), ("1",)))),
+        Label("entity", Choice("person"), At(0, 0, 4)),
+        Label("entity", Choice("place"), At(0, 15, 19)),
+        Label("masked", Text("Gent"), At(0, 15, 19)),
+        Label("translation", Text("Anna loves Ghent", frozenset({ENGLISH}))),
+        Label("translation", Text("Anna aime Gand", frozenset({FRENCH}))),
+    ],
+)
+MEETING = record(
+    "Ik ga de meeting cancellen.",
+    labels=[Label("language", Choice("dutch", then=(("english",), ("german", "danish"))))],
+)
+ANSWERS = record(
+    "Wat is de hoofdstad van België?",
+    "Dat is Brussel.",
+    "Dat weet ik niet.",
+    names=["question", "answer", "answer"],
+    labels=[Label("quality", Rank(2), At(1)), Label("quality", Rank(1), At(2))],
+)
+JUDGED = record(
+    "What is the capital of Belgium?",
+    "Brussels.",
+    "Good question! The capital of Belgium is Brussels, a city with a long history.",
+    "The capital is Antwerp.",
+    names=["question", "answer", "answer", "answer"],
+    labels=[
+        *(Label("correctness", Rank(rank), At(place)) for place, rank in ((1, 2), (2, 2), (3, 1))),
+        *(Label("conciseness", Rank(rank), At(place)) for place, rank in ((1, 3), (2, 1), (3, 2))),
+        *(Label("usable", Choice(value), At(place)) for place, value in ((1, "yes"), (2, "yes"), (3, "no"))),
+    ],
+)
+STORY = record(
+    "Daarna viel hij in slaap.",
+    "Tom kwam moe thuis.",
+    "Hij at snel iets.",
+    labels=[Label("order", Rank(rank), At(place)) for place, rank in enumerate((3, 1, 2))],
+)
+
+SENTIMENT = Task(concept="sentiment", answer=Choice, candidates=("negative", "neutral", "positive"))
+RATING = Task(concept="rating", answer=Choice, candidates=("1", "2", "3", "4", "5"))
+ENTITY = Task(
+    concept="entity", answer=Choice, asked_of="word", candidates=("person", "place", "none"), otherwise="none"
+)
+MASKED = Task(concept="masked", answer=Text, asked_of="stretch")
+TRANSLATION = Task(concept="translation", answer=Text, expects=frozenset({ENGLISH}))
+LANGUAGE = Task(concept="language", answer=Choice)
+QUALITY = Task(concept="quality", answer=Rank, asked_of="segment", candidates=("bad", "good"))
+CORRECTNESS = Task(concept="correctness", answer=Rank, asked_of="segment", candidates=("wrong", "right"))
+CONCISENESS = Task(concept="conciseness", answer=Rank, asked_of="segment", candidates=("wordy", "concise"))
+USABLE = Task(concept="usable", answer=Choice, asked_of="segment", candidates=("yes", "no"))
+ORDER = Task(concept="order", answer=Rank, asked_of="segment", candidates=("start", "end"))
 
 
-def shown(example: Example) -> str:
-    """What the model reads, with an underscore for a placeholder."""
-    placed = [one.token for one in example.request.input.tokens if one.token.key in {"character", "placeholder"}]
-    return "".join("_" if token == HIDDEN else token.value for token in placed)
+def ask(
+    about: Record, *tasks: Task, known: tuple[str, ...] = (), spaces: Mapping[str, tuple[str, ...]] = SPACES
+) -> list[Example]:
+    """The examples of one record."""
+    return make_examples(Annotator(tasks=tasks, known=known), [about], spaces=spaces, seed="0")
+
+
+def shown(example: Example, segment: int = 0) -> str:
+    """What the model reads of a segment, with an underscore for a placeholder."""
+    placed = [one for one in example.input.tokens if one.token.key in {"character", "placeholder"}]
+    return "".join("_" if one.token == HIDDEN else one.token.value for one in placed if one.segment == segment)
+
+
+def asked(example: Example) -> list[tuple[str, int | None, int, int, str]]:
+    """Every target on one line: the task, where it is asked, and the right answer."""
+    return [
+        (
+            one.task.token.value,
+            one.task.segment,
+            one.task.start,
+            one.task.end,
+            str(one.right.value) if isinstance(one.right, Rank) else one.right.answer.value,
+        )
+        for one in example.targets
+    ]
+
+
+@pytest.mark.spec("TASKS-12")
+@pytest.mark.parametrize(
+    ("task", "about", "count"),
+    [
+        (SENTIMENT, ANNA, 2),
+        (RATING, ANNA, 9),
+        (ENTITY, ANNA, 8),
+        (MASKED, ANNA, 212),
+        (TRANSLATION, ANNA, 918),
+        (LANGUAGE, MEETING, 13),
+        (QUALITY, ANSWERS, 2),
+        (CORRECTNESS, JUDGED, 4),
+        (ORDER, STORY, 6),
+    ],
+    ids=lambda one: one.concept if isinstance(one, Task) else "",
+)
+def test_every_kind_of_answer_becomes_comparisons(task: Task, about: Record, count: int) -> None:
+    """As many as in the design."""
+    assert sum(len(list(compare(example))) for example in ask(about, task)) == count
 
 
 @pytest.mark.spec("TASKS-4")
-def test_a_label_is_asked_about_where_it_is() -> None:
-    """One about all of the text, two about words, and an item without any."""
-    intent = Label(field="intent", value=Token(intent="set_alarm"))
-    slots = [
-        Label(field="slot", value=Token(slot=name), start=start, end=end)
-        for name, start, end in (("who", 5, 7), ("when", 11, 15))
+def test_a_task_is_asked_where_it_says() -> None:
+    """Of the whole input, of every segment with a label, of every word, or only where a label is."""
+    [sentiment], [entity], [usable] = ask(ANNA, SENTIMENT), ask(ANNA, ENTITY), ask(JUDGED, USABLE)
+    assert asked(sentiment) == [("sentiment", None, 0, 19, "positive")]
+    assert asked(entity) == [
+        ("entity", 0, 0, 4, "person"),
+        ("entity", 0, 5, 10, "none"),
+        ("entity", 0, 11, 14, "none"),
+        ("entity", 0, 15, 19, "place"),
     ]
-    items = [item("wake me at nine", labels=(intent, *slots)), item("hello")]
+    assert asked(usable) == [("usable", 1, 0, 9, "yes"), ("usable", 2, 0, 78, "yes"), ("usable", 3, 0, 23, "no")]
+    [only_labels] = ask(ANNA, replace(ENTITY, asked_of="stretch", otherwise=None))
+    assert asked(only_labels) == [("entity", 0, 0, 4, "person"), ("entity", 0, 15, 19, "place")]
+    assert ask(record("no labels at all"), SENTIMENT) == []
 
-    def ask(field: str, *values: str) -> list[tuple[str, int, int]]:
-        candidates = tuple(Token(**{field: value}) for value in values)
-        task = AskLabel(task=TASK, field=field, candidates=candidates, build=SegmentInput())
-        made = make_examples(task, items, seed="0")
-        return [(one.answer.value, one.request.task.start, one.request.task.end) for one in made]
 
-    assert ask("intent", "set_alarm", "greet") == [("set_alarm", 0, 15)]
-    assert ask("slot", "who", "when") == [("who", 5, 7), ("when", 11, 15)]
+@pytest.mark.spec("TASKS-4")
+def test_a_word_in_a_longer_label_has_that_label() -> None:
+    """New York is one place of two words."""
+    city = record("in New York", labels=[Label("entity", Choice("place"), At(0, 3, 11))])
+    [example] = ask(city, ENTITY)
+    assert [answer for *_, answer in asked(example)] == ["none", "place", "place"]
+
+
+@pytest.mark.spec("TASKS-13")
+def test_tasks_that_are_asked_together_share_one_example() -> None:
+    """The input is read once, and every task has its own targets and candidates."""
+    [example] = ask(JUDGED, CORRECTNESS, CONCISENESS, USABLE)
+    assert len(example.targets) == 9
+    assert [str(token) for token in example.targets[0].candidates] == ["correctness:wrong", "correctness:right"]
+    assert len(list(compare(example))) == 4 + 6 + 3
+    # A text that has to be written needs another input for every character
+    together = ask(ANNA, SENTIMENT, TRANSLATION)
+    assert len(together) == 1 + len("Anna loves Ghent") + 1
+
+
+@pytest.mark.spec("TASKS-13")
+def test_absolute_and_relative_labels_share_their_candidates() -> None:
+    """Both texts are positive, and the second one more so."""
+    labels: list[tuple[Answer, int]] = [
+        (Choice("positive"), 0),
+        (Choice("positive"), 1),
+        (Rank(1), 0),
+        (Rank(2), 1),
+    ]
+    thanks = record(
+        "Good, thanks.", "Fantastic!", labels=[Label("sentiment", answer, At(place)) for answer, place in labels]
+    )
+    more = Task(concept="sentiment", answer=Rank, asked_of="segment", candidates=("negative", "positive"))
+    [example] = ask(thanks, replace(SENTIMENT, asked_of="segment"), more)
+    assert [answer for *_, answer in asked(example)] == ["positive", "positive", "1", "2"]
+    assert len(list(compare(example))) == 2 + 2 + 2
+
+
+@pytest.mark.spec("TASKS-8")
+def test_a_hidden_text_is_asked_for_character_by_character() -> None:
+    """All of it is hidden together. The positions stay, and the placeholders say nothing."""
+    [example] = ask(ANNA, MASKED, known=("language",))
+    assert shown(example) == "Anna houdt van ____"
+    assert asked(example) == [("masked", 0, 15 + n, 16 + n, letter) for n, letter in enumerate("Gent")]
+    assert not {"G", "t"} & {one.token.value for one in example.input.tokens if one.start >= 15}
 
 
 @pytest.mark.spec("TASKS-5")
-def test_a_text_is_produced_one_character_at_a_time() -> None:
-    """Every example sees the right characters before it. The task stands behind the text."""
-    produce = Produce(task=TASK, source=WORD, target=PLURAL, characters=LETTERS, build=SegmentInput())
-    made = make_examples(produce, [item("cat", "cats"), item("dog")], seed="0")
-    assert [(shown(one), one.answer) for one in made] == [
-        ("cat", Token(character="c")),
-        ("catc", Token(character="a")),
-        ("catca", Token(character="t")),
-        ("catcat", Token(character="s")),
-        ("catcats", END),
-    ]
-    assert [(one.request.task.start, one.request.task.end) for one in made] == [(n, n + 1) for n in range(3, 8)]
+def test_a_text_is_written_one_character_at_a_time() -> None:
+    """Every example sees the right characters before it, as a segment of its own. The last answer ends the text."""
+    pair = record("cat", labels=[Label("plural", Text("cats"))])
+    made = ask(pair, Task(concept="plural", answer=Text))
+    assert [shown(one, segment=1) for one in made] == ["", "c", "ca", "cat", "cats"]
+    assert [one.answers() for one in made] == [[Token(character=letter)] for letter in "cats"] + [[END]]
+    assert {shown(one) for one in made} == {"cat"}
+    placed = [(one.targets[0].task.segment, one.targets[0].task.start) for one in made]
+    assert placed == [(1, 0), (1, 1), (1, 2), (1, 3), (1, 4)]
 
 
 @pytest.mark.spec("TASKS-5")
 def test_a_written_text_continues_what_was_written_before() -> None:
     """With a made-up model that copies the word and adds an s. One text is cut off."""
-    produce = Produce(task=TASK, source=WORD, target=PLURAL, characters=LETTERS, build=SegmentInput())
+    plural = Task(concept="plural", answer=Text)
 
-    def answer(requests: Sequence[Request]) -> list[Token]:
+    def predict(requests: Sequence[Request]) -> list[Token]:
         given = []
         for request in requests:
-            texts = {one.token: one for one in request.input.tokens if one.token in {WORD, PLURAL}}
-            characters = [one.token for one in request.input.tokens if one.token.key == "character"]
-            word = [*characters[: texts[WORD].end], Token(character="s"), END]
-            given.append(word[len(characters) - texts[WORD].end])
+            placed = [one for one in request.input.tokens if one.token.key == "character"]
+            word = [one.token for one in placed if one.segment == 0]
+            given.append([*word, Token(character="s"), END][request.task.start])
         return given
 
-    assert produce.write(["cat", "a", "elephant"], answer=answer, at_most=5) == ["cats", "as", "eleph"]
+    written = write(
+        Annotator(tasks=(plural,)),
+        [record(word) for word in ("cat", "a", "elephant")],
+        task=plural,
+        spaces=SPACES,
+        predict=predict,
+        at_most=5,
+    )
+    assert written == ["cats", "as", "eleph"]
 
 
-@pytest.mark.spec("TASKS-3", "TASKS-6")
-@pytest.mark.parametrize("name", SELF_SUPERVISED)
-def test_every_text_is_used_once(name: str) -> None:
-    """A text that occurs twice gives nothing more. The same random numbers give the same examples."""
-    task = SELF_SUPERVISED[name]
-    assert make(task) == make(task, [*TEXTS, *TEXTS]) == make(task)
+@pytest.mark.spec("TASKS-14")
+def test_what_an_answer_has_to_be_like() -> None:
+    """The same sentence serves two tasks, and the task token says which language is asked for."""
+    french = replace(TRANSLATION, expects=frozenset({FRENCH}))
+    for task, expected in ((TRANSLATION, "Anna loves Ghent"), (french, "Anna aime Gand")):
+        *letters, end = [answer for example in ask(ANNA, task) for answer in example.answers()]
+        assert "".join(token.value for token in letters) == expected
+        assert end == END
+    [(feature, _)] = french.token.features
+    assert (str(feature.role), feature.token) == ("role:expects", FRENCH)
 
 
-@pytest.mark.spec("TASKS-7")
-@pytest.mark.parametrize("name", CHANGES)
-def test_about_half_of_the_texts_are_changed(name: str) -> None:
-    """The answer says whether it was. An unchanged text is one of the originals."""
-    many = [f"{text}{number}" for number in range(10) for text in TEXTS]
-    made = make(SELF_SUPERVISED[name], many)
-    answers = Counter(example.answer for example in made)
-    assert 0.35 * len(made) < answers[YES] < 0.65 * len(made)
-    assert all(shown(example) in many for example in made if example.answer == NO)
-    assert sum(shown(example) in many for example in made if example.answer == YES) < 0.1 * len(made)
+@pytest.mark.spec("TASKS-15")
+def test_what_is_known_is_told_on_the_segments() -> None:
+    """A label about everything holds for every segment, and one about a segment only there."""
+    both = record(
+        "Anna houdt van Gent",
+        "Anna loves Ghent",
+        labels=[
+            Label("topic", Choice("love")),
+            Label("language", Choice("dutch"), At(0)),
+            Label("language", Choice("english"), At(1)),
+            Label("same_meaning", Choice("yes")),
+        ],
+    )
+    same = Task(concept="same_meaning", answer=Choice, candidates=("yes", "no"))
+    [example] = ask(both, same, known=("topic", "language"))
+    told = [[str(feature.token) for feature, _ in one.token.features] for one in example.input.tokens[-2:]]
+    assert told == [["topic:love", "language:dutch"], ["topic:love", "language:english"]]
 
 
-@pytest.mark.spec("TASKS-7")
-def test_what_every_change_does() -> None:
-    """Shown on one text."""
-    text, others = "the dog eats", ["the dog eats", "a cat sat"]
-
-    def others_by(seed: int) -> Draw:
-        rng = Random(seed)  # noqa: S311, not about secrets
-        return lambda: rng.choice(others)
-
-    seeds = [Random(seed) for seed in range(200)]  # noqa: S311, not about secrets
-    changed = {
-        name: [change(text, others_by(number), rng) for number, rng in enumerate(seeds)]
-        for name, change in CHANGES.items()
-    }
-    assert {"".join(sorted(one)) for one in changed["shuffled characters"]} == {"".join(sorted(text))}
-    assert {" ".join(sorted(one.split())) for one in changed["shuffled words"]} == {"dog eats the"}
-    assert {tuple("".join(sorted(word)) for word in one.split()) for one in changed["shuffled in words"]} == {
-        ("eht", "dgo", "aest")
-    }
-    assert set(changed["reversed characters"]) == {"stae god eht"}
-    assert set(changed["reversed in words"]) == {"eht god stae"}
-    assert {len(one) for one in changed["random characters"]} == {len(text)}
-    assert set("".join(changed["random characters"])) == set("".join(others))
-    assert {word for one in changed["random words"] for word in one.split()} == {
-        "the",
-        "dog",
-        "eats",
-        "a",
-        "cat",
-        "sat",
-    }
-    assert {len(one.split()) for one in changed["random words"]} == {3}
-    assert {len(one) for one in changed["typo"]} == {11, 12, 13}
-    assert set(changed["dropped word"]) == {"dog eats", "the eats", "the dog"}
+@pytest.mark.spec("TASKS-15")
+def test_the_answer_can_not_be_known() -> None:
+    """Neither the answer itself, nor what gives it away."""
+    same_language = Task(
+        concept="same_language", answer=Choice, candidates=("yes", "no"), given_away_by=frozenset({"language"})
+    )
+    for task, known in ((same_language, "language"), (LANGUAGE, "language")):
+        with pytest.raises(ValueError, match=f"'{task.concept}' would be given away by what is known: language"):
+            Annotator(tasks=(task,), known=(known,))
 
 
-@pytest.mark.spec("TASKS-7")
-def test_a_text_that_can_not_be_changed_is_not_used() -> None:
-    """Asking whether it was would have no right answer."""
-    assert make(SELF_SUPERVISED["shuffled words"], ["hello"]) == []
-    assert make(SELF_SUPERVISED["dropped word"], ["hello"]) == []
-    assert make(SELF_SUPERVISED["reversed characters"], ["level"]) == []
+@pytest.mark.spec("TASKS-16")
+def test_candidates_are_listed_or_known() -> None:
+    """Without a list, they are all values that the data has. A listed task refuses a label that isn't on it."""
+    [example] = ask(ANNA, LANGUAGE)
+    assert {token.value for token in example.targets[0].candidates} == set(SPACES["language"])
+    [example] = ask(ANNA, replace(ENTITY, candidates=()), spaces={"entity": ("person", "place")})
+    assert [token.value for token in example.targets[0].candidates] == ["person", "place", "none"]
+    mistake = record("text", labels=[Label("sentiment", Choice("postive"))])
+    with pytest.raises(ValueError, match="'sentiment:postive' is not one of the candidates"):
+        ask(mistake, SENTIMENT)
 
 
-@pytest.mark.spec("TASKS-8")
-def test_hidden_characters_are_asked_for_one_by_one() -> None:
-    """Two of ten, and both stay hidden in both examples. A short text still has one."""
-    one, other = make(SELF_SUPERVISED["hidden"], ["abcdefghij"])
-    assert one.request.input == other.request.input
-    assert shown(one).count("_") == 2
-    for example in (one, other):
-        assert shown(example)[example.request.task.start] == "_"
-        assert example.answer.value == "abcdefghij"[example.request.task.start]
-    assert len(make(SELF_SUPERVISED["hidden"], ["ab"])) == 1
+@pytest.mark.spec("TASKS-16")
+def test_the_key_of_the_candidates_can_be_another_one() -> None:
+    """All tasks with a yes or a no share the same two tokens."""
+    [example] = ask(JUDGED, replace(USABLE, space="answer"))
+    assert [str(token) for token in example.targets[0].candidates] == ["answer:yes", "answer:no"]
 
 
-@pytest.mark.spec("TASKS-9")
-def test_missing_spaces_are_asked_about() -> None:
-    """Both places with a space, and two without."""
-    made = make(SELF_SUPERVISED["space"], ["the dog runs"])
-    assert {shown(example) for example in made} == {"thedogruns"}
-    assert {example.request.task.start for example in made if example.answer == YES} == {2, 5}
-    assert sum(example.answer == NO for example in made) == 2
-    assert len(make(SELF_SUPERVISED["space"], ["a b c"])) == 2
-    assert make(SELF_SUPERVISED["space"], ["hello"]) == []
+def test_ranks_that_are_all_the_same_ask_nothing() -> None:
+    """There is no comparison to learn from."""
+    tie = record("a", "b", labels=[Label("quality", Rank(1), At(0)), Label("quality", Rank(1), At(1))])
+    assert ask(tie, QUALITY) == []
 
 
-@pytest.mark.spec("TASKS-3", "TASKS-11")
-@pytest.mark.parametrize("name", SELF_SUPERVISED)
-def test_every_round_has_other_examples_about_the_same_texts(name: str) -> None:
-    """The first round has those that are made without rounds. A round can be made again."""
-    task, items = SELF_SUPERVISED[name], [item(text) for text in TEXTS]
-    renewed = RenewedExamples(task, items, seed="0")
-
-    def in_round(number: int) -> list[Example]:
-        example = renewed.in_round(number)
-        return [example(position) for position in range(len(renewed))]
-
-    assert in_round(0) == make_examples(task, items, seed="0")
-    assert in_round(1) == in_round(1)
-    assert len({tuple(map(repr, in_round(number))) for number in range(4)}) == 4
+def test_only_the_last_segment_can_be_shown() -> None:
+    """As a control, for a task about the whole input."""
+    pair = record("a dog runs", "no dog runs", labels=[Label("inference", Choice("no"))])
+    task = Task(concept="inference", answer=Choice, candidates=("yes", "no"))
+    annotator = Annotator(tasks=(task,), build=LastSegmentInput())
+    [example] = annotator.annotate(pair, [], spaces=SPACES, rng=Random(0))  # noqa: S311, not about secrets
+    assert shown(example) == "no dog runs"
+    assert asked(example) == [("inference", None, 0, 11, "no")]
 
 
-@pytest.mark.spec("TASKS-11")
-def test_a_position_is_about_the_same_text_in_every_round() -> None:
-    """The nth hidden character of a text stays the nth one of that text."""
-    texts = ["aaaaaaaaaa", "bbbbbbbbbbbbbbb"]
-    renewed = RenewedExamples(SELF_SUPERVISED["hidden"], [item(text) for text in texts], seed="0")
-    for number in range(5):
-        example = renewed.in_round(number)
-        assert [example(position).answer.value for position in range(len(renewed))] == list("aabbb")
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"answer": Rank}, "a rank needs a low and a high end"),
+        ({"answer": Rank, "candidates": ("bad", "good")}, "a rank compares places"),
+        ({"candidates": ("one",)}, "one candidate leaves nothing to choose"),
+        ({"answer": Text, "otherwise": "none"}, "only a choice can have an answer where there is no label"),
+        ({"expects": frozenset({ENGLISH})}, "only a text can have properties"),
+        ({"answer": Text, "asked_of": "word"}, "a text is written for the whole input, or found in a stretch"),
+        ({"candidates": ("a", "b"), "otherwise": "c"}, "'c' is not a candidate"),
+    ],
+)
+def test_a_task_that_contradicts_itself_is_refused(change: dict[str, object], problem: str) -> None:
+    """When it is written, and not when it is used."""
+    with pytest.raises(ValueError, match=f"the task 'topic': {problem}"):
+        replace(Task(concept="topic", answer=Choice), **change)  # type: ignore[arg-type]
 
 
-def test_supervised_tasks_do_not_vary() -> None:
-    """Making them again would give the same."""
-    label = AskLabel(task=TASK, field="intent", candidates=(YES, NO), build=SegmentInput())
-    produce = Produce(task=TASK, source=WORD, target=PLURAL, characters=LETTERS, build=SegmentInput())
-    supervised: list[Task] = [label, produce]
-    assert not any(task.varies for task in supervised)
-    assert all(task.varies for task in SELF_SUPERVISED.values())
+def test_an_annotator_asks_something() -> None:
+    """Otherwise there are no examples."""
+    with pytest.raises(ValueError, match="at least one task"):
+        Annotator(tasks=())
