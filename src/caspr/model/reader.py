@@ -22,7 +22,7 @@ class Reader(Protocol):
 class AttentionReader(nn.Module):
     """Attention from the tasks to the input. The tasks don't see each other."""
 
-    def __init__(self, *, size: int, layers: int, heads: int, dropout: float, segments: Segments = "related") -> None:
+    def __init__(self, *, size: int, layers: int, heads: int, dropout: float, segments: Segments = "numbered") -> None:
         """Make every layer separately, so that none share weights."""
         super().__init__()
         self.layers = nn.ModuleList(

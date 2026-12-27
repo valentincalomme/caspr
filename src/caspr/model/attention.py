@@ -13,7 +13,7 @@ from caspr.model.positions import SegmentBias, Segments, angles, rotate
 class Attention(nn.Module):
     """Lets one set of placed vectors read another."""
 
-    def __init__(self, *, size: int, heads: int, dropout: float, segments: Segments = "related") -> None:
+    def __init__(self, *, size: int, heads: int, dropout: float, segments: Segments = "numbered") -> None:
         """Divide the size over the heads. `segments` says how they are told apart, see `positions.py`."""
         super().__init__()
         if size % heads:

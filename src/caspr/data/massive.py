@@ -7,6 +7,7 @@ import json
 import re
 import tarfile
 from collections.abc import Callable, Iterator, Mapping
+from functools import lru_cache
 from pathlib import Path
 
 from caspr.core.tokens import Token
@@ -58,7 +59,14 @@ def _clean(text: str) -> str:
 
 
 def _requests(path: Path, language: Language) -> list[Raw]:
-    """Read one language, and add the same request in every language, under the name of its locale."""
+    """Return one language, and add the same request in every language, under the name of its locale."""
+    lines = _lines(path)
+    texts = {locale: {one["id"]: one["utt"] for one in own} for locale, own in lines.items()}
+    return [{**one, **{locale: own[one["id"]] for locale, own in texts.items()}} for one in lines[LOCALES[language]]]
+
+
+@lru_cache(maxsize=1)  # because all languages are in one file, which takes seconds to read
+def _lines(path: Path) -> Mapping[str, list[dict[str, object]]]:
     lines: dict[str, list[dict[str, object]]] = {}
     with tarfile.open(path) as archive:
         for member in archive:  # in the order of the file, because going back means reading it again
@@ -68,8 +76,7 @@ def _requests(path: Path, language: Language) -> list[Raw]:
     if missing := sorted(set(LOCALES.values()) - set(lines)):
         msg = f"{path} has no requests for {', '.join(missing)}"
         raise ValueError(msg)
-    texts = {locale: {one["id"]: one["utt"] for one in own} for locale, own in lines.items()}
-    return [{**one, **{locale: own[one["id"]] for locale, own in texts.items()}} for one in lines[LOCALES[language]]]
+    return lines
 
 
 def _translations(own: Language) -> Callable[[Raw], Iterator[tuple[Text, None]]]:

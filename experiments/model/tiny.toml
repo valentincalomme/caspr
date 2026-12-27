@@ -2,7 +2,7 @@
 size = 64
 dropout = 0.0
 projection = "tanh"
-segments = "related"
+segments = "numbered"
 
 [encoder]
 kind = "transformer"

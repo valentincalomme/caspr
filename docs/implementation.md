@@ -462,7 +462,7 @@ path = "my_features.toml"
 size = 128
 dropout = 0.2
 projection = "tanh"       # or "no limit", to compare
-segments = "running on"   # or "numbered" or "related"
+segments = "numbered"     # or "related" or "running on", to compare
 
 [model.encoder]
 kind = "transformer"

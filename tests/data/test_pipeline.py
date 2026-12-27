@@ -9,7 +9,17 @@ import pytest
 from pyarrow import parquet
 
 from caspr.core.tokens import Token
-from caspr.data.adapters import Adapter, Constant, Corpus, Derive, Length, Take, TakeSegment, UnusableError
+from caspr.data.adapters import (
+    Adapter,
+    Constant,
+    Corpus,
+    Derive,
+    Length,
+    Take,
+    TakeSegment,
+    UnusableError,
+    read_together,
+)
 from caspr.data.chains import Chain
 from caspr.data.prepare import CHANGES, ChangeText
 from caspr.data.records import At, Choice, Dropped, Label, Origin, Record, Segment, Text, divide
@@ -250,3 +260,26 @@ def test_a_text_is_written_with_the_characters_of_texts_like_it() -> None:
     data = divide(records, PLAN)
     writing = Task(concept="translation", answer=Text, expects=french)
     assert Chain(name="a", data=data, annotator=Annotator(tasks=(writing,))).spaces["character"] == ("é",)
+
+
+def numbers(name: str, wanted: range) -> Corpus:
+    """A dataset with these numbers as texts."""
+    return Corpus(
+        name=name,
+        open=lambda: ListSource([{"text": str(number)} for number in wanted]),
+        adapter=Adapter(segments=(TakeSegment(key="text", into="text"),)),
+    )
+
+
+@pytest.mark.spec("PIPELINE-9")
+def test_datasets_that_are_read_together_keep_their_splits() -> None:
+    """The second one has some texts of the first, and chance put a few of those in another split."""
+    first, second = numbers("a", range(100)), numbers("b", range(50, 150))
+    alone = first.read(PLAN)
+    both = read_together([first, second], PLAN)
+    for split, records in both.splits.items():
+        assert tuple(record for record in records if record.origin.source == "a") == alone.splits[split]
+    texts = [{record.segments[0].text for record in records} for records in both.splits.values()]
+    assert sum(map(len, texts)) == len(set().union(*texts)) == 150
+    assert {drop.reason for drop in both.dropped} == {"its text is in another split"}
+    assert {drop.origin.source for drop in both.dropped} == {"b"}

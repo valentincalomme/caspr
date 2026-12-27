@@ -11,5 +11,5 @@ size = 64
 [sweep]
 tasks = [
   "sick", "inference", "massive", "translation", "helpsteer", "opinions", "entities", "word_classes", "reading",
-  "word_pairs", "meanings", "inflection", "about_text", "programs",
+  "word_pairs", "meanings", "inflection", "about_text", "programs", "languages",
 ]

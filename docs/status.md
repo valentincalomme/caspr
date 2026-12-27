@@ -43,7 +43,6 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Question | Options or proposal | Decides |
 |---|---|---|
 | Which datasets for the wider set of tasks? | Question answering, sentiment, translation, named entities, part of speech, toxicity, sarcasm. `docs/experiments.md`, section 4 | Every table with results |
-| How do segments show that they don't continue each other? | A number per segment, a learned preference per head, or a random identity. All three solve the made-up tasks, and positions that run on fail one. The preference is used until this is chosen. `docs/research.md`, 3.2 | How the model reads two texts, and paper 3.3.2 |
 | How large is the epsilon of the loss? | Two distances closer than this are not told apart. Built with 0.001. 0.0001 and 0.01 also worked on made-up ranks. `docs/research.md`, 3.6 | The loss |
 | What is a word in Chinese and Japanese? | Built: every character counts as a word, so that slots, entities and answers can be asked there. The other option is a program that finds words. `specs/data/records.md` | Slots, entities and answers in two of the ten languages |
 | How is a question about a paragraph answered? | Built: every word is asked whether it is a part of the answer. The other option is a place in the text as the answer. `specs/data/reading.md` | Question answering |

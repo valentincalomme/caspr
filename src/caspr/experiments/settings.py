@@ -141,11 +141,12 @@ type ChangeName = Literal[
 class DataSettings:
     """Where records come from, and which are for training, development and test. That holds for every task on them.
 
-    A record with a text of more than `longest` characters is left out, before the split is made.
+    A record with a text of more than `longest` characters is left out, before the split is made. "all" reads every
+    language that the source has, as one dataset.
     """
 
     source: str
-    language: Language
+    language: Language | Literal["all"]
     split: SplitPlan
     longest: int | None = None
 

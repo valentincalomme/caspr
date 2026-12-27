@@ -83,12 +83,13 @@ def checks(runs: Iterable[RunSettings]) -> Iterator[Check]:
     for run in runs:
         on_data = {name: task for name, task in run.tasks.named.items() if isinstance(task, OnData)}
         for key, data in run.tasks.data.items():
-            for language in CORPORA[data.source].languages:
-                described = {key: replace(data, language=language)}
+            each = [replace(data, language=language) for language in CORPORA[data.source].languages]
+            for own in [data] if data.language == "all" else each:
+                described = {key: own}
                 for name, task in on_data.items():
                     if task.data == key:
                         settings = replace(run, tasks=replace(run.tasks, data=described, named={name: task}))
-                        yield Check(name=f"{data.source}/{language}/{name}", task=name, settings=settings)
+                        yield Check(name=f"{own.source}/{own.language}/{name}", task=name, settings=settings)
         for name in run.tasks.named.keys() - on_data.keys():
             settings = replace(run, tasks=replace(run.tasks, data={}, named={name: run.tasks.named[name]}))
             yield Check(name=f"words/{name}", task=name, settings=settings)
@@ -121,9 +122,11 @@ def do(check: Check, *, read: Read = load) -> Result:
 
 
 def _small(task: TaskOnData, data: Dataset) -> TaskOnData:
-    """Use few records, and tell the model the language if it is known."""
-    known = (*task.known, "language") if "language" in data.concepts else task.known
-    chain = Chain(name=task.data, data=data, annotator=build_annotator(task))
+    """Use few records, and tell the model the language if it is known and not what is asked."""
+    annotator = build_annotator(task)
+    told = "language" in data.concepts and "language" not in annotator.needs
+    known = (*task.known, "language") if told else task.known
+    chain = Chain(name=task.data, data=data, annotator=annotator)
     # Many more than needed, because some may give no example. Few Chinese texts have a space that can be missing
     most = SAMPLES if isinstance(task, TextSettings) else 64 * SAMPLES
     train, dev, test = (min(most, len(chain.records(split))) for split in ("train", "dev", "test"))

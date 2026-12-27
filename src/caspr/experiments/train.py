@@ -6,11 +6,11 @@ from dataclasses import dataclass, replace
 from functools import cache
 from itertools import accumulate
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 from caspr.core.requests import Example
 from caspr.core.tokens import Token
-from caspr.data.adapters import Corpus, Length
+from caspr.data.adapters import Corpus, Length, read_together
 from caspr.data.chains import Chain
 from caspr.data.entities import NAMED, multinerd
 from caspr.data.features import Declare
@@ -110,13 +110,18 @@ def load(settings: DataSettings, needs: frozenset[str]) -> Dataset:
         msg = f"there is no source '{settings.source}', only {', '.join(CORPORA)}"
         raise ValueError(msg)
     known = CORPORA[settings.source]
+    if settings.language == "all":
+        corpora = [_open(known, language, longest=settings.longest) for language in known.languages]
+        return read_together(corpora, settings.split, needs=needs)
     if settings.language not in known.languages:
         msg = f"'{settings.source}' is in {', '.join(known.languages)}, not in {settings.language}"
         raise ValueError(msg)
-    corpus = known.open(settings)
-    if settings.longest is not None:
-        corpus = replace(corpus, filters=(*corpus.filters, Length(at_most=settings.longest)))
-    return corpus.read(settings.split, needs=needs)
+    return _open(known, settings.language, longest=settings.longest).read(settings.split, needs=needs)
+
+
+def _open(known: Known, language: Language, *, longest: int | None) -> Corpus:
+    corpus = known.open(language)
+    return corpus if longest is None else replace(corpus, filters=(*corpus.filters, Length(at_most=longest)))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -124,7 +129,7 @@ class Known:
     """A dataset that can be named in the settings, and the languages that it has."""
 
     languages: tuple[Language, ...]
-    open: Callable[[DataSettings], Corpus]
+    open: Callable[[Language], Corpus]
 
 
 class OpenIn(Protocol):
@@ -135,7 +140,7 @@ class OpenIn(Protocol):
 
 
 def _known(languages: Iterable[Language], corpus: OpenIn) -> Known:
-    return Known(languages=tuple(languages), open=lambda settings: corpus(file, language=settings.language))
+    return Known(languages=tuple(languages), open=lambda language: corpus(file, language=language))
 
 
 def _parts(file: Files, name: str) -> list[Path]:
@@ -233,10 +238,14 @@ def _on_data(  # noqa: PLR0913, only called by the function above
         made = replace(made, in_round=lambda number: _declared(renewed.in_round(number), declare))
     if isinstance(task, LabelSettings) and "word overlap" in task.references:
         known, test = ([_two_texts(record) for record in used[split]] for split in ("train", "test"))
-        overlap = WordOverlap.learn(known, _answers(splits["train"]), negations=NEGATIONS[described.language])
+        overlap = WordOverlap.learn(known, _answers(splits["train"]), negations=_negations(described.language))
         score = accuracy(overlap.answer(test), _answers(splits["test"]))
         made = replace(made, references={**made.references, "word overlap": score})
     return made
+
+
+def _negations(language: Language | Literal["all"]) -> frozenset[str]:
+    return frozenset().union(*NEGATIONS.values()) if language == "all" else NEGATIONS[language]
 
 
 def _task_data(splits: Mapping[str, Sequence[Example]], metric: MetricName, report: str, declare: Declare) -> TaskData:

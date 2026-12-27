@@ -22,7 +22,7 @@ class Encoder(Protocol):
 class TransformerEncoder(nn.Module):
     """A standard transformer encoder, in which every token has a start and an end."""
 
-    def __init__(self, *, size: int, layers: int, heads: int, dropout: float, segments: Segments = "related") -> None:
+    def __init__(self, *, size: int, layers: int, heads: int, dropout: float, segments: Segments = "numbered") -> None:
         """Make every layer separately, so that none share weights."""
         super().__init__()
         self.layers = nn.ModuleList(

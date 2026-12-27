@@ -17,12 +17,14 @@ Reads MASSIVE, short requests to a voice assistant, in the ten languages of `doc
 - **MASSIVE-4** Texts are in lower case, without spaces around them.
 - **MASSIVE-5** A request whose marked text is another text is dropped with that reason. In version 1.1 there are none.
 - **MASSIVE-6** A request has its nine translations, each as a text with its language, such as `language:english`. Their characters are only candidates for a task that writes in that language.
+- **MASSIVE-7** Read in all languages at once, the language is a label with ten values, so it can be asked for. Every request keeps its split.
 
 ## Not included
 - **The official splits.** Some test requests are also in training, such as 135 in Dutch (`docs/datasets.md`). So scores from other papers can't be compared directly with ours.
 - The judgments of the translators.
 
 ## Open questions
+- **Requests that are the same in several languages,** such as "spotify". 128 of 158,504 texts are, and only one language can count as right each time. They are kept for now.
 - **Slots in Chinese and Japanese** are asked of every character, because these languages have no spaces between words (`specs/data/records.md`).
 - Everything is in lower case, as for SICK. In German that hides which words are nouns.
 - **How slots are scored.** 79% of the words are in no slot in the Dutch test part, so always answering `slot:none` scores 79% accuracy. A score over the slots alone, such as F1, would say more. The settings use accuracy, because that is what is built.

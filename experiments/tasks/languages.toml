@@ -1,0 +1,14 @@
+# In which language is this request?
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.requests]
+source = "massive"
+language = "all"        # ten languages. All translations of a request are in the same split
+split = { train = 60, dev = 20, test = 20, seed = 0, stratified_by = "intent" }
+
+[named.which_language]
+kind = "label"
+data = "requests"
+concept = "language"    # ten of them, all candidates. The model is not told the language here
+metric = "accuracy"
