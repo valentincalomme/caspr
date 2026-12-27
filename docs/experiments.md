@@ -65,6 +65,7 @@ Same model size, tasks and data, at several training-set sizes. The claim holds 
 - **Mixing is adaptive (Settled).** It follows how often the answers on a fixed set of held-out examples change, see 8.19. Compare it with equal sampling and sampling by size, on speed and on the final score of every task. The assumption to test: it only makes training faster, and no task gets worse.
 - **Watch the sampling.** In the same paper, uniform sampling over all tasks scored 63.2 on average, sampling by dataset size 73.3. So don't blame the sharing before the mix has been varied. T5 found the same: tasks mixed equally 76.1 on GLUE, mixed by softened size 81.9, separately tuned 83.3. Two independent results, so treat uniform as a baseline, not as the default.
 - **Features as output, not only as input.** Caruana (1997) found that a feature can help more as an extra thing to predict than as an extra input. We can do both with the same tokens. Idea: in one run, let the model predict some features instead of receiving them.
+- **Grounding first, or all together (Valentin, 27 December).** Valentin expects that the adaptive sampler makes the order matter less. Compare both, see `docs/datasets.md`, section 3.
 - **Order matters too.** decaNLP tried several orders. Easy tasks first was worst (499.6), all together 562.7, one hard task first best (571.7). So don't start with word pairs alone and add NLI later without comparing. In BabyLM, curriculum learning was the most popular method and gave no consistent gain.
 - **More languages can hurt.** In XLM-R, average XNLI fell from 71.8 to 67.7 between 7 and 100 languages at the same model size. We use few languages, but our models are far smaller. Vary the number of languages in one run.
 - **NLI in one language can harm transfer.** Adding English NLI to LASER raised English (to 75.2) and lowered the other languages (69.9 to 61.9). If we only have English NLI, test the other languages with and without it.
@@ -164,7 +165,7 @@ On the trained model from C, including its new language or task. No weights chan
 **Split of roles**
 - **Headline tasks** carry the results: NLI, then short translation.
 - **Self-supervised tasks** need no labels, only texts (list by Valentin, 26 December): hidden characters, and saying whether characters or words were shuffled, reversed, random, mistyped or dropped, and where spaces are missing. `specs/data/tasks.md`. Whether they reduce the data that other tasks need is a question for B.
-- **Signal tasks** are cheap and simple: relations between words (translation, synonym, same kind, is a), word categories, part of speech, language, slots. They are not results in themselves. The question is whether they reduce the data the headline tasks need.
+- **Signal tasks** are cheap and simple: relations between words (translation, synonym, same kind, is a), word categories, part of speech, language, slots. They are not results in themselves. **Grounding (Valentin, 27 December):** word tasks inject knowledge, like the vocabulary lists of a language learner, and are measured by whether the model keeps it while learning new things. `docs/datasets.md`, section 3. The question is whether they reduce the data the headline tasks need.
 
 ### NLI (main task)
 
@@ -212,12 +213,12 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 ### Inflection (generative by nature)
 - Make a word plural, or give its past tense or base form. What to produce is a feature of the task: expects `number:plural`.
-- Data: UniMorph for English, French and German. Dutch is not mentioned in the UniMorph 3.0 paper, so use forms from Universal Dependencies.
+- Data: UniMorph for English, French and German. Dutch is there too, with 4,993 words according to the UniMorph 2.0 paper (looked up 27 December, the file itself was not opened). Universal Dependencies is the other source.
 - Short outputs with mostly one right answer, so a good first test for generation, before translation.
 - **Combining:** on made-up data, asking for French and plural at once fails if the two were never trained together (8.18). Test it with a few combinations in training, and with two steps.
 
 ### MASSIVE (supporting)
-About 19,500 requests per language, 60 intents, 55 slot types, CC BY 4.0. Source for matching, templates from marked slots, redaction (E3), and tasks with many labels.
+16,521 public requests per language (11,514 for training, 2,033 for development, 2,974 for testing; counted 27 December), 60 intents, 55 slot types, CC BY 4.0. Source for matching, templates from marked slots, redaction (E3), and tasks with many labels.
 
 ### How the core experiments use this
 
@@ -235,11 +236,11 @@ About 19,500 requests per language, 60 intents, 55 slot types, CC BY 4.0. Source
 - NLI datasets can contain shortcuts. Always report a baseline that sees only the hypothesis.
 - Keep all translations of one sentence in the same split.
 
-**Resources per language:** The original WordNet is English only. Open Dutch WordNet and the French WOLF share its concepts. UniMorph 3.0 covers English, French and German inflection, but its paper doesn't mention Dutch. Universal Dependencies has all four: Dutch 306,503 words, English 620,509, French 1,157,171, German 3,753,947 (version 2.5).
+**Resources per language:** The original WordNet is English only. Open Dutch WordNet and the French WOLF share its concepts. UniMorph covers English, French, German and Dutch inflection. Universal Dependencies has all four: Dutch 306,503 words, English 620,509, French 1,157,171, German 3,753,947 (version 2.5).
 
 **Word pairs (Settled, 25 December 2026):** Wordnet and ConceptNet together. How they are combined is a proposal: Wordnet gives the meanings and what is broader, ConceptNet gives most of the Dutch words (`specs/data/lexicon.md`). German needs another source, because its wordnet lacks words such as "Hund".
 
-**Open:** SICK or MultiNLI as main training set, French and German NLI training data, and the licences of SIB-200 and Breaking NLI.
+**Open:** SICK or MultiNLI as main training set, French and German NLI training data, and the licence of Breaking NLI.
 
 ### Languages (Settled: as many as useful, without bloating the experiments)
 
@@ -267,9 +268,10 @@ About 19,500 requests per language, 60 intents, 55 slot types, CC BY 4.0. Source
 - **JSICK** is a professional translation of SICK with the same numbering, 4,500 pairs for training, 500 for development, 4,927 for testing. The labels were given again by Japanese speakers, so a pair can have another label than in English. All three annotators agreed on 70% of the pairs. Licence: CC BY 4.0, according to its page on GitHub.
 - So SICK exists in English, Dutch and Japanese as the same pairs, which is rare. Together with XNLI, all nine languages have NLI test data.
 - **XNLI** has no Dutch and no Japanese. Its training data in other languages is machine translated.
-- **SIB-200** has the same sentences in 205 languages, with topic labels. It is small, so it suits adding languages in C. Size per language and licence: to check.
+- **SIB-200** has the same sentences in 205 languages, with topic labels. It is small, so it suits adding languages in C. 1,004 sentences per language in seven topics, CC BY-SA 4.0. The sentences come from FLORES-200, as those of Belebele do.
 - **MASSIVE and SIB-200 are parallel**, so both also give translation pairs for every combination of these languages.
-- MASSIVE's list of languages is from the earlier notes and general knowledge, not checked again today. The same holds for the exact XNLI list.
+- The languages of MASSIVE and XNLI in this table were checked on 27 December.
+- **More tasks:** candidates for sentiment, toxicity, irony, entities, question answering, judging language models and word tasks are in `docs/datasets.md`.
 
 ### From claims to runs (proposal, 25 December 2026)
 
