@@ -13,6 +13,7 @@ from caspr.data.adapters import Corpus
 from caspr.data.chains import Chain
 from caspr.data.features import Declare
 from caspr.data.manifest import fetch, read_manifest
+from caspr.data.massive import massive
 from caspr.data.records import Dataset, Record, take
 from caspr.data.sick import sick
 from caspr.data.splits import Split
@@ -103,6 +104,7 @@ def load(settings: DataSettings, needs: frozenset[str]) -> Dataset:
 
 # A new dataset is one more line here
 CORPORA: Mapping[str, Callable[[DataSettings], Corpus]] = {
+    "massive": lambda settings: massive(lambda: file("massive"), language=settings.language),
     "sick": lambda settings: sick(lambda: file("sick"), language=settings.language),
 }
 

@@ -29,7 +29,7 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 
 **Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Specs of the parts are in `specs/`.
 
-**Then more data.** With the pipeline in place, datasets can be added one by one, starting with MASSIVE for intents and HelpSteer for judging.
+**Then more data.** With the pipeline in place, datasets can be added one by one. MASSIVE is in, with intents and slots in ten languages: `experiments/massive.toml`, not run in full. HelpSteer for judging is next.
 
 **Next to the code:**
 1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
@@ -45,6 +45,7 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Which datasets for the wider set of tasks? | Question answering, sentiment, translation, named entities, part of speech, toxicity, sarcasm. `docs/experiments.md`, section 4 | Every table with results |
 | How do segments show that they don't continue each other? | A number per segment, a learned preference per head, or a random identity. All three solve the made-up tasks, and positions that run on fail one. The preference is used until this is chosen. `docs/research.md`, 3.2 | How the model reads two texts, and paper 3.3.2 |
 | How large is the epsilon of the loss? | Two distances closer than this are not told apart. Built with 0.001. 0.0001 and 0.01 also worked on made-up ranks. `docs/research.md`, 3.6 | The loss |
+| How are slots asked in Chinese and Japanese? | They are asked per word, and these languages write no spaces. Per character would solve it. `specs/data/massive.md` | Slots in two of the ten languages |
 | Which tasks are asked together in one example? | The library can, the settings give every task its own. `specs/data/tasks.md` | Attention between tasks, S5 |
 | Which research question does judging the output of language models answer? | It is the third core experiment, with HelpSteer. Proposal: RQ2 and RQ3. `docs/experiments.md`, section 4 | Its protocol |
 | The 37 questions in `docs/inputs-and-tasks.md` | The library answers some of them. `docs/implementation.md`, section 3 | Differs per question |

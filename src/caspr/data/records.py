@@ -67,7 +67,19 @@ class Text:
     properties: frozenset[Token] = frozenset()
 
 
-type Language = Literal["en", "nl"]
+type Language = Literal["en", "nl", "fr", "de", "es", "zh", "ja", "ar", "hi", "fi"]
+LANGUAGES: Mapping[Language, str] = {  # as in `language:dutch`
+    "en": "english",
+    "nl": "dutch",
+    "fr": "french",
+    "de": "german",
+    "es": "spanish",
+    "zh": "chinese",
+    "ja": "japanese",
+    "ar": "arabic",
+    "hi": "hindi",
+    "fi": "finnish",
+}
 type Answer = Choice | Text | Rank
 
 

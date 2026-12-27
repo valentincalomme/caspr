@@ -217,7 +217,7 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, tiny:
     with pytest.raises(ValueError, match="'sick' doesn't provide the label topic, only: entailment, language"):
         module.load(described, frozenset({"topic"}))
     assert len(asked) == 2
-    with pytest.raises(ValueError, match="no source 'made up', only sick"):
+    with pytest.raises(ValueError, match="no source 'made up', only massive, sick"):
         module.load(tiny.tasks.data["pairs"], frozenset())
 
 

@@ -95,3 +95,9 @@ def test_the_real_file_is_split_by_sentence() -> None:
         ]
         assert sum(map(len, sentences)) == len(set.union(*sentences))
     assert known(english) == known(dutch)
+
+
+def test_a_language_that_sick_does_not_have_is_refused(tmp_path: Path) -> None:
+    """Before the file is asked for."""
+    with pytest.raises(ValueError, match="SICK is read in en and nl, not in fr"):
+        sick(lambda: tmp_path, language="fr")

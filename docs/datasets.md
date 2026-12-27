@@ -175,7 +175,7 @@ Valentin (27 December): next to knowledge about language, knowledge about the wo
 | SQuAD-NL, XQuAD | The test part of SQuAD-NL uses the texts of XQuAD |
 | Open Dutch WordNet, XL-WiC in Dutch | The Dutch test comes from it, so its meanings as features could give away the answer |
 
-**MASSIVE has the same problem inside.** Of the 2,974 test requests, 135 in Dutch, 115 in German, 150 in French, 21 in English and 237 in Arabic are also in training, ignoring capitals. So the official split breaks our rule. Splitting by text, with all translations together, costs a comparison with published scores. That is what we did for SICK.
+**MASSIVE has the same problem inside.** Of the 2,974 test requests, 135 in Dutch, 115 in German, 150 in French, 21 in English and 237 in Arabic are also in training, ignoring capitals. So the official split breaks our rule. Splitting by text, with all translations together, costs a comparison with published scores. That is what we did for SICK, and now for MASSIVE (`specs/data/massive.md`).
 
 **Open questions**
 1. **How long may a text be?** Settled is "words, sentences and short paragraphs". HelpSteer3 averages over 4,000 characters per comparison, and SQuAD-NL goes up to 4,000. Options: keep only the short ones, or make an exception for these tasks.
