@@ -22,7 +22,7 @@ from caspr.experiments.settings import (
 )
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
-from caspr.training.fit import FitSettings, Outcome, Training
+from caspr.training.fit import FitSettings, InRound, Outcome, Training
 from caspr.training.stopping import NothingLeftToLearn
 
 FEATURES = FeatureSettings(size=64, levels=2, merge=GatedSettings(kind="gated"), files={})
@@ -36,8 +36,13 @@ MODEL = ModelSettings(
 )
 
 
-def learn_by_heart(examples: Sequence[Example], *, seed: int, rounds: int) -> tuple[Predictor, Outcome]:
-    """Train a model that is just large enough for ten examples, until none gives any loss."""
+def learn_by_heart(
+    examples: Sequence[Example], *, seed: int, rounds: int, in_round: InRound | None = None
+) -> tuple[Predictor, Outcome]:
+    """Train a model that is just large enough for ten examples, until none gives any loss.
+
+    With `in_round`, they are other ones in every round. Then only the number of rounds ends it.
+    """
     vocabulary = Vocabulary()  # training adds what it meets
     model = build_model(FEATURES, MODEL, vocabulary, seed=seed)
     outcome = Training(
@@ -48,6 +53,7 @@ def learn_by_heart(examples: Sequence[Example], *, seed: int, rounds: int) -> tu
         course=RoundsByLength([example.input.length for example in examples], batch_size=4, seed=seed),
         rules=[NothingLeftToLearn()],
         settings=FitSettings(rounds=rounds, seed=seed, learning_rate=1e-3, weight_decay=0.05),
+        in_round=in_round,
     ).run()
     return Predictor(model=model, vocabulary=vocabulary), outcome
 

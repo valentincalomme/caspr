@@ -35,7 +35,7 @@ def test_moving_everything_changes_nothing(places: Places, moved: Places, segmen
     """Attention sees how far tokens are apart, not where the text begins."""
     attention = Attention(size=16, heads=2, dropout=0.0, segments=segments)
     vectors = torch.randn(1, 4, 16)
-    here, there = attention(vectors, places, vectors, places), attention(vectors, moved, vectors, moved)
+    here, there = (attention(vectors, one, vectors, one, one.present[:, None]) for one in (places, moved))
     torch.testing.assert_close(here, there, atol=1e-5, rtol=1e-5)
 
 
@@ -101,7 +101,7 @@ def test_a_preference_changes_what_is_read() -> None:
     absent[0, 3] = torch.randn(16)
 
     def read(memory: Tensor) -> Tensor:
-        first: Tensor = attention(vectors, where, memory, where)[0, 0]
+        first: Tensor = attention(vectors, where, memory, where, where.present[:, None])[0, 0]
         return first
 
     torch.testing.assert_close(read(vectors), read(absent))

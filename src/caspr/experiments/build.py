@@ -37,6 +37,7 @@ from caspr.data.words import WordSpans, bare_spans, concept_features, read_words
 from caspr.experiments.settings import (
     AdaptiveSettings,
     AddedSettings,
+    AllAtOnceSettings,
     AttentionSettings,
     ChangedSettings,
     EverythingSettings,
@@ -47,6 +48,7 @@ from caspr.experiments.settings import (
     GivenSettings,
     HiddenCharacterSettings,
     HiddenWordSettings,
+    InRoundsSettings,
     LabelSettings,
     LimitSettings,
     MissingSpaceSettings,
@@ -54,6 +56,8 @@ from caspr.experiments.settings import (
     MixedSettings,
     ModelSettings,
     NothingLeftSettings,
+    OneAtATimeSettings,
+    OneProducer,
     OrderSettings,
     RankSettings,
     RealWordSettings,
@@ -68,6 +72,7 @@ from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
 from caspr.model.identity import Merge
 from caspr.model.merge import AddedMerge, ClosingGates, GatedMerge, LearnedGates, UngroupedMerge
+from caspr.model.producer import AllAtOnce, InRounds, OneAtATime, Producer
 from caspr.model.reader import AttentionReader, MixedReader, Reader
 from caspr.training.fit import Course
 from caspr.training.stopping import MaxCompute, MaxExamples, MaxHours, NothingLeftToLearn, StopRule
@@ -103,10 +108,21 @@ def build_annotator(settings: TaskOnData) -> Annotator:
         case TextSettings():
             wanted = (frozenset(map(Token, (*settings.expects, *one))) for one in product(*settings.combine))
             tasks = tuple(Task(concept=settings.concept, answer=Text, expects=expects) for expects in wanted)
-            return Annotator(tasks=tasks, known=known)
+            return Annotator(tasks=tasks, known=known, producer=build_producer(settings.producer))
         case _:
             task, prepare = _self_supervised(settings)
             return Annotator(tasks=(task,), known=known, prepare=prepare)
+
+
+def build_producer(settings: OneProducer) -> Producer:
+    """Build what asks for the characters of a new text."""
+    match settings:
+        case OneAtATimeSettings():
+            return OneAtATime()
+        case AllAtOnceSettings():
+            return AllAtOnce(spare=settings.spare)
+        case InRoundsSettings():  # pragma: no branch, there is no other kind
+            return InRounds(spare=settings.spare)
 
 
 def _self_supervised(

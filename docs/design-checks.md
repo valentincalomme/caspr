@@ -442,7 +442,25 @@ Two made-up tasks in one model of the library, with our own loss, one character 
 - Text fits the same form as every other task: the task stands where the next character will come, and the candidates are all characters and an end.
 - The rule for plurals carries over to new words. It has to copy the word and choose between s, es and ies. Typical mistake: a character too many or too few, "turkks".
 - New combinations of known words go wrong more often than not. Whether more combinations or more training solve that was not tested. Check 8.17 used 40 words, new texts in every step and another loss, and got 100% on three words.
-- **Limit:** made-up words, a tiny model, short texts. The whole model runs again for every character.
+- **Limit:** made-up words, a tiny model, short texts. The whole model ran again for every character.
+
+**The three ways, 28 December 2026.** The library now reads a text once, and can write in each of the three ways (`specs/model/producer.md`). The same two tasks and a third one, learned together: a word with either of two translations, both right and both in training. 3,504 steps of 8 texts, about 45 seconds on a processor, reader with 1 layer. Whole texts right, for three seeds:
+
+| | One at a time | All at once | In rounds, 10 rounds |
+|---|---|---|---|
+| Plural, learned (of 40) | 40, 40, 40 | 40, 40, 40 | 40, 39, 40 |
+| Plural, new (of 60) | 58, 57, 59 | 57, 54, 57 | 57, 56, 59 |
+| Two words, learned (of 40) | 40, 37, 39 | 33, 36, 37 | 15, 9, 11 |
+| Two words, new (of 44) | 15, 0, 7 | 1, 0, 3 | 1, 0, 1 |
+| Either of two translations, learned (of 40) | 23, 16, 23 | 7, 4, 6 | 2, 0, 1 |
+
+- **One at a time is best again,** most of all if several answers are right, as in 8.17. With only that third task and 4,000 steps, it got 40 of 40 and all at once 11 (one seed).
+- **For plurals the way hardly matters.** There is one right answer, and most of it is copied.
+- **In rounds learns slowest,** because every round of training hides other characters. More rounds in use didn't help with this reader: 15, 9 and 14 of 40 in the first round, and 14, 7 and 11 after ten (third task only, 4,000 steps). Even with all other characters right in front of it, the model found only two thirds of the missing ones.
+- **A deeper reader may help it.** With 3 layers instead of 1, the first round gave 17, 16 and 17 of 40, and ten rounds 24, 21 and 17. That is better than with 1 layer, and still far below one at a time. So a choice for rounds needs a look at the size of the reader as well.
+- **The certainty is not the weak spot.** Asking again for random characters, or for those that are farthest from their nearest candidate, was about as good as asking for the smallest gap.
+- **Reading once costs no quality.** In the same time, the version before it (the written part as an extra segment, read again for every character) got 58, 60 and 59 new plurals and 12, 11 and 5 new pairs. Now it was 60, 56 and 58, and 18, 5 and 16, on the first two tasks alone.
+- **Limit:** the same as above, and short training. Which way is best is decided on real data (issue 37).
 
 ## 8.22 All kinds of tasks in one model (26 December 2026, `kinds_of_tasks.py`)
 400 made-up sentences such as "the big dog runs near the house", split 60/10/30. One supervised task (the kind of verb) and twelve self-supervised ones, learned together: 240 texts to learn from, 64 numbers, 2 layers, 40 rounds, two seeds. Accuracy on the test in %:

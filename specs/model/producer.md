@@ -1,6 +1,6 @@
 ---
 id: PRODUCER
-built: no
+built: yes
 code: src/caspr/model/producer.py
 thesis: 3.4.3 Producing Text
 needed for: B

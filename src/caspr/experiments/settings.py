@@ -254,17 +254,44 @@ class RankSettings(OnData):
 
 
 @dataclass(frozen=True, kw_only=True)
-class TextSettings(OnData):
-    """Supervised: write a text, one character at a time. `expects` says what it is like, such as `language:english`.
+class OneAtATimeSettings:
+    """Every character of a new text sees all before it."""
 
-    The accuracy is that of single characters, after the right ones before them. `combine` asks for several texts: one
-    for every combination of a property from each group, such as each tense with each person. What a record doesn't
-    have is not asked.
+    kind: Literal["one at a time"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AllAtOnceSettings:
+    """No character of a new text sees another one. `spare` is how many places after the end are asked for as well."""
+
+    kind: Literal["all at once"]
+    spare: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class InRoundsSettings:
+    """Every round of training hides other characters, which see the rest. How many rounds a text gets later is free."""
+
+    kind: Literal["in rounds"]
+    spare: int
+
+
+type OneProducer = Annotated[OneAtATimeSettings | AllAtOnceSettings | InRoundsSettings, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TextSettings(OnData):
+    """Supervised: write a text, in the way of its `producer`. `expects` says what it is like: `language:english`.
+
+    The accuracy is that of single characters, next to the right ones that each may see. `combine` asks for several
+    texts: one for every combination of a property from each group, such as each tense with each person. What a record
+    doesn't have is not asked.
     """
 
     kind: Literal["text"]
     concept: str
     metric: Literal["accuracy"]
+    producer: OneProducer
     expects: tuple[str, ...] = ()
     combine: tuple[tuple[str, ...], ...] = ()
 

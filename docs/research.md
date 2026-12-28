@@ -193,7 +193,7 @@ R-GCN was equal with hidden values, and slightly better without: 85 against 77, 
 - Translation is both a yes/no task about a pair and a generation task. The first is a cheap way to make training tasks, and doesn't replace the second.
 - **Say what to produce with `expects`:** `number:plural`, `language:french`. The language of the source is a feature of the input text. `translates_from` and `translates_to` are dropped.
 - **Length: no limit to words and short phrases.** Longer texts have to be shown too. Slower output is accepted: ByT5 is 1.5 to 2.6 times slower than mT5 on single words, 3.7 to 6.4 on summaries, up to 9.5 on sentence pairs.
-- **How characters are produced: several strategies, to be compared.** One at a time, all at once, or in rounds. That CASPr allows all of them is worth emphasizing. The choice comes later, from evidence and the speed that is needed. First check: only one at a time is reliable when there are several correct answers (8.17).
+- **How characters are produced: several strategies, to be compared.** One at a time, all at once, or in rounds. That CASPr allows all of them is worth emphasizing. The choice comes later, from evidence and the speed that is needed. First check: only one at a time is reliable when there are several correct answers (8.17). The library has all three since 28 December, and shows the same on made-up words (8.21).
 - **Combining is not free.** A model that never saw two expectations together can't combine them (8.18). Train some combinations, or ask in two steps.
 
 ### 3.2 Input structure (Settled)

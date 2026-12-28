@@ -55,7 +55,8 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Are the three depths of evidence and the order of experiments right? | `docs/experiments.md`, section 4 | The whole plan |
 | Is "a dog runs" the running example? | It is used everywhere, but not confirmed | Paper, figures and slides |
 | Which graphics card, and how fast? | Run `caspr.experiments.speed` | Size of the models |
-| How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
+| How are characters produced? | One at a time, all at once, or in rounds. By experiment. All three are built. On made-up words one at a time was best, most of all with several right answers (`docs/design-checks.md`, 8.21) | Generation |
+| How is a new text asked for? | Built: three places after the end, whose answer is the end too, and written characters on a segment number of their own that only the reader sees. Questions 23 to 26 of `docs/inputs-and-tasks.md`. `specs/model/producer.md` | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |

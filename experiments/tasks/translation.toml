@@ -13,6 +13,7 @@ data = "requests"
 concept = "translation"
 expects = ["language:english"]
 metric = "accuracy"
+producer.kind = "one at a time" # or { kind = "all at once", spare = 3 }, or "in rounds". See specs/model/producer.md
 
 [named.to_dutch]
 kind = "text"
@@ -20,3 +21,4 @@ data = "requests"
 concept = "translation"
 expects = ["language:dutch"]
 metric = "accuracy"
+producer.kind = "one at a time"

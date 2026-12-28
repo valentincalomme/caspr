@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from caspr.core.requests import Example, Request
+from caspr.core.requests import END, Example, Input, NewText, PlacedToken, Request, Target
 from caspr.core.tokens import Feature, Key, Token, Weighted
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.entailment import NEUTRAL, entailment_request
@@ -208,6 +208,24 @@ def test_the_answer_stays_right() -> None:
     source = declared(("relation:neutral", "is_a", "answer:open"), ("relation:entailment", "is_a", "answer:certain"))
     [answer] = Declare(source=source, levels=1).example(example).answers()
     assert (str(answer), str(answer.features[0].feature.token)) == (str(NEUTRAL), "answer:open")
+
+
+@pytest.mark.spec("FEATURES-22")
+def test_what_is_written_is_like_the_candidates() -> None:
+    """In training, and for a model that writes. On the input, the same letter can't say what it is like."""
+    letters = tuple(Token(character=one) for one in "ab")
+    source = declared(("character:a", "similar_to", "character:b"))
+    text = Input(tokens=(PlacedToken(token=letters[0], start=0, end=1),))
+    new = NewText(input=text, task=Token(task="copy"), candidates=(*letters, END))
+    asked = new.ask(1, [new.put(0, letters[0])])
+    twice = Example(input=text, targets=(Target.of(asked, letters[1]), Target.of(asked, END)))
+    declare = Declare(source=source, levels=1)
+    request, example, given = declare.request(asked), declare.example(twice), declare.new_text(new)
+    assert request == example.requests()[0] == given.ask(1, [given.put(0, given.candidates[0])])
+    assert request.written[0].token == request.candidates[0] == declare.token(letters[0])
+    assert request.written[0].token.features
+    assert not request.input.tokens[0].token.features
+    assert example.targets[0].written[0] is example.targets[1].written[0]  # so that it is in a batch once
 
 
 def properties(source: FeatureSource, text: str) -> dict[str, str]:

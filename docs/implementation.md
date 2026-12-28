@@ -97,6 +97,7 @@ Before, this list had a Provider between Example and Sampler, without saying wha
 - Adaptive weights, with a minimum share (32): `specs/data/samplers.md`.
 - A record knows its source and position (33). An example doesn't.
 - Batches with different lengths, numbers of segments and numbers of targets (35): `specs/model/caspr.md`. An input with several targets is read once.
+- How a new text is asked for (23 to 26) has a proposal that is built: three places after the end, whose answer is the end too, and a segment number of its own that only the reader sees. All characters are those in the labels of the training data. Still open, see `specs/model/producer.md`.
 
 **Open**
 - **Which tasks are asked together (29).** An annotator can ask several, and the settings give every task its own. `specs/data/tasks.md`.
@@ -200,7 +201,6 @@ tests/           same folders as src/caspr, and usage/ for the examples in tutor
 | `InputBuilder` | With a separator, and with separator and segments together | A |
 | `Merge` | R-GCN (issue 26) | A |
 | `Sampler` | One that repeats a recorded plan (`specs/data/replay.md`) | B |
-| `Producer` | One at a time, all at once, in rounds | Generation |
 
 Four things are not classes:
 - **Plain values:** tasks, languages, amount of data, seed, number of levels, share of old data.
@@ -431,7 +431,8 @@ The first one was `experiments/projection.toml`, on SICK without features, with 
 | `negation`, `spectrum`, `combine` | Minus signs, a scale, and two expectations at once | Keep until experiment D has its protocol (issues 32 and 33) |
 | `dropout` | Leaving out features during training | Keep. It is future work, and the script is its only evidence |
 | `placeholders` | How long a placeholder should be | See `specs/data/placeholders.md` |
-| `generate`, `produce` | Ways to produce characters | See `specs/model/producer.md` |
+| `generate` | The three ways to produce characters, with a model of its own | Delete. `produce` does the same with the library (8.21), and the choice is made on real data |
+| `produce` | The three ways, with the library | Keep until issue 37 compares them on real data |
 | `kinds_of_tasks`, `segments` | Many tasks, and telling segments apart | Keep. They use the library already |
 
 **Open: which real data is quick enough.** SICK without a graphics card takes about 1.6 minutes per round for one run. In 8 rounds, no version got clearly past always giving the same answer, before or after the changes of 26 December. So a comparison on SICK needs the laptop. Word pairs from Wordnet are much shorter texts, and could serve for a first look.
@@ -645,6 +646,8 @@ metric = "accuracy"
 ```
 
 **Checked on made-up data:** one model learned thirteen tasks together, the removed one included (design check 8.22), and the library can produce text (8.21).
+
+**A text is one example (28 December).** Every character is a target of its own, and says which others it sees. So a text is read once, in training and in use, and what is written never enters the encoder. Before, every character was an example in which the text was read again, with the written part as an extra segment. That went against the settled choice that a generated text is a prediction and not an extra segment. How: `specs/model/producer.md`.
 
 **Not built yet**
 - **More sources.** Every dataset that Section 4 names can be read, see `docs/by-heart.md`.

@@ -101,7 +101,7 @@ class Lesson:
 def make_lesson(examples: Sequence[Example], vocabulary: Vocabulary) -> Lesson:
     """Turn examples into tensors."""
     batch = make_batch([request for example in examples for request in example.requests()], vocabulary)
-    column = {token: number for number, token in enumerate(batch.candidate_tokens)}
+    column = {token: number for number, token in enumerate(batch.asked.candidate_tokens)}
     nearer: list[int] = []
     farther: list[int] = []
     row = 0

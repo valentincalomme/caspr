@@ -16,8 +16,14 @@ from caspr.model.positions import Segments
 class Reader(Protocol):
     """Lets tasks that are placed on an encoded input take from it what they need."""
 
-    def __call__(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places, /) -> Tensor:
-        """Return one vector for every task."""
+    def __call__(
+        self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places, visible: Tensor, /
+    ) -> Tensor:
+        """Return one vector for every task.
+
+        `visible` says what each task can read, as a table of shape (rows, tasks, tokens), or (rows, 1, tokens) if that
+        is the same for all of them.
+        """
 
 
 class AttentionReader(nn.Module):
@@ -31,9 +37,9 @@ class AttentionReader(nn.Module):
         )
 
     @override
-    def forward(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places) -> Tensor:
+    def forward(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places, visible: Tensor) -> Tensor:
         for layer in self.layers:
-            tasks = layer(tasks, task_places, encoded, places)
+            tasks = layer(tasks, task_places, encoded, places, visible)
         return tasks
 
 
@@ -50,12 +56,12 @@ class MixedReader(nn.Module):
         self.read = read
 
     @override
-    def forward(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places) -> Tensor:
-        covered = _covered(task_places, places).to(encoded.dtype)
+    def forward(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places, visible: Tensor) -> Tensor:
+        covered = (_covered(task_places, places) & visible).to(encoded.dtype)
         # Nothing is covered if the place comes after the text. Then there is only the task
         there = covered @ encoded / covered.sum(dim=-1, keepdim=True).clamp(min=1)
         mixed = self.mix(torch.cat([tasks, there], dim=-1))
-        return self.read(mixed, _nowhere(task_places), encoded, _nowhere(places))
+        return self.read(mixed, _nowhere(task_places), encoded, _nowhere(places), visible)
 
 
 def _covered(tasks: Places, places: Places) -> Tensor:
@@ -63,7 +69,7 @@ def _covered(tasks: Places, places: Places) -> Tensor:
     everything = tasks.segments[:, :, None] < 0
     same = tasks.segments[:, :, None] == places.segments[:, None]
     inside = (tasks.starts[:, :, None] <= places.starts[:, None]) & (places.ends[:, None] <= tasks.ends[:, :, None])
-    return (everything | (same & inside)) & places.present[:, None]
+    return everything | (same & inside)
 
 
 def _nowhere(places: Places) -> Places:
@@ -81,7 +87,7 @@ class _Layer(nn.Module):
         self.dropout = nn.Dropout(dropout)
 
     @override
-    def forward(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places) -> Tensor:
-        tasks = tasks + self.dropout(self.attention(self.norm(tasks), task_places, encoded, places))
+    def forward(self, tasks: Tensor, task_places: Places, encoded: Tensor, places: Places, visible: Tensor) -> Tensor:
+        tasks = tasks + self.dropout(self.attention(self.norm(tasks), task_places, encoded, places, visible))
         out: Tensor = tasks + self.dropout(self.feed_forward(tasks))
         return out

@@ -10,7 +10,15 @@ from caspr.core.tokens import Token
 from caspr.data.records import Choice, Dataset, Label, Origin, Record, Segment, Text
 from caspr.data.splits import Split, SplitPlan
 from caspr.experiments.by_heart import SAMPLES, WRITING, Check, NothingToAskError, checks, do, main
-from caspr.experiments.settings import DataSettings, FewWordSettings, OnData, RunSettings, TextSettings, read_experiment
+from caspr.experiments.settings import (
+    DataSettings,
+    FewWordSettings,
+    OnData,
+    OneAtATimeSettings,
+    RunSettings,
+    TextSettings,
+    read_experiment,
+)
 from caspr.experiments.train import Read
 
 EXPERIMENT = Path(__file__).resolve().parents[2] / "experiments" / "by_heart.toml"
@@ -144,8 +152,15 @@ def test_the_language_is_told_if_it_is_known(tiny: RunSettings) -> None:
 
 @pytest.mark.spec("BY_HEART-2")
 def test_a_text_that_is_written_is_one_sample(tiny: RunSettings) -> None:
-    """Although it takes an example for every character."""
-    written = TextSettings(kind="text", data="pairs", concept="plural", metric="accuracy", expects=("number:plural",))
+    """Although every character of it is asked for."""
+    written = TextSettings(
+        kind="text",
+        data="pairs",
+        concept="plural",
+        metric="accuracy",
+        producer=OneAtATimeSettings(kind="one at a time"),
+        expects=("number:plural",),
+    )
     plural = frozenset({Token("number:plural")})
     records = [
         record(f"{one}{number}", Label("plural", Text(f"{number}s", plural))) for one in ANIMALS for number in range(8)

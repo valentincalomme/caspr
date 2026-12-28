@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
 
-from caspr.core.requests import Example, Input, PlacedToken, Ranked, Request, Target
+from caspr.core.requests import Example, Input, NewText, PlacedToken, Ranked, Request, Target
 from caspr.core.tokens import Feature, Features, Token, Weighted
 
 FIELDS = {"role", "token", "polarity", "weight"}
@@ -108,30 +108,52 @@ class Declare:
 
     def request(self, request: Request) -> Request:
         """Declare features on every token, but never the answer on the input."""
-        answers = frozenset(candidate.key for candidate in request.candidates)
         return replace(
             request,
-            input=self._input(request.input, answers),
+            input=self._input(request.input, _keys(request.candidates)),
             task=self._place(request.task, frozenset()),
-            candidates=tuple(self.token(candidate) for candidate in request.candidates),
+            candidates=tuple(map(self.token, request.candidates)),
+            written=self._written(request.written, {}),
+        )
+
+    def new_text(self, text: NewText) -> NewText:
+        """Do the same for a text that has to be written. What a producer writes is chosen from the candidates."""
+        return NewText(
+            input=self._input(text.input, _keys(text.candidates)),
+            task=self.token(text.task),
+            candidates=tuple(map(self.token, text.candidates)),
         )
 
     def example(self, example: Example) -> Example:
         """Do the same for everything that is asked, and keep the right answers."""
-        answers = frozenset(token.key for target in example.targets for token in target.candidates)
-        return Example(input=self._input(example.input, answers), targets=tuple(map(self._target, example.targets)))
+        answers = _keys(token for target in example.targets for token in target.candidates)
+        once: dict[int, PlacedToken] = {}
+        targets = tuple(self._target(target, once) for target in example.targets)
+        return Example(input=self._input(example.input, answers), targets=targets)
 
     def _input(self, text: Input, answers: frozenset[str]) -> Input:
         text = text if self.words is None else self.words(text)
         return replace(text, tokens=tuple(self._place(placed, answers | self.hidden_keys) for placed in text.tokens))
 
-    def _target(self, target: Target) -> Target:
+    def _target(self, target: Target, once: dict[int, PlacedToken]) -> Target:
         right = target.right
         if isinstance(right, Ranked):
             then = tuple(tuple(map(self.token, group)) for group in right.then)
             right = Ranked(answer=self.token(right.answer), then=then)
         candidates = tuple(map(self.token, target.candidates))
-        return Target(task=self._place(target.task, frozenset()), candidates=candidates, right=right)
+        return Target(
+            task=self._place(target.task, frozenset()),
+            candidates=candidates,
+            right=right,
+            written=self._written(target.written, once),
+        )
+
+    def _written(self, written: tuple[PlacedToken, ...], once: dict[int, PlacedToken]) -> tuple[PlacedToken, ...]:
+        """Declare features on what is written. Many targets see the same characters, which stay the same objects."""
+        for placed in written:
+            if id(placed) not in once:
+                once[id(placed)] = self._place(placed, frozenset())
+        return tuple(once[id(placed)] for placed in written)
 
     def _place(self, placed: PlacedToken, hidden_keys: frozenset[str]) -> PlacedToken:
         return replace(placed, token=self._token(placed.token, hidden_keys, self.levels))
@@ -166,6 +188,10 @@ def _read_feature(name: str, entry: str | Mapping[str, str | float]) -> Weighted
     role, token = Token(role=str(entry["role"])), Token(str(entry["token"]))
     feature = Feature(token, role=role, polarity=float(entry.get("polarity", 1.0)))
     return Weighted(feature, float(entry.get("weight", 1.0)))
+
+
+def _keys(tokens: Iterable[Token]) -> frozenset[str]:
+    return frozenset(token.key for token in tokens)
 
 
 def _bare(token: Token) -> Token:

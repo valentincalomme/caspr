@@ -70,7 +70,7 @@ class Identity(torch.nn.Module):
         rng = None if self.training else torch.Generator().manual_seed(0)
         self.random = torch.randn(len(vectors), 12, vectors.shape[-1], generator=rng); self.random[:, 0] = 0
         return self.encoder(self.add(vectors, places), places)
-    def read(self, tasks, task_places, encoded, places): return self.reader(self.add(tasks, task_places), task_places, encoded, places)
+    def read(self, tasks, task_places, encoded, places, visible): return self.reader(self.add(tasks, task_places), task_places, encoded, places, visible)
 
 if __name__ == "__main__":
     kind, (seed, rounds, count) = sys.argv[1], map(int, sys.argv[2:5]); torch.set_num_threads(1); start = time.time()

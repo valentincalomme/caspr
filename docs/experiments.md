@@ -262,7 +262,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 ### Translation (second task)
 - Text: MASSIVE requests, parallel in 51 languages including Dutch, and Tatoeba, short sentences.
-- Compare the strategies: one character at a time, all at once, in rounds (8.17). Report quality and speed. All at once is usually worse, because a sentence has several correct translations.
+- Compare the strategies: one character at a time, all at once, in rounds (8.17). Report quality and speed. All at once is usually worse, because a sentence has several correct translations. All three are built, and a task names its way in the settings (`specs/model/producer.md`). In a run, only single characters are scored so far, so runs with another way can't be compared yet. Whole texts by length come with issue 37.
 - Three forms, from safe to ambitious:
   1. **Detect:** are these two texts translations of each other?
   2. **Match:** pick the right translation among candidates. Fits the distance-based design.

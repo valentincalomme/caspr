@@ -357,6 +357,11 @@ def with_more_labels(dataset: Dataset) -> Dataset:
 def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings) -> None:
     """Supervised and self-supervised on the same records, which are read once, and a task about words."""
     changes = {change: on_data("changed or not", change=change) for change in CHANGES}
+    ways: dict[str, dict[str, int]] = {"one at a time": {}, "all at once": {"spare": 1}, "in rounds": {"spare": 1}}
+    written = {
+        way: on_data("text", concept="translation", expects=("language:dutch",), producer={"kind": way, **more})
+        for way, more in ways.items()
+    }
     named = {
         **tiny.tasks.named,
         **changes,
@@ -365,7 +370,7 @@ def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings
         "space": on_data("missing space"),
         "order": on_data("order", metric="pairs in order"),
         "quality": on_data("rank", concept="quality", low="bad", high="good", metric="pairs in order"),
-        "translation": on_data("text", concept="translation", expects=("language:dutch",)),
+        **written,
         "animal": on_data("label", concept="animal", asked_of="word", candidates=("yes", "no"), otherwise="no"),
         "is a": IS_A,
     }

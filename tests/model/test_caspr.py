@@ -1,10 +1,12 @@
 """Tests of the whole model and of predicting with it."""
 
+from dataclasses import replace
+
 import pytest
 import torch
 from torch import Tensor
 
-from caspr.core.requests import Input, PlacedToken, Request
+from caspr.core.requests import Input, NewText, PlacedToken, Request
 from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.model.batch import Places, TokenIds, make_batch
@@ -62,7 +64,7 @@ def no_encoder(vectors: Tensor, _: Places, /) -> Tensor:
     return vectors
 
 
-def read_first(_: Tensor, __: Places, encoded: Tensor, ___: Places, /) -> Tensor:
+def read_first(_: Tensor, __: Places, encoded: Tensor, ___: Places, ____: Tensor, /) -> Tensor:
     """Always project to the first token of the input."""
     return encoded[:, :1]
 
@@ -106,6 +108,34 @@ def test_only_what_was_asked_for_gets_a_distance() -> None:
     together = model(make_batch([request_with(A, B), request_with(B, C)], VOCABULARY))
     torch.testing.assert_close(together[0, :2], alone[0])
     assert together.isinf().tolist() == [[False, False, True], [True, False, False]]
+
+
+@pytest.mark.spec("MODEL-7")
+def test_only_who_sees_what_is_written_uses_it() -> None:
+    """Two requests about the same text, one with a character before it. The encoder reads the same as without."""
+    model, new, read = random_model(), NewText(input=CHARACTERS, task=TASK, candidates=(A, B)), list[Tensor]()
+    model.encoder.register_forward_pre_hook(lambda _, given: read.append(given[0]))  # type: ignore[attr-defined]
+    without, other = new.ask(1), new.ask(1, [new.put(0, C)])
+    alone = model(make_batch([without], VOCABULARY))
+    both = model(make_batch([without, other], VOCABULARY))
+    torch.testing.assert_close(both[0], alone[0])
+    assert not torch.allclose(both[1], alone[0])
+    torch.testing.assert_close(*read)
+
+
+@pytest.mark.spec("PREDICTOR-6")
+def test_inputs_can_be_read_once_and_asked_often() -> None:
+    """In parts, and in another order than they were read in."""
+    model, read = random_model(dropout=0.5), list[int]()
+    model.encoder.register_forward_pre_hook(lambda _, given: read.append(len(given[0])))  # type: ignore[attr-defined]
+    predictor = Predictor(model=model, vocabulary=VOCABULARY)
+    texts = [CHARACTERS, Input(tokens=CHARACTERS.tokens[:1]), Input(tokens=CHARACTERS.tokens[:2])]
+    requests = [replace(request_with(A, B, C), input=text) for text in texts]
+    reading = predictor.read(texts, batch_size=2)
+    assert read == [2, 1]
+    for asked in (requests, requests[::-1], requests[1:2]):
+        for one, other in zip(reading.predict_all(asked), predictor.predict_all(asked), strict=True):
+            assert one.distances == pytest.approx(other.distances, abs=1e-5)
 
 
 @pytest.mark.spec("PREDICTOR-1")

@@ -29,7 +29,10 @@ class Attention(nn.Module):
         self.out = nn.Linear(size, size)
 
     @override
-    def forward(self, vectors: Tensor, places: Places, memory: Tensor, memory_places: Places) -> Tensor:
+    def forward(
+        self, vectors: Tensor, places: Places, memory: Tensor, memory_places: Places, visible: Tensor
+    ) -> Tensor:
+        """Let each vector read what is visible to it: a table of (rows, vectors or 1, vectors in the memory)."""
         query, key, value = (
             self._split(self.query(vectors)),
             self._split(self.key(memory)),
@@ -38,7 +41,7 @@ class Attention(nn.Module):
         turns, memory_turns = (
             angles(one, size=query.shape[-1], segments=self.segments)[:, None] for one in (places, memory_places)
         )
-        seen = memory_places.present[:, None, None]
+        seen = visible[:, None]
         if self.bias is not None:
             seen = self.bias(places, memory_places).masked_fill(~seen, -torch.inf)
         read = functional.scaled_dot_product_attention(
