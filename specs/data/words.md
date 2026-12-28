@@ -1,6 +1,6 @@
 ---
 id: WORDS
-built: no
+built: yes
 code: src/caspr/data/words.py
 thesis: 3.1.4 Where Features Come From
 needed for: A

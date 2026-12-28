@@ -25,6 +25,7 @@ PARTS = ("features", "model", "tasks", "training")
 type Table = Mapping[str, object]
 type RelationName = Literal["translation", "same kind", "is a"]
 type MetricName = Literal["accuracy", "pairs in order"]
+type Words = Literal["no", "bare", "certain", "shuffled"]  # no spans, without meaning, with it, or with another one
 type ModelPart = Literal["connector", "encoder", "reader", "projector"]
 
 
@@ -51,6 +52,7 @@ class FeatureSettings:
     levels: int  # how far features of features are followed
     merge: GatedSettings
     files: Mapping[str, FileSettings]  # none is fine: then nothing is declared
+    words: Words = "no"  # what is declared on the words of a text
 
     def __post_init__(self) -> None:
         """Refuse a number of levels that would leave out what the files say."""
@@ -63,13 +65,14 @@ class FeatureSettings:
 class SavedFeatureSettings:
     """Embeddings and a merge that were learned earlier. Their size is in the checkpoint.
 
-    Without levels or files, those of the checkpoint are used.
+    Without levels, files or words, those of the checkpoint are used.
     """
 
     checkpoint: str  # the path of a saved model
     frozen: Literal["no", "known", "all"] = "no"  # with "known", only what is new learns
     levels: int | None = None
     files: Mapping[str, FileSettings] | None = None
+    words: Words | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -161,11 +164,13 @@ class DataSettings:
 class OnData:
     """What every task on data says: on which, and how many records of each split it uses.
 
-    `known` names labels that the model is told, as features of the segments, such as the language.
+    `known` names labels that the model is told, as features of the segments, such as the language. `hidden_keys` names
+    what is never declared on the input, because it gives the answer away, such as the `concept` that a word means.
     """
 
     data: str
     known: tuple[str, ...] = ()
+    hidden_keys: tuple[str, ...] = ()
     train_records: Count = "all"
     dev_records: Count = "all"
     test_records: Count = "all"

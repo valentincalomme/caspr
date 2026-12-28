@@ -6,7 +6,7 @@ Spec: specs/data/features.md
 import random
 import tomllib
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
@@ -23,6 +23,16 @@ class FeatureSource(Protocol):
 
     def features(self, token: Token, /) -> tuple[Weighted, ...]:
         """Return the features of this token, which have no features themselves. None is fine."""
+
+
+class AddSpans(Protocol):
+    """Places more tokens on an input, such as one on every word."""
+
+    def __call__(self, text: Input, /) -> Input:
+        """Return the input with the spans. Everything that was there stays."""
+
+    def report(self, inputs: Iterable[Input], /) -> str:
+        """Say in one line what was found."""
 
 
 class DeclaredFeatures:
@@ -77,11 +87,17 @@ def shuffle_features(declared: DeclaredFeatures, *, seed: int) -> DeclaredFeatur
 
 @dataclass(frozen=True, kw_only=True)
 class Declare:
-    """Declares features on requests and examples: the defaults, those of another source, or none."""
+    """Declares features on requests and examples: the defaults, those of another source, or none.
+
+    What gives the answer away can be hidden: roles everywhere, and keys only on the input. `words` adds a span to every
+    word of an input.
+    """
 
     source: FeatureSource | None = field(default_factory=default_features)
     levels: int
     hidden_roles: frozenset[Token] = frozenset()
+    hidden_keys: frozenset[str] = frozenset()
+    words: AddSpans | None = None
     _done: dict[tuple[Token, frozenset[str], int], Token] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -106,7 +122,8 @@ class Declare:
         return Example(input=self._input(example.input, answers), targets=tuple(map(self._target, example.targets)))
 
     def _input(self, text: Input, answers: frozenset[str]) -> Input:
-        return replace(text, tokens=tuple(self._place(placed, answers) for placed in text.tokens))
+        text = text if self.words is None else self.words(text)
+        return replace(text, tokens=tuple(self._place(placed, answers | self.hidden_keys) for placed in text.tokens))
 
     def _target(self, target: Target) -> Target:
         right = target.right

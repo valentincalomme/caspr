@@ -20,8 +20,9 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 **Built of stage 1:** tokens and features as data, inputs from segments, one vocabulary, the merge with groups and gates, encoder, reader, nearest candidate and hinge. `caspr.experiments.first_prediction` learns ten made-up pairs by heart and predicts them.
 
 **Built of later stages,** but not yet used in any experiment:
-- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. An experiment asks for them with `[data.features]`.
+- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. An experiment asks for them with `[features.files]`.
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
+- **Words in a text** can get a token of their own, with their meaning in WordNet if that is certain (`specs/data/words.md`). An experiment asks for them with `words = "certain"` in its features. English and Dutch.
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
 There is no margin (Valentin, 26 December), only an `epsilon` of 0.001 that says when two distances count as separated (27 December). Specs: `specs/objective/hinge.md`.

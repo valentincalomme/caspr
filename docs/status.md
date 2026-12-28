@@ -1,6 +1,6 @@
 # Status
 
-Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 27 December 2026.
+Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 28 December 2026.
 
 **Deadline:** about three months from now, and loose. **Machine:** Valentin's own laptop, a Dell XPS 15 with 32 GB of memory and a graphics card, probably with 4 GB.
 
@@ -60,7 +60,8 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
 | Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
-| When is the meaning of a word certain? | Settled: no meaning if we are not sure, a bare token at most. Proposal: certain means that the language is known and the resource lists one meaning, or that the data was made from the resource. This leaves few features on running text. `docs/experiments.md`, section 4 | Experiment A, issue 25 |
+| When is the meaning of a word certain? | Settled: no meaning if we are not sure, a bare token at most. Built as a proposal: the language is known, WordNet lists one meaning, and a treebank has the word only as a base form. One listed meaning alone would make "it" mean information technology. This leaves 2 to 6% of the words, in 16 to 34% of the texts. `docs/experiments.md`, section 4 | Experiment A |
+| What does a concept say about itself? | Built: everything broader, with equal weights. Or only the nearest, or the 26 kinds of WordNet. `specs/data/words.md` | Experiment A |
 | Which tasks and data for code? | Code is in the thesis, to show breadth (Settled, 27 December). Proposal: the programming language on Rosetta Code first, then parts of a program from a parser. `docs/experiments.md`, section 4 | Section 4 |
 | What is declared about intents? | Nothing yet, so experiment A on intents would mostly test the features of characters. Option: the subject and the action of an intent, such as alarm and set | Experiment A |
 | How many examples are "little data"? | Proposal: 100, 400, 1,500 and all | Experiments A and B |

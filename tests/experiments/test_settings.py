@@ -102,7 +102,9 @@ def test_every_part_can_be_written_and_read_back(name: str, text: str, size: int
         at_most=2,
     )
     sampler = AdaptiveSettings(kind="adaptive", steps=size, watched=1, watch_from=2, minimum_share=share)
-    features = replace(run.features, files={name: FileSettings(path=text), "characters": FileSettings(shuffled=True)})
+    features = replace(
+        run.features, files={name: FileSettings(path=text), "characters": FileSettings(shuffled=True)}, words="bare"
+    )
     model = replace(run.model, size=size, dropout=share)
     tasks = TaskSettings(sampler=sampler, data=run.tasks.data, named={name: real, **run.tasks.named})
     training = replace(run.training, epsilon=share, stop={name: LimitSettings(kind="hours", limit=share)})
@@ -110,7 +112,7 @@ def test_every_part_can_be_written_and_read_back(name: str, text: str, size: int
     assert parse(RunSettings, tomllib.loads(to_toml(changed))) == changed
     assert parse(FeatureSettings, tomllib.loads(to_toml(features))) == features
     assert parse(ModelSettings, tomllib.loads(to_toml(model))) == model
-    old = SavedFeatureSettings(checkpoint=text, frozen="known", files=features.files)
+    old = SavedFeatureSettings(checkpoint=text, frozen="known", files=features.files, words="certain")
     trained = replace(changed, features=old, model=SavedModelSettings(checkpoint=text, frozen=("encoder", "reader")))
     assert parse(RunSettings, tomllib.loads(to_toml(trained))) == trained
     assert parse(TaskSettings, tomllib.loads(to_toml(tasks))) == tasks
@@ -267,7 +269,7 @@ def test_what_may_be_left_out(tiny: RunSettings, tiny_features: FeatureSettings)
     optional = (
         *('train_records = "all"', 'dev_records = "all"', 'test_records = "all"', 'segments = "all"'),
         *("known = []", 'asked_of = "input"', "candidates = []", "given_away_by = []", 'references = ["word overlap"]'),
-        'space = "relation"',
+        *('space = "relation"', "hidden_keys = []", 'words = "no"'),
     )
     for line in optional:
         assert f"{line}\n" in short

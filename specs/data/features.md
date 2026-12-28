@@ -35,13 +35,14 @@ Looks up what is known about a token, and declares it on every token of a reques
 - **FEATURES-8** Features of features are declared up to the given number of levels, so tokens that point to each other are no problem.
 - **FEATURES-9** No token of the input has a feature, at any level, with the same key as a candidate.
 - **FEATURES-10** Roles that a task asks about can be hidden, in the input, the task and the candidates, at every level.
+- **FEATURES-21** A task can name keys that give its answer away, such as `concept`. No token of the input has a feature with such a key, at any level.
 - **FEATURES-20** One token can be looked up as well, up to the same number of levels. No answer is hidden, because there is no task.
 - **FEATURES-11** The answer of an example stays the right one.
 
 ## Not included
 - Characters of other scripts than Latin, and similarities between languages. They are only more lines in a file, and Valentin's choice.
 - Which features a run of an experiment gets: `specs/experiments/configuration.md`, CONFIG-10. Nothing is declared there unless a file is named.
-- Features of words. A word is a span that has to be found in the text first (issue 25).
+- Features of words. A word is a span that has to be found in the text first: `specs/data/words.md`.
 - Features computed from the training data.
 
 ## Open questions

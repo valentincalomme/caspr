@@ -15,7 +15,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 **The parts**
 - **CONFIG-1** A run is its features, its model, its tasks, its training and a seed. Every setting belongs to exactly one of them.
 - **CONFIG-2** Every part can be written to TOML and read back, and is then equal to what it was.
-- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `longest`, `frozen`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of records, `known`, `segments`, `references` and what is explained at `Task` in `src/caspr/data/tasks.py`.
+- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `longest`, `frozen`, `words`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of records, `known`, `hidden_keys`, `segments`, `references` and what is explained at `Task` in `src/caspr/data/tasks.py`.
 - **CONFIG-4** What describes a part has no torch in it. One place turns it into the part itself.
 
 **Files, overrides and sweeps**
@@ -32,6 +32,8 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 **Features**
 - **CONFIG-9** Features have their own size. The model has another one, and neither depends on the other.
 - **CONFIG-10** Every file with features has a name of its own, and settings of its own.
+- **CONFIG-23** `words` says what is declared on the words of a text: `"no"` spans at all, `"bare"` ones, those with a `"certain"` meaning, or the same with meanings that were `"shuffled"`. Every seed shuffles in another way. Without it, there are none. What WORDS-8 counts is recorded with every task.
+- **CONFIG-24** `hidden_keys` of a task names the keys of features that would give its answer away (FEATURES-21).
 - **CONFIG-11** Dropped. A limit on new values comes when an experiment needs it (Valentin, 26 December).
 
 **Starting from something trained**

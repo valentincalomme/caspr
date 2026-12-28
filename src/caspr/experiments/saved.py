@@ -90,6 +90,7 @@ def features_of(settings: FeatureSettings | SavedFeatureSettings) -> FeatureSett
         saved,
         levels=saved.levels if settings.levels is None else settings.levels,
         files=saved.files if settings.files is None else settings.files,
+        words=settings.words or saved.words,
     )
 
 

@@ -11,9 +11,10 @@ from caspr.core.requests import Example, Rank
 from caspr.core.tokens import Token
 from caspr.core.vocabulary import Vocabulary
 from caspr.data.conceptnet import read_translations
-from caspr.data.features import KNOWN, DeclaredFeatures, read_features, shuffle_features
+from caspr.data.features import KNOWN, Declare, DeclaredFeatures, read_features, shuffle_features
 from caspr.data.few_words import few_words, split_of
 from caspr.data.lexicon import Translate, by_concept, by_word, choose_words, most_common, only
+from caspr.data.manifest import Files
 from caspr.data.mix import MixedTasks
 from caspr.data.prepare import CHANGES, ChangeText, HideCharacters, HideWord, RemoveSpaces, ShuffleSegments
 from caspr.data.records import Choice, Text
@@ -32,6 +33,7 @@ from caspr.data.splits import split_by_name
 from caspr.data.tasks import Annotator, Prepare, Task
 from caspr.data.word_pairs import KIND_OF, SAME_KIND, TRANSLATION, Lexicon, PairExamples, PairMaker
 from caspr.data.wordnet import read_wordnet
+from caspr.data.words import WordSpans, bare_spans, concept_features, read_words, word_features
 from caspr.experiments.settings import (
     AdaptiveSettings,
     ChangedSettings,
@@ -141,6 +143,21 @@ def build_features(settings: FeatureSettings, *, seed: int) -> DeclaredFeatures:
     return known
 
 
+def build_declare(settings: FeatureSettings, *, seed: int, file: Files) -> Declare:
+    """Build what declares features on examples. `file` gives the path of a source, if words get their meaning."""
+    known = build_features(settings, seed=seed)
+    if settings.words == "no":
+        return Declare(source=known, levels=settings.levels)
+    if settings.words == "bare":
+        return Declare(source=known, levels=settings.levels, words=bare_spans())
+    meanings, wordnet = read_words(file)
+    words = word_features(meanings)
+    known |= concept_features(words, wordnet)
+    if settings.words == "shuffled":
+        words = shuffle_features(words, seed=seed)
+    return Declare(source=known, levels=settings.levels, words=WordSpans(known=words, meanings=meanings))
+
+
 def build_model(features: FeatureSettings, settings: ModelSettings, vocabulary: Vocabulary, *, seed: int) -> CasprModel:
     """Build a model with random weights."""
     torch.manual_seed(seed)
@@ -194,7 +211,7 @@ def _sampler(settings: Mix, tasks: Sequence[TaskExamples], rounds: Rounds) -> Sa
 
 
 def build_word_pairs(
-    tasks: Mapping[str, FewWordSettings | RealWordSettings], *, file: Callable[[str], Path]
+    tasks: Mapping[str, FewWordSettings | RealWordSettings], *, file: Files
 ) -> dict[str, PairExamples]:
     """Make the tasks about two words. `file` gives the path of a source by its name in the manifest."""
     lexicons: dict[RealWordSettings, Lexicon] = {}  # tasks about the same words read the sources once
@@ -214,7 +231,7 @@ def build_word_pairs(
     return made
 
 
-def _real_words(settings: RealWordSettings, file: Callable[[str], Path]) -> Lexicon:
+def _real_words(settings: RealWordSettings, file: Files) -> Lexicon:
     sources: dict[str, Callable[[], Translate]] = {
         "conceptnet": lambda: by_word(read_translations(file("conceptnet"), source="en", target="nl")),
         "wordnet": lambda: by_concept(read_wordnet(file("wordnet-nl")).words()),

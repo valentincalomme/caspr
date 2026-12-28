@@ -202,11 +202,22 @@ On the trained model from C, including its new language or task. No weights chan
 
 ### Words as features (Valentin, 27 December 2026)
 Valentin's point: knowledge about words is not always possible. The language may be unknown, the same letters can mean something else in another language, and one word can have several meanings.
-- **How it is declared:** a token that covers the word, with its concept as a feature: `segment:word` means `concept:cat`. That a cat is an animal is a feature of the concept, one level further. The model can represent this today. Finding the words and looking them up is issue 25, and not built.
+- **How it is declared:** a token that covers the word, with its concept as a feature: `segment:word` means `concept:cat`. That a cat is an animal is a feature of the concept, one level further. Built for English and Dutch, as a setting of an experiment (`words = "certain"`, `specs/data/words.md`).
 - **How often it goes wrong, counted on 27 December.** In the wordnets, English and Dutch have 5,345 nouns that are spelled the same, and 799 of those share no meaning, such as "room" and "brand". In the sentences of SICK, about 80% of the English words that can be a noun have several meanings as a noun, and 68% of the Dutch ones. That is a rough upper limit: a word such as "playing" is counted as a noun too. In a Dutch test, always taking the most common meaning is right in 45% of cases (Pasini et al., 2021).
 - **Rule (Settled, Valentin, 27 December):** if we are not sure of a meaning, we don't declare it. The word can still get a bare `segment:word`, which marks where it is and gives attention one place to collect the word in. Not chosen: all possible meanings with weights, or always the most common one.
-- **When is a meaning certain? (proposal)** The language is known and the resource lists one meaning, or the data was made from the resource, as with templates and word pairs.
+- **When is a meaning certain? (proposal, stricter since 28 December)** The language is known, the resource lists one meaning, and the word is surely a base form: in the treebank of its language, it occurs as nothing else. Or the data was made from the resource, as with templates and word pairs, which is not built.
+- **Why one listed meaning is not enough, measured on 28 December.** WordNet has no function words. In the English sentences of SICK, the words with one meaning that occur most often are "are" (a unit of area), "not" and "an" (a university degree). In the Dutch ones, "de" and "is". With the treebank as a second source, 99% of the meanings that could be checked in XL-WSD are right, in both languages, against 66% in English without it.
 - **What the rule costs.** In the sentences of SICK, 20% of the English words that can be a noun have one meaning, and 32% of the Dutch ones. "Dog" has seven, so in running text it gets a bare token. About 40% of the sentences get no meaning at all. So in experiment A the features of words can do little on SICK, and knowledge about words has to come from the grounding tasks.
+- **What the stricter rule leaves, counted with the built code on 28 December:**
+
+  | Data | Words with a meaning | Texts with at least one | The most common ones |
+  |---|---|---|---|
+  | SICK, English | 1.7% | 16% | guitar, soccer, tennis, racing |
+  | SICK, Dutch | 3.5% | 28% | gitaar, gras, blauw, kat |
+  | MASSIVE, English | 2.7% | 17% | york, friday, tuesday, pizza |
+  | MASSIVE, Dutch | 5.7% | 34% | vandaag, e, week, wekker |
+
+  Mistakes are still possible: "york" comes from "New York", and names of several words are not looked up yet. In English, 45% of the words of SICK are listed but not surely a base form. Reading other forms, such as "dogs", with UniMorph would be the next step, but "dog" itself still has seven meanings.
 - **Do bare tokens help?** They made no difference on made-up texts (design check 8.16), which were short, with 60 words. Experiment A gets one extra version: with and without them, on real text.
 - **Meaning as a task (idea of Valentin):** guess the meaning of a word in a sentence. Data: XL-WSD for the concept (English, Dutch, French, German, Spanish, Chinese and Japanese; non-commercial license), WiC-NL and XL-WiC for "the same meaning in two sentences?". With a single word, declaring another language should change the answer: "meer" is a lake in Dutch and a sea in German. That also suits experiment D.
 

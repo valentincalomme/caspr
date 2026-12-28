@@ -19,7 +19,9 @@ from caspr.data.manifest import SourceFile
 from caspr.data.prepare import CHANGES
 from caspr.data.records import At, Choice, Dataset, Label, Segment, Text
 from caspr.data.splits import Split
-from caspr.experiments import speed
+from caspr.data.wordnet import Wordnet
+from caspr.data.words import SPAN, Meanings
+from caspr.experiments import build, speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
     AdaptiveSettings,
@@ -36,6 +38,7 @@ from caspr.experiments.settings import (
     RunSettings,
     SizeSettings,
     UniformSettings,
+    Words,
 )
 from caspr.experiments.train import TaskData, Trained, prepare, train
 
@@ -144,6 +147,49 @@ def test_a_run_gets_the_features_it_asks_for(dataset: Dataset, tiny: RunSettings
     assert letters(shuffled)["character:a"] not in ({}, letters(default)["character:a"])
     assert default["is a"].splits["test"][0].input.tokens[0].token.features
     assert more.parameters > few.parameters
+
+
+@pytest.mark.spec("CONFIG-23", "CONFIG-24", "WORDS-8")
+@pytest.mark.parametrize(
+    ("words", "dog", "report"),
+    [
+        ("no", None, "examples"),
+        ("bare", SPAN, "words: "),
+        ("certain", SPAN.feature("means", Token(concept="1").is_a(concept="3")), "one meaning "),
+        ("shuffled", SPAN.feature("means", Token(concept="2")), "one meaning "),
+    ],
+)
+def test_a_run_says_what_words_mean(  # noqa: PLR0913, PLR0917, one fixture each
+    words: Words,
+    dog: Token | None,
+    report: str,
+    dataset: Dataset,
+    tiny: RunSettings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only if the task is told the language, and unless it says that this gives the answer away."""
+    concepts = {"dog": frozenset({"1"}), "runs": frozenset({"2"})}
+    meanings = {"english": Meanings(concepts=concepts, base_forms=frozenset(concepts))}
+    wordnet = Wordnet(nouns={}, broader={"1": ("3",)})
+    monkeypatch.setattr(build, "read_words", lambda _: (meanings, wordnet))
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+    named: dict[str, OneTask] = {"not told": task, "told": replace(task, known=("language",))}
+    named["hidden"] = replace(task, known=("language",), hidden_keys=("concept",))
+    settings = replace(
+        tiny, features=replace(tiny.features, levels=2, words=words), tasks=replace(tiny.tasks, named=named)
+    )
+    tasks = prepare(settings, read=lambda *_: dataset)
+    texts = {segment.text for record in dataset.records() for segment in record.segments}
+    assert any("dog" in text for text in texts)
+    found = {
+        name: {placed.token for one in data.splits["test"] for placed in one.input.tokens}
+        for name, data in tasks.items()
+    }
+    assert dog is None or dog in found["told"]
+    assert {SPAN in tokens for tokens in found.values()} == {words != "no"}
+    assert not any(token.features for name in ("not told", "hidden") for token in found[name] if token == SPAN)
+    assert report in tasks["told"].report
 
 
 def test_a_letter_that_is_new_in_the_test_can_be_read(dataset: Dataset, tiny: RunSettings) -> None:

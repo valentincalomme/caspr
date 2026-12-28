@@ -1,4 +1,4 @@
-"""Reads nouns from the Open Multilingual Wordnet: what they mean, and which meanings are broader."""
+"""Reads the Open Multilingual Wordnet: what words mean, and which meanings are broader."""
 
 import tarfile
 from collections import defaultdict
@@ -18,13 +18,18 @@ class Meaning:
 
 @dataclass(frozen=True, kw_only=True)
 class Wordnet:
-    """The nouns of one language. Concepts have the same names in every language."""
+    """The words of one language. Concepts have the same names in every language.
+
+    `nouns` also says how often each meaning was counted. `concepts` has the words of every class, such as verbs.
+    """
 
     nouns: Mapping[str, tuple[Meaning, ...]]
     broader: Mapping[str, tuple[str, ...]]
     kinds: Mapping[str, str] = field(
         default_factory=dict
     )  # such as "animal". WordNet has 26 of them, and every concept is in one
+    concepts: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    instance_of: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # for names: England is one country
 
     def words(self) -> dict[str, set[str]]:
         """Return the nouns of every concept."""
@@ -36,15 +41,18 @@ class Wordnet:
 
 
 def read_wordnet(path: Path) -> Wordnet:
-    """Read one language from the archive as it was downloaded. Only the English one has `broader` and `kinds`."""
+    """Read one language from the archive as it was downloaded. Only the English one says what is above a concept."""
     nouns: dict[str, tuple[Meaning, ...]] = {}
     broader: dict[str, tuple[str, ...]] = {}
     kinds: dict[str, str] = {}
+    concepts: defaultdict[str, set[str]] = defaultdict(set)
+    instance_of: dict[str, tuple[str, ...]] = {}
     for element in _elements(path):
         if element.tag == "LexicalEntry":
-            lemma = element.find("Lemma")
-            if lemma is not None and lemma.get("partOfSpeech") == "n":
-                text = str(lemma.get("writtenForm")).lower()
+            [lemma] = element.findall("Lemma")
+            text = str(lemma.get("writtenForm")).lower()
+            concepts[text] |= {_concept(sense.get("synset")) for sense in element.findall("Sense")}
+            if lemma.get("partOfSpeech") == "n":
                 nouns[text] = nouns.get(text, ()) + tuple(
                     Meaning(concept=_concept(sense.get("synset")), count=int(sense.findtext("Count") or 0))
                     for sense in element.findall("Sense")
@@ -54,9 +62,16 @@ def read_wordnet(path: Path) -> Wordnet:
         part_of_speech, _, kind = str(element.get("lexfile")).partition(".")
         if part_of_speech == "noun":
             kinds[concept] = kind.lower()
-        if above := [link for link in element.findall("SynsetRelation") if link.get("relType") == "hypernym"]:
-            broader[concept] = tuple(_concept(link.get("target")) for link in above)
-    return Wordnet(nouns=nouns, broader=broader, kinds=kinds)
+        for relation, found in (("hypernym", broader), ("instance_hypernym", instance_of)):
+            if above := [link for link in element.findall("SynsetRelation") if link.get("relType") == relation]:
+                found[concept] = tuple(_concept(link.get("target")) for link in above)
+    return Wordnet(
+        nouns=nouns,
+        broader=broader,
+        kinds=kinds,
+        concepts={text: frozenset(found) for text, found in concepts.items()},
+        instance_of=instance_of,
+    )
 
 
 def _elements(path: Path) -> Iterator[ET.Element]:

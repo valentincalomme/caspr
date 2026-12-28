@@ -40,7 +40,7 @@ from caspr.experiments.build import (
     RELATIONS,
     build_annotator,
     build_course,
-    build_features,
+    build_declare,
     build_rules,
     build_word_pairs,
 )
@@ -181,8 +181,7 @@ CORPORA: Mapping[str, Known] = {
 
 def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
     """Read the data, make the examples of every task, and declare what is known."""
-    features = features_of(settings.features)
-    declare = Declare(source=build_features(features, seed=settings.seed), levels=features.levels)
+    declare = build_declare(features_of(settings.features), seed=settings.seed, file=file)
     named, described = settings.tasks.named, settings.tasks.data
     word_pairs = build_word_pairs(
         {name: task for name, task in named.items() if isinstance(task, FewWordSettings | RealWordSettings)}, file=file
@@ -201,8 +200,9 @@ def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
             made = word_pairs[name]
             tasks[name] = _task_data(made.splits, task.metric, made.report(), hidden)
         else:
+            hidden = replace(declare, hidden_keys=frozenset(task.hidden_keys))
             tasks[name] = _on_data(
-                name, task, data[task.data], described=described[task.data], declare=declare, seed=settings.seed
+                name, task, data[task.data], described=described[task.data], declare=hidden, seed=settings.seed
             )
     return tasks
 
@@ -258,6 +258,9 @@ def _task_data(splits: Mapping[str, Sequence[Example]], metric: MetricName, repo
         if known and test
         else {}
     )
+    if declare.words is not None:
+        inputs = (example.input for examples in splits.values() for example in examples)
+        report = f"{declare.words.report(inputs)}\n{report}"
     return TaskData(
         splits={split: [declare.example(example) for example in examples] for split, examples in splits.items()},
         metric=METRICS[metric],

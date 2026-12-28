@@ -163,6 +163,7 @@ def test_other_files_can_be_declared_on_saved_features(checkpoint: str) -> None:
     assert features_of(SavedFeatureSettings(checkpoint=checkpoint, files=files, levels=1)) == replace(
         FEATURES, files=files, levels=1
     )
+    assert features_of(SavedFeatureSettings(checkpoint=checkpoint, words="bare")) == replace(FEATURES, words="bare")
 
 
 @pytest.mark.spec("CONFIG-15", "CONFIG-16", "FIT-18")

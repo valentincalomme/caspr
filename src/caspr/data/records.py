@@ -21,7 +21,8 @@ UNSPACED = "\u3005\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
 # Vowel signs in Hindi and Arabic, for example. Python doesn't count them as part of a word. The last two join letters
 MARKS = "".join(one for one in map(chr, range(sys.maxunicode + 1)) if unicodedata.category(one)[0] == "M")
 JOINED = f"{MARKS}\u200c\u200d"
-WORD = re.compile(rf"[{UNSPACED}]|[^\W{UNSPACED}](?:[^\W{UNSPACED}]|[{JOINED}])*|[^\w\s]")
+SPACED = rf"[^\W{UNSPACED}](?:[^\W{UNSPACED}]|[{JOINED}])*"  # a word in a language that has spaces
+WORD = re.compile(rf"[{UNSPACED}]|{SPACED}|[^\w\s]")
 
 
 @dataclass(frozen=True, kw_only=True)

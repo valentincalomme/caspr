@@ -18,10 +18,12 @@ kind = "label"
 data = "sentences"
 concept = "meaning"
 asked_of = "stretch"    # only the words that have a meaning in the data
+hidden_keys = ["concept"]  # what a word means is the question
 metric = "accuracy"
 
 [named.kind_of_thing]
 kind = "label"
 data = "nouns"
 concept = "kind"
+hidden_keys = ["concept"]
 metric = "accuracy"
