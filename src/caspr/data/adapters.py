@@ -23,7 +23,7 @@ from caspr.data.records import (
     divide,
 )
 from caspr.data.sources import Raw, Source, collect
-from caspr.data.splits import SplitPlan
+from caspr.data.splits import Split, SplitPlan
 
 
 class UnusableError(Exception):
@@ -192,6 +192,27 @@ class Corpus:
             else:
                 kept.append(made)
         return divide(kept, plan, dropped=dropped)
+
+
+def read_together(corpora: Iterable[Corpus], plan: SplitPlan, *, needs: frozenset[str] = frozenset()) -> Dataset:
+    """Read several datasets as one, such as one per language. Each keeps the split that it has by itself.
+
+    If a text would then be in two splits, only the records of the first dataset that has it are kept.
+    """
+    placed: dict[str, Split] = {}
+    kept: dict[Split, list[Record]] = {}
+    dropped: list[Dropped] = []
+    for corpus in corpora:
+        dataset = corpus.read(plan, needs=needs)
+        dropped += dataset.dropped
+        for split, records in dataset.splits.items():
+            own = kept.setdefault(split, [])
+            for record in records:
+                if any(placed.setdefault(text, split) != split for text in record.texts()):
+                    dropped.append(Dropped(origin=record.origin, reason="its text is in another split"))
+                else:
+                    own.append(record)
+    return Dataset(splits={split: tuple(records) for split, records in kept.items()}, dropped=tuple(dropped))
 
 
 def refuse_missing(needs: frozenset[str], provides: frozenset[str], *, name: str) -> None:

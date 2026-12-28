@@ -85,7 +85,7 @@ merge.kind = "gated"
 size = 32
 dropout = 0.0
 projection = "tanh"     # in the range of the candidates, or "no limit"
-segments = "related"    # how attention tells segments apart: also "numbered" or "running on"
+segments = "numbered"   # how attention tells segments apart: also "related" or "running on"
 
 [encoder]
 kind = "transformer"

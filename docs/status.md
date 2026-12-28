@@ -29,7 +29,7 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 
 **Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Specs of the parts are in `specs/`.
 
-**Then more data.** All datasets that Section 4 names are in, each with a file in `experiments/tasks/`. A check trains a small model on 32 samples of each task, dataset and language (`docs/by-heart.md`). None of them was run in full. Other candidates are in `docs/datasets.md`.
+**Then more data.** All datasets that Section 4 names are in, each with a file in `experiments/tasks/`. A check trains a small model on 32 samples of each task, dataset and language (`docs/by-heart.md`). None of them was run in full. Added at Valentin's request: which language a text is in, conjugating verbs, the gender of nouns and the case of words. Other candidates are in `docs/datasets.md`.
 
 **Next to the code:**
 1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
@@ -43,7 +43,6 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Question | Options or proposal | Decides |
 |---|---|---|
 | Which datasets for the wider set of tasks? | Question answering, sentiment, translation, named entities, part of speech, toxicity, sarcasm. `docs/experiments.md`, section 4 | Every table with results |
-| How do segments show that they don't continue each other? | A number per segment, a learned preference per head, or a random identity. All three solve the made-up tasks, and positions that run on fail one. The preference is used until this is chosen. `docs/research.md`, 3.2 | How the model reads two texts, and paper 3.3.2 |
 | How large is the epsilon of the loss? | Two distances closer than this are not told apart. Built with 0.001. 0.0001 and 0.01 also worked on made-up ranks. `docs/research.md`, 3.6 | The loss |
 | What is a word in Chinese and Japanese? | Built: every character counts as a word, so that slots, entities and answers can be asked there. The other option is a program that finds words. `specs/data/records.md` | Slots, entities and answers in two of the ten languages |
 | How is a question about a paragraph answered? | Built: every word is asked whether it is a part of the answer. The other option is a place in the text as the answer. `specs/data/reading.md` | Question answering |

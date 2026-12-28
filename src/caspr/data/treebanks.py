@@ -1,4 +1,4 @@
-"""Reads sentences from Universal Dependencies: what class every word has, such as noun or verb.
+"""Reads sentences from Universal Dependencies: the class of every word, such as noun, and its case.
 
 Spec: specs/data/treebanks.md
 """
@@ -43,6 +43,26 @@ CLASSES = {
     "X": "other",
 }
 
+WITH_CASE = frozenset({"NOUN", "PROPN", "PRON", "DET", "ADJ", "NUM"})
+CASES = {
+    "Nom": "nominative",
+    "Acc": "accusative",
+    "Dat": "dative",
+    "Gen": "genitive",
+    "Par": "partitive",
+    "Ine": "inessive",
+    "Ela": "elative",
+    "Ill": "illative",
+    "Ade": "adessive",
+    "Abl": "ablative",
+    "All": "allative",
+    "Ess": "essive",
+    "Tra": "translative",
+    "Ins": "instrumental",
+    "Abe": "abessive",
+    "Com": "comitative",
+}
+
 
 def treebank(file: Files, *, language: Language) -> Corpus:
     """The sentences of one treebank per language."""
@@ -52,7 +72,11 @@ def treebank(file: Files, *, language: Language) -> Corpus:
         adapter=Adapter(
             name="name",
             segments=(TakeSegment(key="text", into="text"),),
-            labels=(Derive(into="word_class", function=_classes), written_in(language)),
+            labels=(
+                Derive(into="word_class", function=_classes),
+                Derive(into="case", function=_cases),
+                written_in(language),
+            ),
             clean=lambda text: text,  # the words are looked up in it
         ),
     )
@@ -76,14 +100,27 @@ def _sentences(path: Path) -> Iterator[Raw]:
 
 
 def _classes(raw: Raw) -> Iterator[tuple[Choice, At]]:
-    """Find every word in the text, from left to right.
+    for at, kind, _ in _words(raw):
+        yield Choice(CLASSES[kind]), at
+
+
+def _cases(raw: Raw) -> Iterator[tuple[Choice, At]]:
+    """Give the case of nouns and of what goes with them. A word that can have two, as in Spanish, gets none."""
+    for at, kind, features in _words(raw):
+        case = CASES.get(dict(one.split("=", 1) for one in features.split("|") if "=" in one).get("Case", ""))
+        if case is not None and kind in WITH_CASE:
+            yield Choice(case), at
+
+
+def _words(raw: Raw) -> Iterator[tuple[At, str, str]]:
+    """Find every word in the text, from left to right, with its class and its features.
 
     Some words are written as one, such as "du" for "de le" in French. A line with "3-4" says so. They have several
     classes, so nothing is said about them.
     """
     text, words = str(raw["text"]), raw["words"]
     at, inside = 0, 0
-    for number, form, _, kind, *_ in words if isinstance(words, list) else ():
+    for number, form, _, kind, _, features in words if isinstance(words, list) else ():
         first, _, last = number.partition("-")
         if "." in number or int(first) <= inside:  # a word that was left out, or a part of one that is found already
             continue
@@ -95,4 +132,4 @@ def _classes(raw: Raw) -> Iterator[tuple[Choice, At]]:
         if last:
             inside = int(last)
         else:
-            yield Choice(CLASSES[kind]), At(0, start, at)
+            yield At(0, start, at), kind, features

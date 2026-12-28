@@ -199,6 +199,7 @@ def test_the_references_are_scored(dataset: Dataset, tiny: RunSettings) -> None:
     assert set(references) == {"most common answer", "word overlap"}
 
 
+@pytest.mark.spec("CONFIG-21")
 def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, tiny: RunSettings, tmp_path: Path) -> None:
     """The file named in the manifest is the one that is read, in the language asked for."""
     asked: list[str] = []
@@ -224,6 +225,16 @@ def test_sick_is_loaded_from_the_manifest(monkeypatch: pytest.MonkeyPatch, tiny:
         module.load(tiny.tasks.data["pairs"], frozenset())
     with pytest.raises(ValueError, match="'sick' is in en, nl, not in fr"):
         module.load(replace(described, language="fr"), frozenset())
+    both = module.load(replace(described, language="all"), frozenset({"language"}))
+    assert both.values("language") == ("dutch", "english")
+    assert {name: len(records) for name, records in both.splits.items()} == {"train": 2, "dev": 0, "test": 0}
+
+
+def test_word_overlap_knows_the_negations_of_every_language(dataset: Dataset, tiny: RunSettings) -> None:
+    """The baseline also works when all languages are read together."""
+    described = {name: replace(data, language="all") for name, data in tiny.tasks.data.items()}
+    [made] = prepare(replace(tiny, tasks=replace(tiny.tasks, data=described)), read=lambda *_: dataset).values()
+    assert "word overlap" in made.references
 
 
 @pytest.mark.parametrize("source", sorted(module.CORPORA))
@@ -384,10 +395,10 @@ def test_speed_is_measured_for_every_size(
 ) -> None:
     """One line per size, with the time for a full run."""
     monkeypatch.setattr(speed, "prepare", lambda settings: prepare(settings, read=lambda *_: dataset))
-    monkeypatch.setattr(speed, "SIZES", ((16, 1), (32, 1)))
+    monkeypatch.setattr(speed, "SIZES", ((32, 1), (64, 1)))
     speed.main()
     lines = capsys.readouterr().out.splitlines()
-    assert [line.partition(" layers")[0] for line in lines] == ["16 x 1", "32 x 1"]
+    assert [line.partition(" layers")[0] for line in lines] == ["32 x 1", "64 x 1"]
     assert all("40 rounds of SICK in " in line for line in lines)
 
 

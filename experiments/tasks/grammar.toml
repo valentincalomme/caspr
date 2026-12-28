@@ -1,0 +1,27 @@
+# Which gender does this noun have, and in which case is this word?
+[sampler]
+kind = "everything"     # every example once per round
+
+[data.nouns]
+source = "noun_genders"
+language = "nl"         # common is "de" and neuter is "het". Or fr, de, es, hi
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[data.sentences]
+source = "treebanks"
+language = "de"         # or fi, ar, hi. In en, nl and es only pronouns have a case, and in fr, zh and ja no word
+longest = 500           # characters per text, a proposal
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[named.gender]
+kind = "label"
+data = "nouns"
+concept = "gender"
+metric = "accuracy"
+
+[named.case]
+kind = "label"
+data = "sentences"
+concept = "case"
+asked_of = "stretch"    # only the words that have one. Which case depends on the sentence
+metric = "accuracy"

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from caspr.core.tokens import Token
+from caspr.data.adapters import read_together
 from caspr.data.massive import LOCALES, massive
 from caspr.data.records import At, Choice, Dataset, Label, Language, Text
 from caspr.data.splits import SplitPlan
@@ -92,6 +93,20 @@ def test_a_request_belongs_with_its_translations(tmp_path: Path) -> None:
     for language in ("nl", "zh"):
         [first] = [record for record in read(tmp_path, language).records() if record.origin.name == "0"]
         assert first.belongs_with == {"maak me deze week wakker", "这周五点叫我起床"}
+
+
+@pytest.mark.spec("MASSIVE-7")
+def test_the_language_can_be_asked(tmp_path: Path) -> None:
+    """Translations are in one split here too, and each says in which language it is."""
+    path = archive(tmp_path)
+    both = read_together([massive(lambda: path, language=language) for language in ("nl", "zh")], PLAN)
+    assert both.values("language") == ("chinese", "dutch")
+    for records in both.splits.values():
+        languages = [
+            {one.origin.name for one in records if one.about("language")[0].answer == Choice(said)}
+            for said in ("chinese", "dutch")
+        ]
+        assert languages[0] - {"2"} == languages[1]
 
 
 def test_an_archive_without_a_language_is_refused(tmp_path: Path) -> None:

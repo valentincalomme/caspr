@@ -26,6 +26,9 @@ The way from a file or a feed to examples, in steps that can be exchanged: a sou
 - **PIPELINE-7** A label that a task needs and the adapter doesn't provide is an error before anything is read.
 - **PIPELINE-8** Chains on the same dataset share its splits, and know its values, which are the candidates of a task that lists none. So another language is one more adapter, without a change to a task. A text that has to be written is compared with the characters of texts like it, such as all translations into French.
 
+**All languages at once**
+- **PIPELINE-9** Several datasets, such as one per language, can be read as one. Each keeps the splits that it has by itself, so tasks on one language and on all of them can be in one model. If that puts a text in two splits, the later record is dropped with that reason.
+
 ## Not included
 - A database or a web feed as a source. They fit the same protocol, and come when an experiment needs one.
 - Keeping what was read from a feed, so that a run can be repeated. It is a file of records, once there is a feed.

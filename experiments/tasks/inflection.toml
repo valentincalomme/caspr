@@ -32,3 +32,35 @@ data = "words"
 concept = "form"
 expects = ["form:participle", "tense:past"]
 metric = "accuracy"
+
+[named.conjugation]     # the past of "maken" for "hij" is "maakte". What a language doesn't have is not asked
+kind = "text"
+data = "words"
+concept = "form"
+expects = ["word_class:verb", "mood:indicative"]
+combine = [
+  ["tense:present", "tense:past", "tense:imperfect", "tense:future"], # the last two only in French
+  ["person:first", "person:second", "person:third"],
+  ["number:singular", "number:plural"],
+]
+metric = "accuracy"
+
+[named.subjunctive]
+kind = "text"
+data = "words"
+concept = "form"
+expects = ["word_class:verb", "mood:subjunctive"]
+combine = [
+  ["tense:present", "tense:past"],
+  ["person:first", "person:second", "person:third"],
+  ["number:singular", "number:plural"],
+]
+metric = "accuracy"
+
+[named.conditional]     # only in French
+kind = "text"
+data = "words"
+concept = "form"
+expects = ["word_class:verb", "mood:conditional"]
+combine = [["person:first", "person:second", "person:third"], ["number:singular", "number:plural"]]
+metric = "accuracy"

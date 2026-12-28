@@ -26,6 +26,8 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 - **CONFIG-19** Data and tasks are described apart. A task names the data that it is about, and several tasks can name the same. Data that no task names is not read.
 - **CONFIG-18** An experiment has a name and a description. The description says what it is for, and is recorded with every run.
 - **CONFIG-20** Data can have a `longest` text. A record with a longer one is dropped before the split is made, so another limit gives other splits.
+- **CONFIG-21** The language of data can be `"all"`. Then every language that the source has is read as one dataset, as in PIPELINE-9.
+- **CONFIG-22** A task that writes a text can `combine` groups of properties, such as tenses with persons. It asks for one text per combination, and only for those that a record has.
 
 **Features**
 - **CONFIG-9** Features have their own size. The model has another one, and neither depends on the other.

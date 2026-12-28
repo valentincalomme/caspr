@@ -482,7 +482,7 @@ Ways to give attention the segments (`specs/model/positions.md`), in the model o
 
 What it shows:
 - **Running on can't compare the same place in two texts.** Otherwise it does as well as the others.
-- **Numbered, related and random turn all solve everything.** This check doesn't choose between them.
+- **Numbered, related and random turn all solve everything.** This check doesn't choose between them. Valentin chose numbered (27 December), as the simplest one that keeps the order.
 - **A random identity works in attention, and not when it is added to the tokens.** Probably because it is then noise on top of what a token means. That fits the earlier reason not to add a vector for the position.
 - **Limit:** made-up letters, small models, two or three seeds, at most five segments.
 

@@ -14,12 +14,14 @@ import random
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from math import ceil
 from pathlib import Path
 from typing import override
 
-from caspr.core.requests import Example, Input, PlacedToken
+from caspr.core.requests import Example, Input, PlacedToken, Ranked
 from caspr.data.chains import Chain
 from caspr.data.records import Dataset
+from caspr.data.tasks import END
 from caspr.experiments.build import build_annotator
 from caspr.experiments.settings import (
     DataSettings,
@@ -64,7 +66,7 @@ class Result:
     @property
     def learned(self) -> bool:
         """Whether the samples are known by heart. With one answer, there was nothing to learn."""
-        return self.samples == SAMPLES and self.answers > 1 and not self.left
+        return self.samples >= SAMPLES and self.answers > 1 and not self.left
 
     @override
     def __str__(self) -> str:
@@ -83,12 +85,13 @@ def checks(runs: Iterable[RunSettings]) -> Iterator[Check]:
     for run in runs:
         on_data = {name: task for name, task in run.tasks.named.items() if isinstance(task, OnData)}
         for key, data in run.tasks.data.items():
-            for language in CORPORA[data.source].languages:
-                described = {key: replace(data, language=language)}
+            each = [replace(data, language=language) for language in CORPORA[data.source].languages]
+            for own in [data] if data.language == "all" else each:
+                described = {key: own}
                 for name, task in on_data.items():
                     if task.data == key:
                         settings = replace(run, tasks=replace(run.tasks, data=described, named={name: task}))
-                        yield Check(name=f"{data.source}/{language}/{name}", task=name, settings=settings)
+                        yield Check(name=f"{own.source}/{own.language}/{name}", task=name, settings=settings)
         for name in run.tasks.named.keys() - on_data.keys():
             settings = replace(run, tasks=replace(run.tasks, data={}, named={name: run.tasks.named[name]}))
             yield Check(name=f"words/{name}", task=name, settings=settings)
@@ -111,7 +114,7 @@ def do(check: Check, *, read: Read = load) -> Result:
     trained = train({check.task: made}, settings, look=lambda *_: None)
     return Result(
         name=check.name,
-        samples=task.train_records if isinstance(task, TextSettings) and task.train_records != "all" else len(examples),
+        samples=_texts(examples) if isinstance(task, TextSettings) else len(examples),
         answers=len({str(target.right) for example in examples for target in example.targets}),
         features=len({feature for example in examples for token in example.tokens() for feature in token.features}),
         score=trained.score(made, "train"),
@@ -120,12 +123,23 @@ def do(check: Check, *, read: Read = load) -> Result:
     )
 
 
+def _texts(examples: Sequence[Example]) -> int:
+    """Count the texts that are written. Each has one last character."""
+    return sum(target.right == Ranked(answer=END) for example in examples for target in example.targets)
+
+
 def _small(task: TaskOnData, data: Dataset) -> TaskOnData:
-    """Use few records, and tell the model the language if it is known."""
-    known = (*task.known, "language") if "language" in data.concepts else task.known
-    chain = Chain(name=task.data, data=data, annotator=build_annotator(task))
+    """Use few records, and tell the model the language if it is known and not what is asked."""
+    annotator = build_annotator(task)
+    told = "language" in data.concepts and "language" not in annotator.needs
+    known = (*task.known, "language") if told else task.known
+    chain = Chain(name=task.data, data=data, annotator=annotator)
     # Many more than needed, because some may give no example. Few Chinese texts have a space that can be missing
-    most = SAMPLES if isinstance(task, TextSettings) else 64 * SAMPLES
+    most = 64 * SAMPLES
+    if isinstance(task, TextSettings):  # which can ask for several texts about one record
+        most = ceil(
+            SAMPLES / min(sum(len(one.places(record)) for one in annotator.tasks) for record in chain.records("train"))
+        )
     train, dev, test = (min(most, len(chain.records(split))) for split in ("train", "dev", "test"))
     return replace(
         task, known=tuple(dict.fromkeys(known)), train_records=train, dev_records=dev or "all", test_records=test

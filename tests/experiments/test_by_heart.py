@@ -69,6 +69,14 @@ def test_every_task_in_every_language_is_a_check() -> None:
         assert isinstance(task, OnData) == bool(one.settings.tasks.data)
 
 
+@pytest.mark.spec("BY_HEART-1", "BY_HEART-5")
+def test_the_language_can_be_asked_too(tiny: RunSettings) -> None:
+    """That is one check on all languages, and the model isn't told the answer."""
+    assert "massive/all/which_language" in {one.name for one in checks(read_experiment(EXPERIMENT).runs)}
+    english = [record(text, Label("language", Choice("english"))) for text in ANIMALS]
+    assert do(check(tiny, concept="language"), read=given([*REVIEWS, *english])).features == 0
+
+
 @pytest.mark.spec("BY_HEART-2", "BY_HEART-6")
 def test_samples_are_learned_and_reported() -> None:
     """With the real settings, on the made-up reviews."""

@@ -30,7 +30,7 @@ MODEL = ModelSettings(
     size=64,
     dropout=0.0,
     projection="tanh",
-    segments="related",
+    segments="numbered",
     encoder=TransformerSettings(kind="transformer", layers=2, heads=4),
     reader=AttentionSettings(kind="attention", layers=1, heads=4),
 )

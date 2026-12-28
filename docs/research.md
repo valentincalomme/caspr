@@ -207,8 +207,8 @@ Paper: 3.3.1 and 3.3.2.
 - What is said about a sentence reaches its characters through attention: in 8.1 every character found the label of its own segment.
 - The version without explicit knowledge is the same model with nothing declared.
 - **What is given up:** nothing guarantees that sentences are in order, don't overlap and cover the whole text. Where a task needs that, check it when the input is built.
-- **Positions:** every input token has a segment, a start and an end, end exclusive. **Segments know that they don't continue each other, and that they still belong together (Valentin, 27 December).** How is open, see below. Before, positions ran on across segments: premise 0 to 30, hypothesis 30 to 55, the whole text 0 to 55.
-- Rotary attention, half of the dimensions for the start and half for the end, so token vectors stay unchanged.
+- **Positions:** every input token has a segment, a start and an end, end exclusive. **Segments know that they don't continue each other, and that they still belong together (Valentin, 27 December).** **Settled (Valentin, 27 December): a number per segment.** The premise is segment 1 from 0 to 30, the hypothesis segment 2 from 0 to 25.
+- Rotary attention, so token vectors stay unchanged. Three eighths of the dimensions follow the start, as many the end, and a quarter the number of the segment.
 - Two tokens can share an interval, such as a one-letter word and its letter. The key tells them apart.
 - Labels have no position. A task gets one when it is placed on a text (3.3). Neither enters the encoder.
 
@@ -222,24 +222,19 @@ Paper: 3.3.1 and 3.3.2.
 
 **Precedent:** images use rotary positions with two axes, half of the dimensions each (Heo et al., 2024). We found no paper that uses start and end as the two axes, after one short search. Don't claim it as new.
 
-**Open: how a segment is made explicit.** Valentin's options (27 December): a third item next to the start and the end, or another way. Built as a setting of the model, and compared in design check 8.23:
+**Why a number per segment (Settled by Valentin, 27 December).** Compared in design check 8.23, and still a setting of the model:
 
 | Setting | How |
 |---|---|
-| Numbered, the third item | Every segment starts at 0. A quarter of the rotation follows the number of the segment |
+| Numbered, chosen | Every segment starts at 0. A quarter of the rotation follows the number of the segment. The whole input has number 0 |
 | Related | Every segment starts at 0. Every head learns how much it prefers the same segment, an earlier one, a later one, or the whole input |
-| Running on, as it was | One count over all segments. Only to compare with |
+| Running on, as it was | One count over all segments. It can't compare the same place in two texts |
 
-Numbered and related solve all three made-up tasks, and running on fails one of them. So the check rules out running on, and doesn't choose between the others. The settings use related until Valentin chooses.
+Numbered and related solved all three made-up tasks, and so did a random identity. The number is the simplest, keeps the order, and gives the same input the same answer every time. **Its limit:** a number that is higher than any in training is new to the model. Tested on five segments after training on two and three, and not on more.
 
-**What a segment is (Valentin's idea, 27 December).** A segment has a name, such as `segment:premise`, or is just a text. An embedding represents it: based on the name, or random without one.
-- **The name alone is not enough.** Two answers to one question are both `segment:answer`. So the name says what a segment is, and something else has to keep segments apart. The name is already in the input, as a token that covers the segment.
-- **Random works inside attention:** random angles in place of the number solved all three tasks. A random vector added to the tokens did not.
-- **Random says nothing about order.** For sentences of a story or turns of a conversation, order matters.
+**What a segment is (Valentin's idea, 27 December).** A segment has a name, such as `segment:premise`, or is just a text. The name says what it is, and is a token that covers the segment. The number keeps two segments apart that share a name, such as two answers.
 
-How each of them works, with numbers, is a draft in the write-up Doc, 3.3.2, for Valentin to review.
-
-In all three, a task on the whole input has no segment, and goes from 0 to the total length. The paper (3.3.2) still describes running on, and changes once this is chosen.
+A task on the whole input has no segment, and goes from 0 to the total length.
 
 **Revisit:** Heo et al. let each head learn its own mix of the two axes. That was usually, not always, a little better, for about 0.01% extra parameters. In our case a mix of start and end can express the middle or the length.
 

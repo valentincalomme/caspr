@@ -141,11 +141,12 @@ type ChangeName = Literal[
 class DataSettings:
     """Where records come from, and which are for training, development and test. That holds for every task on them.
 
-    A record with a text of more than `longest` characters is left out, before the split is made.
+    A record with a text of more than `longest` characters is left out, before the split is made. "all" reads every
+    language that the source has, as one dataset.
     """
 
     source: str
-    language: Language
+    language: Language | Literal["all"]
     split: SplitPlan
     longest: int | None = None
 
@@ -217,13 +218,16 @@ class RankSettings(OnData):
 class TextSettings(OnData):
     """Supervised: write a text, one character at a time. `expects` says what it is like, such as `language:english`.
 
-    The accuracy is that of single characters, after the right ones before them.
+    The accuracy is that of single characters, after the right ones before them. `combine` asks for several texts: one
+    for every combination of a property from each group, such as each tense with each person. What a record doesn't
+    have is not asked.
     """
 
     kind: Literal["text"]
     concept: str
     metric: Literal["accuracy"]
     expects: tuple[str, ...] = ()
+    combine: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
