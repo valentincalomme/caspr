@@ -38,6 +38,7 @@ Looks up what is known about a token, and declares it on every token of a reques
 - **FEATURES-21** A task can name keys that give its answer away, such as `concept`. No token of the input has a feature with such a key, at any level.
 - **FEATURES-20** One token can be looked up as well, up to the same number of levels. No answer is hidden, because there is no task.
 - **FEATURES-11** The answer of an example stays the right one.
+- **FEATURES-22** Characters that are written already get the features that they have as candidates. So the model sees the same in training, where they are the right ones, as when it writes, where it chose them itself.
 
 ## Not included
 - Characters of other scripts than Latin, and similarities between languages. They are only more lines in a file, and Valentin's choice.

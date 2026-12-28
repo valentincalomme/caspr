@@ -23,7 +23,8 @@ A task says what is asked, where, and what kind of answer it has. An annotator t
 - **TASKS-16** Candidates are listed by the task, or are all values that the data has. An answer that isn't one of them is an error.
 
 **Answers that are texts**
-- **TASKS-5** A text is written one character at a time. Every example sees the right characters before it, and the last answer says that the text ends. A trained model sees its own characters instead.
+- **TASKS-5** Dropped: a text was written one character at a time only, and what was written already was a segment of the input. That the text ends is still the last answer (TASKS-17). The rest moved to PRODUCER-6.
+- **TASKS-17** A text that has to be written gives one example, in which every character is asked for by a target of its own, and so is the end. A producer says which places are asked for, and what each of them sees (`specs/model/producer.md`). An annotator with such a task and without a producer is an error.
 - **TASKS-8** A text that is part of the input is hidden behind placeholders, all of it at once, and every character of it is asked for.
 - **TASKS-14** A task can say what the text has to be like, such as in English. Its token has that as a feature with the role `expects`, and texts without that property are not used.
 
@@ -38,8 +39,8 @@ A task says what is asked, where, and what kind of answer it has. An annotator t
 ## Not included
 - Making labels from the text itself: `specs/data/prepare.md`.
 - Which data a task gets: `specs/data/pipeline.md`.
+- Writing a text with a trained model: `specs/model/producer.md`.
 
 ## Open questions
 - **Which tasks are asked together?** An annotator can ask several at once, which reads the text once. In the settings every task still has an annotator of its own, because the sampler gives a share to each task. Asking them together would tie their shares.
-- Writing text runs the whole model again for every character. For long texts that is slow.
 - A word is a stretch of letters and numbers, or one other sign. That doesn't work for Chinese or Japanese, which have no spaces.

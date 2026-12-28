@@ -32,6 +32,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 - **CONFIG-22** A task that writes a text can `combine` groups of properties, such as tenses with persons. It asks for one text per combination, and only for those that a record has.
 
 **Versions of a part**
+- **CONFIG-29** A task that writes a text says with `producer` in which of the three ways that is done.
 - **CONFIG-25** `kind` chooses the version of the merge and of the reader. A model with any of them can be trained, saved and loaded.
 
 **Features**
