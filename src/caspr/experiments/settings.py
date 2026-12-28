@@ -82,10 +82,12 @@ class FeatureSettings:
 class SavedFeatureSettings:
     """Embeddings and a merge that were learned earlier. Their size is in the checkpoint.
 
-    Without levels, files or words, those of the checkpoint are used.
+    Without levels, files or words, those of the checkpoint are used. An answer that is new starts from what is declared
+    about it, or from the average of the projections of its training examples.
     """
 
     checkpoint: str  # the path of a saved model
+    new_answers: Literal["declared", "averaged"] = "declared"
     frozen: Literal["no", "known", "all"] = "no"  # with "known", only what is new learns
     levels: int | None = None
     files: Mapping[str, FileSettings] | None = None
@@ -193,6 +195,8 @@ class DataSettings:
 class OnData:
     """What every task on data says: on which, and how many records of each split it uses.
 
+    With 0 records for training, a task is only tested.
+
     `known` names labels that the model is told, as features of the segments, such as the language. `hidden_keys` names
     what is never declared on the input, because it gives the answer away, such as the `concept` that a word means.
     """
@@ -205,10 +209,11 @@ class OnData:
     test_records: Count = "all"
 
     def __post_init__(self) -> None:
-        """Refuse to use nothing."""
+        """Refuse to test nothing."""
         for split, count in self.records().items():
-            if count != "all" and count < 1:
-                msg = f"{split}_records has to be at least 1, got {count}"
+            least = 0 if split == "train" else 1
+            if count != "all" and count < least:
+                msg = f"{split}_records has to be at least {least}, got {count}"
                 raise ValueError(msg)
 
     def records(self) -> Mapping[Split, Count]:
@@ -519,25 +524,39 @@ def read_experiment(path: Path) -> Experiment:
 def _experiment(own: dict[str, object], folder: Path) -> Experiment:
     about: dict[str, object] = {name: own.pop(name) for name in ("name", "description") if name in own}
     override = _table(own.pop("override", {}), "override")
+    versions = {
+        name: dict(_leaves(_table(version, f"versions.{name}")))
+        for name, version in _table(own.pop("versions", {}), "versions").items()
+    }
     sweep = dict(_leaves(_table(own.pop("sweep", {}), "sweep")))
     for name, values in sweep.items():
         if not isinstance(values, list) or not values or any(values.count(value) > 1 for value in values):
             msg = f"sweep.{name} needs a list of different values, got {values!r}"
             raise ValueError(msg)
-        # A part that is the name of a file can have settings that are swept
-        fixed = [
-            given for given, value in _leaves(own) if not (isinstance(value, str) and name.startswith(f"{given}."))
-        ]
-        if any(_overlap(name, given) for given in (*fixed, *dict(_leaves(override)))):
-            msg = f"'{name}' is swept, so nothing else in this file can give it"
-            raise ValueError(msg)
-    chosen = [
-        dict(zip(sweep, values, strict=True))
-        for values in itertools.product(*(_list(values) for values in sweep.values()))
-    ]
-    labels = [[_label(value) for value in choice.values()] for choice in chosen]
-    experiment = parse(Experiment, {**about, "swept": list(sweep), "labels": labels, "runs": []})
+    given = {**dict(_leaves(override)), **dict(_leaves(own))}
+    for name in sweep:
+        _refuse_double(name, given, "is swept")
+        for version in versions.values():
+            _refuse_double(name, version, "is swept")
+    for version in versions.values():
+        for name in version:
+            _refuse_double(name, given, "differs per version")
+    each = list(itertools.product(versions or [""], *(_list(values) for values in sweep.values())))
+    chosen = [versions.get(str(version), {}) | dict(zip(sweep, values, strict=True)) for version, *values in each]
+    labels = [[*([version] if versions else []), *map(_label, values)] for version, *values in each]
+    swept = [*(["version"] if versions else []), *sweep]
+    experiment = parse(Experiment, {**about, "swept": swept, "labels": labels, "runs": []})
     return replace(experiment, runs=tuple(_run(own, override, choice, folder) for choice in chosen))
+
+
+def _refuse_double(name: str, given: Table, why: str) -> None:
+    """Refuse a setting that is given in two ways. A part that is the name of a file can have settings that differ."""
+    if any(
+        _overlap(name, other) and not (isinstance(value, str) and name.startswith(f"{other}."))
+        for other, value in given.items()
+    ):
+        msg = f"'{name}' {why}, so nothing else in this file can give it"
+        raise ValueError(msg)
 
 
 def _run(own: Table, override: Table, choice: Table, folder: Path) -> RunSettings:

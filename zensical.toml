@@ -19,6 +19,7 @@ nav = [
   { "Let it write" = "producing.md" },
   { "Several tasks at once" = "several-tasks.md" },
   { "Experiments" = "experiments.md" },
+  { "Add something new" = "adapting.md" },
 ]
 
 [project.theme]

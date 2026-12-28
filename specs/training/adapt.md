@@ -1,6 +1,6 @@
 ---
 id: ADAPT
-built: no
+built: yes
 code: src/caspr/training/adapt.py
 thesis: 3.5.4 Adding Something New
 needed for: C
@@ -17,7 +17,7 @@ Takes a trained model and adds a label, a language or a task to it, in steps tha
 
 **Placing (step 2)**
 - **ADAPT-2** A new value is placed by the average of the projections of its examples. The value half of its vector, with all of its features, is then exactly that average. The key half belongs to all values of the key, so it stays as it is.
-- **ADAPT-3** Placing trains nothing. It adds one row for every new answer in the examples, and leaves every weight that was there as it was, also the row for what is unknown.
+- **ADAPT-3** Placing trains nothing. It adds one row for every new answer in the examples, and one for what is unknown under its key if the key is new too. It leaves every weight that was there as it was, also the row for what is unknown.
 - **ADAPT-4** An average close to -1 or 1 is cut off at 0.998, where the range of a new embedding ends too.
 - **ADAPT-5** Placing without an example of something new is an error.
 

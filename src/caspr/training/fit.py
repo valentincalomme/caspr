@@ -141,6 +141,7 @@ class Training:
     rules: Sequence[StopRule]
     settings: FitSettings
     in_round: InRound | None = None  # other examples in every round, at the same positions. None: always the same
+    known: int | None = None  # how many symbols are not new, for `FitSettings.symbols`. None: all that are there now
 
     def __post_init__(self) -> None:
         """Move the model to the graphics card if there is one, and start from nothing."""
@@ -159,7 +160,8 @@ class Training:
         self._started = time.monotonic()
         self._hours_before = 0.0  # in earlier parts of the same run
         self._find_known()
-        self._before = [table.weight.detach().clone() for table in self._tables()]  # to put back what may not change
+        # To put back what may not change
+        self._before = [table.weight[: self.known].detach().clone() for table in self._tables()]
         self._example: Callable[[int], Example] = self.examples.__getitem__  # in this round
         self._met: set[int] = set()  # the examples whose symbols are all in the vocabulary
         self._suspects: Sequence[int] = ()  # the examples that gave loss at the last check, to be checked first

@@ -34,11 +34,14 @@ class CasprModel(nn.Module):
     @override
     def forward(self, batch: Batch) -> Tensor:
         """Return distances of shape (requests, candidates), with infinity where a candidate was not asked for."""
-        inputs, tasks = (self.connector(self.merge(tokens)) for tokens in (batch.inputs, batch.tasks))
-        encoded = self.encoder(inputs, batch.input_places)
-        projections = self.projector(self.reader(tasks, batch.task_places, encoded, batch.input_places))
-        candidates = self.merge(batch.candidates)[0]
-        asked = projections[batch.rows, batch.columns]
+        asked, candidates = self.project(batch), self.merge(batch.candidates)[0]
         # Per number, so that the same epsilon means the same for a small and a large model
         distances: Tensor = torch.cdist(asked, candidates) / candidates.shape[-1] ** 0.5
         return distances.masked_fill(~batch.allowed, torch.inf)
+
+    def project(self, batch: Batch) -> Tensor:
+        """Return one projection per request, of shape (requests, size of the features)."""
+        inputs, tasks = (self.connector(self.merge(tokens)) for tokens in (batch.inputs, batch.tasks))
+        encoded = self.encoder(inputs, batch.input_places)
+        projections = self.projector(self.reader(tasks, batch.task_places, encoded, batch.input_places))
+        return projections[batch.rows, batch.columns]

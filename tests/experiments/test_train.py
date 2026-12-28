@@ -425,8 +425,30 @@ def test_a_task_can_use_fewer_records(dataset: Dataset, tiny: RunSettings) -> No
     assert all(example in made(train_records=5).splits["train"] for example in few.splits["train"])
     with pytest.raises(ValueError, match="'entailment' asks for 11 records in dev, and there are only 10"):
         made(dev_records=11)
-    with pytest.raises(ValueError, match="train_records has to be at least 1, got 0"):
-        made(train_records=0)
+    with pytest.raises(ValueError, match="train_records has to be at least 0, got -1"):
+        made(train_records=-1)
+    with pytest.raises(ValueError, match="test_records has to be at least 1, got 0"):
+        made(test_records=0)
+
+
+@pytest.mark.spec("CONFIG-27")
+@pytest.mark.parametrize("sampler", [None, UniformSettings(kind="uniform", steps=2, watched=2, watch_from=1)])
+def test_a_task_can_be_there_to_be_tested_only(dataset: Dataset, tiny: RunSettings, sampler: Mix | None) -> None:
+    """It is measured like the others. A run without anything to train on has no rounds."""
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+    only = replace(tiny.tasks, sampler=sampler or tiny.tasks.sampler, named={"old": replace(task, train_records=0)})
+    trained, tasks = run(dataset, replace(tiny, tasks=replace(only, named={**only.named, "new": task})))
+    assert (len(tasks["old"].splits["train"]), len(tasks["old"].splits["test"])) == (0, 10)
+    assert not tasks["old"].references  # they learn from training examples too
+    assert trained.outcome.progress.steps > 0
+    assert 0 <= trained.score(tasks["old"], "test") <= 100
+    looks: list[Mapping[str, float]] = []
+    nothing = replace(tiny, tasks=only, training=replace(tiny.training, rounds=0))
+    outcome = train({"old": tasks["old"]}, nothing, look=lambda _, scores: looks.append(scores)).outcome
+    assert (outcome.progress.steps, looks) == (0, [])
+    with pytest.raises(ValueError, match="so the number of rounds has to be 0"):
+        run(dataset, replace(tiny, tasks=only))
 
 
 def test_a_task_without_examples_is_an_error(dataset: Dataset, tiny: RunSettings) -> None:

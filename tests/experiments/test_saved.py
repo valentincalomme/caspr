@@ -1,5 +1,6 @@
 """Tests of saving and loading a trained model."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
@@ -8,7 +9,8 @@ import pytest
 import torch
 from torch import Tensor
 
-from caspr.core.vocabulary import Vocabulary
+from caspr.core.requests import Example
+from caspr.core.vocabulary import Vocabulary, unknown_symbol, value_symbol
 from caspr.data.features import Declare
 from caspr.data.records import Dataset
 from caspr.data.rounds import RoundsByLength
@@ -120,15 +122,20 @@ def changed(before: dict[str, Tensor], after: dict[str, Tensor]) -> set[str]:
     }
 
 
-def train_with_words(settings: RunSettings, dataset: Dataset, *, rounds: int = 2) -> Trained:
-    """Add a task with languages and letters that the checkpoint doesn't know."""
+def with_words(settings: RunSettings) -> RunSettings:
+    """Add a task with languages, letters and answers that the checkpoint doesn't know."""
     words = FewWordSettings(kind="few words", metric="accuracy", relation="translation")
-    named = {**settings.tasks.named, "translation": words}
-    settings = replace(
-        settings,
-        tasks=replace(settings.tasks, named=named),
-        training=replace(settings.training, rounds=rounds),
-    )
+    return replace(settings, tasks=replace(settings.tasks, named={**settings.tasks.named, "translation": words}))
+
+
+def prepare_words(settings: RunSettings, dataset: Dataset) -> Sequence[Example]:
+    """Give what that task trains on."""
+    return prepare(with_words(settings), read=lambda *_: dataset)["translation"].splits["train"]
+
+
+def train_with_words(settings: RunSettings, dataset: Dataset, *, rounds: int = 2) -> Trained:
+    """Train with that task as well."""
+    settings = replace(with_words(settings), training=replace(settings.training, rounds=rounds))
     return train(prepare(settings, read=lambda *_: dataset), settings, look=lambda *_: None)
 
 
@@ -244,14 +251,15 @@ def test_what_is_frozen_stays_the_same(  # noqa: PLR0913, PLR0917, one fixture e
     assert (len(trained.predictor.vocabulary) > old) == (features != "all")
 
 
-@pytest.mark.spec("CONFIG-16")
+@pytest.mark.spec("CONFIG-16", "ADAPT-6")
+@pytest.mark.parametrize("new_answers", ["declared", "averaged"])
 def test_only_new_symbols_learn_when_the_known_ones_are_frozen(
-    checkpoint: str, tiny: RunSettings, dataset: Dataset
+    new_answers: Literal["declared", "averaged"], checkpoint: str, tiny: RunSettings, dataset: Dataset
 ) -> None:
-    """The second round still changes their rows, although nothing else in the model can learn."""
+    """The second round still changes their rows, also of those that were placed, and nothing else can learn."""
     settings = replace(
         tiny,
-        features=SavedFeatureSettings(checkpoint=checkpoint, frozen="known"),
+        features=SavedFeatureSettings(checkpoint=checkpoint, frozen="known", new_answers=new_answers),
         model=SavedModelSettings(checkpoint=checkpoint, frozen=("connector", "encoder", "reader", "projector")),
     )
     one, two = (train_with_words(settings, dataset, rounds=rounds).predictor for rounds in (1, 2))
@@ -261,4 +269,26 @@ def test_only_new_symbols_learn_when_the_known_ones_are_frozen(
     averages = set(two.vocabulary.unknown_rows().values())
     assert differ
     assert all(row >= len(VOCABULARY) or row in averages for row in differ)
-    assert any(row >= len(VOCABULARY) and row not in averages for row in differ)
+    answers = [example.answers()[0] for example in prepare_words(settings, dataset)]
+    assert {two.vocabulary.value(answer) for answer in answers} <= set(differ)
+
+
+@pytest.mark.spec("CONFIG-28")
+def test_a_new_answer_starts_where_its_examples_are(checkpoint: str, tiny: RunSettings, dataset: Dataset) -> None:
+    """Without any training, the loaded model has one row more for each, and all else as it was."""
+    settings = replace(
+        tiny,
+        features=SavedFeatureSettings(checkpoint=checkpoint, new_answers="averaged"),
+        model=SavedModelSettings(checkpoint=checkpoint),
+    )
+    before, placed = load_model(Path(checkpoint)), train_with_words(settings, dataset, rounds=0).predictor
+    examples = prepare_words(settings, dataset)
+    new = {example.answers()[0] for example in examples}
+    keys = {unknown_symbol(answer.key) for answer in new}
+    assert set(placed.vocabulary) - set(before.vocabulary) == {value_symbol(answer) for answer in new} | keys
+    assert not changed(weights_of(before), weights_of(placed))
+    for answer in new:
+        asked = [example.requests()[0] for example in examples if example.answers()[0] == answer]
+        half = placed.embedder(answer).shape[0] // 2
+        average = before.project_all(asked).mean(dim=0)
+        torch.testing.assert_close(placed.embedder(answer)[half:], average[half:], atol=1e-4, rtol=0)

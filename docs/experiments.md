@@ -84,7 +84,8 @@ Train on the existing tasks, then add a held-out language or task. Measure the n
 | 4 | Train tokens and model | All |
 | 5 | Retrain everything from scratch | All |
 
-- **Step 2 starts from projections (Valentin, 26 December).** Texts in the new language pass through the model, and the average of their projections becomes the start of its embedding. What has to be solved for that is in `docs/implementation.md`, 8.13.
+- **Step 2 starts from projections (Valentin, 26 December).** Texts in the new language pass through the model, and the average of their projections becomes the start of its embedding. It sets half of the vector, because the other half belongs to all languages together. How is in `docs/implementation.md`, 8.13.
+- **Built (28 December):** all five steps, as versions in one settings file. Every version tests every task. An example is in `tutorial/adapting.md`. What is added or held out, how many examples it gets and the baselines are not chosen yet, so there is no file for this experiment in `experiments/`.
 - **An extra condition that this allows:** a new model on features that were already learned. It shows how much of what was learned is in the features, and how much in the model.
 
 - Examples per new class: 0, 10, 100, 1,000. Step 2 onwards needs at least one.

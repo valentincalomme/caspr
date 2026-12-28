@@ -1,0 +1,24 @@
+name = "kinds"
+description = "A first model, which knows food and animals."
+seed = 0
+features = "none"
+model = "tiny"
+training = "short"
+
+[override]
+training.rounds = 60
+training.learning_rate = 3e-3
+
+[tasks.sampler]
+kind = "everything"
+
+[tasks.data.sentences]
+source = "food and animals"
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0, stratified_by = "kind" }
+
+[tasks.named.kind]
+kind = "label"
+data = "sentences"
+concept = "kind"
+metric = "accuracy"

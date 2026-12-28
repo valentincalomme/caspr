@@ -60,12 +60,16 @@ class GatedMerge(nn.Module):
 
     @override
     def forward(self, tokens: TokenIds) -> Tensor:
+        return torch.tanh(self.average(tokens))[tokens.where]
+
+    def average(self, tokens: TokenIds) -> Tensor:
+        """Return what comes before the tanh, for every token in the table."""
         features = tokens.features
         identity, owners = identities(self.embedding, tokens), features.group_owners
         keys = self.embedding(tokens.keys)
         own_gates = self.gates(keys, self.itself.expand_as(keys), keys)
         gates = self.gates(keys[owners], self.embedding(features.group_roles), self.embedding(features.group_keys))
-        return _average(identity, features, own_gates, gates)[tokens.where]
+        return _average(identity, features, own_gates, gates)
 
 
 class UngroupedMerge(nn.Module):
@@ -84,6 +88,10 @@ class UngroupedMerge(nn.Module):
 
     @override
     def forward(self, tokens: TokenIds) -> Tensor:
+        return torch.tanh(self.average(tokens))[tokens.where]
+
+    def average(self, tokens: TokenIds) -> Tensor:
+        """Return what comes before the tanh, for every token in the table."""
         features = tokens.features
         owners, groups = features.group_owners.unique(return_inverse=True)
         together = replace(features, groups=groups[features.groups], group_owners=owners)
@@ -92,7 +100,7 @@ class UngroupedMerge(nn.Module):
             self.gates(some, kind.expand_as(some), kind.expand_as(some))
             for some, kind in ((keys, self.itself), (keys[owners], self.features))
         )
-        return _average(identities(self.embedding, tokens), together, own_gates, gates)[tokens.where]
+        return _average(identities(self.embedding, tokens), together, own_gates, gates)
 
 
 class AddedMerge(nn.Module):
@@ -133,7 +141,7 @@ def _average(identity: Tensor, features: FeatureIds, own_gates: Tensor, gates: T
         # The average, written as moves away from the identity: a token without features stays exactly where it is
         moves = shares * (_averages(vectors, features) - identity[owners])
         vectors = identity.index_add(0, owners, moves)
-    return torch.tanh(vectors)
+    return vectors
 
 
 def _averages(vectors: Tensor, features: FeatureIds) -> Tensor:

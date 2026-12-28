@@ -254,3 +254,5 @@ assert table.startswith("animals, 6 of 6 runs")
 ```
 
 The table has one line for every combination, with the average score, the score of every seed, and two references that need no neural network. With pairs this few, the scores mean nothing.
+
+Next: [add something new to a trained model](adapting.md).

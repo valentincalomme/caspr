@@ -158,6 +158,36 @@ seed = [0, 1]
     assert runs == [(files, epsilon, seed) for files in (0, 2) for epsilon in (0.0, 0.2) for seed in (0, 1)]
 
 
+@pytest.mark.spec("CONFIG-26")
+def test_settings_can_change_together(folder: Path) -> None:
+    """Every version is combined with every seed. What a version doesn't give comes from the files."""
+    text = """
+tasks = "sick"
+training = "until_learned"
+
+[versions.first]
+features = "none"
+model = "small"
+training.rounds = 0
+
+[versions.second]
+features = { checkpoint = "old.pt", new_answers = "averaged" }
+model.checkpoint = "old.pt"
+
+[sweep]
+seed = [0, 1]
+"""
+    experiment = read(folder, text)
+    assert experiment.swept == ("version", "seed")
+    assert experiment.labels == (("first", "0"), ("first", "1"), ("second", "0"), ("second", "1"))
+    first, _, second, _ = experiment.runs
+    assert isinstance(first.model, ModelSettings)
+    assert second.features == SavedFeatureSettings(checkpoint="old.pt", new_answers="averaged")
+    assert second.model == SavedModelSettings(checkpoint="old.pt")
+    assert (first.training.rounds, second.training.rounds > 0) == (0, True)
+    assert first.tasks == second.tasks
+
+
 def test_a_swept_list_fits_in_one_cell(folder: Path) -> None:
     """Also an empty one."""
     words = '{ kind = "real words", metric = "accuracy", relation = "is a", nouns = 9, meaning = "only", at_most = 1'
@@ -202,6 +232,16 @@ def test_an_extra_task_is_one_table(folder: Path) -> None:
             r"'model\.encoder' is swept, so nothing else",
         ),
         ("sweep.seed.x = [1]", "seed"),
+        ("versions.a.seed = 1\nsweep.seed = [1]", "'seed' is swept, so nothing else in this file can give it"),
+        ("seed = 0\nversions.a.seed = 1", "'seed' differs per version, so nothing else in this file can give it"),
+        ("seed = 0\nversions.a.model = 'small'", "'model' differs per version, so nothing else"),
+        (
+            "seed = 0\nversions.a.model.size = 8\noverride.model.size = 4",
+            r"'model\.size' differs per version, so nothing else",
+        ),
+        ("seed = 0\nversions.a = 3", r"versions\.a: should be a table, got 3"),
+        ("seed = 0\nversions = 3", "versions: should be a table, got 3"),
+        ("seed = 0\nversions.a.model.sise = 3", r"model\.sise: Unexpected keyword argument"),
         ("seed = [", r"test\.toml can't be read"),
     ],
 )
@@ -229,6 +269,7 @@ def test_a_file_that_does_not_exist_is_an_error(folder: Path) -> None:
         ('checkpoint = "a.pt"', 'checkpoint = "b.pt"', "needs the features from the same checkpoint"),
         (None, 'checkpoint = "b.pt"', "needs the features from the same checkpoint"),
         ("size = 3", None, r"features\.levels: Field required"),
+        ('checkpoint = "a.pt"\nnew_answers = "x"', None, r"new_answers: Input should be 'declared' or 'averaged'"),
     ],
 )
 def test_what_a_checkpoint_decides_can_not_be_given(

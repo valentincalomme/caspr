@@ -47,6 +47,7 @@ from caspr.experiments.build import (
 from caspr.experiments.saved import Start, features_of, start_model
 from caspr.experiments.settings import (
     DataSettings,
+    EverythingSettings,
     FewWordSettings,
     LabelSettings,
     MetricName,
@@ -59,6 +60,7 @@ from caspr.experiments.settings import (
 )
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
+from caspr.training.adapt import place_by_average
 from caspr.training.fit import FitSettings, Outcome, Symbols, Training
 
 DATA = Path("data")
@@ -230,14 +232,14 @@ def _on_data(  # noqa: PLR0913, only called by the function above
         split: chain.examples(records, seed=seeds[split]) for split, records in used.items()
     }
     for split in ("train", "test"):
-        if not splits[split]:
+        if not splits[split] and task.records()[split]:
             msg = f"the task '{name}' has no examples in {split}"
             raise ValueError(msg)
     made = _task_data(splits, task.metric, data.report(), declare)
     renewed = chain.renewed(used["train"], seed=seeds["train"])
     if renewed is not None:
         made = replace(made, in_round=lambda number: _declared(renewed.in_round(number), declare))
-    if isinstance(task, LabelSettings) and "word overlap" in task.references:
+    if isinstance(task, LabelSettings) and "word overlap" in task.references and used["train"]:
         known, test = ([_two_texts(record) for record in used[split]] for split in ("train", "test"))
         overlap = WordOverlap.learn(known, _answers(splits["train"]), negations=_negations(described.language))
         score = accuracy(overlap.answer(test), _answers(splits["test"]))
@@ -309,16 +311,24 @@ def train(
     `look` gets the number of the round, and per task the scores on the first 1,000 training examples and on
     development.
     """
-    training = settings.training
-    examples = {name: task.splits.get("train", ()) for name, task in tasks.items()}
+    training, features = settings.training, settings.features
+    # A task can be there only to be tested
+    examples = {name: own for name, task in tasks.items() if (own := task.splits.get("train", ()))}
+    if training.rounds and not examples:
+        msg = "no task has examples to train on, so the number of rounds has to be 0"
+        raise ValueError(msg)
+    sampler = settings.tasks.sampler if examples else EverythingSettings(kind="everything")  # without tasks: nothing
     start = start_model(settings)
     predictor = start.predictor
+    known = len(predictor.vocabulary)
+    if isinstance(features, SavedFeatureSettings) and features.new_answers == "averaged":
+        place_by_average(predictor, [example for own in examples.values() for example in own])
 
     def on_round(number: int) -> None:
         if number % training.metrics.every == 0:
             scores: dict[str, float] = {}
             for name, task in tasks.items():
-                seen = {"training": examples[name][:1000], "development": task.splits.get("dev", ())}
+                seen = {"training": examples.get(name, ())[:1000], "development": task.splits.get("dev", ())}
                 scores |= {f"{name}/{kind}": _score(predictor, task, some) for kind, some in seen.items() if some}
             look(number, scores)
 
@@ -328,17 +338,16 @@ def train(
         in_round=_joined(tasks),
         vocabulary=predictor.vocabulary,
         objective=RankingHinge(epsilon=training.epsilon),
-        course=build_course(settings.tasks.sampler, examples, batch_size=training.batch_size, seed=settings.seed),
+        course=build_course(sampler, examples, batch_size=training.batch_size, seed=settings.seed),
         rules=build_rules(training.stop),
         settings=FitSettings(
             rounds=training.rounds,
             seed=settings.seed,
             learning_rate=training.learning_rate,
             weight_decay=training.weight_decay,
-            symbols=LEARNING[settings.features.frozen]
-            if isinstance(settings.features, SavedFeatureSettings)
-            else "all",
+            symbols=LEARNING[features.frozen] if isinstance(features, SavedFeatureSettings) else "all",
         ),
+        known=known,
     ).run(on_round=on_round, checkpoint=checkpoint, save_every=training.checkpoints.every)
     parameters = sum(parameter.numel() for parameter in predictor.model.parameters())
     return Trained(start=start, parameters=parameters, outcome=outcome)

@@ -200,11 +200,11 @@ tests/           same folders as src/caspr, and usage/ for the examples in tutor
 | `InputBuilder` | With a separator, and with separator and segments together | A |
 | `Merge` | R-GCN (issue 26) | A |
 | `Sampler` | One that repeats a recorded plan (`specs/data/replay.md`) | B |
-| `Adaptation` | Declare, average, tokens only, all, from scratch | C |
 | `Producer` | One at a time, all at once, in rounds | Generation |
 
-Three things are not classes:
+Four things are not classes:
 - **Plain values:** tasks, languages, amount of data, seed, number of levels, share of old data.
+- **The steps of experiment C:** declare, average, tokens only, all, from scratch. They differ in which model a run starts from and what is frozen, so they are versions in one settings file (`specs/training/adapt.md`).
 - **Data:** hints (D) and placeholders (E) are other tokens in the input or the task, so the code stays the same.
 - **Settled parts of the design,** such as start and end positions or half key and half value. The alternatives stay in `design_checks/`.
 
@@ -439,7 +439,7 @@ The first one was `experiments/projection.toml`, on SICK without features, with 
 
 ### 8.13 The configuration of a run (26 December 2026)
 
-Spec: `specs/experiments/configuration.md`. Built on 26 December. The warm start at the end is not.
+Spec: `specs/experiments/configuration.md`. Built on 26 December, and the warm start at the end on 28 December.
 
 **Settled by Valentin:**
 
@@ -583,9 +583,9 @@ frozen = ["encoder", "reader"]
 - **Every run has an ID,** a UUID of version 7, so that runs sort by time. Next to it, a fingerprint of settings, code and data says whether a run was already done.
 - **Every record is in training, development or test, by percentages.** Random, or stratified by a label. After that, each task can limit them to a number of records, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md` and 8.14.
 
-**A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
+**A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Built as `new_answers = "averaged"`, see `specs/training/adapt.md`. Two things to solve:
 
-- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, so the projection is limited. It is inaccurate close to those limits, and where the token itself has a small share.
+- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, so the projection is limited. **Solved exactly for half of the vector:** the merge is a weighted average, so each number of the target is a straight line in the same number of the embedding. The other half says which key it is, such as language, and is shared with all other languages. So it stays, and only the half of the value is placed. Projections beyond 0.998 are cut off there.
 - Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. On ten made-up pairs, with a tanh and eight seeds each, a projection ended up at 1.3 from its own target without a margin, and at 0.3 with a margin of 0.2, while targets were 0.5 apart. A margin is not an option (Valentin, 26 December), so a warm start has to work without one. **Open:** whether the average is a good enough start. Experiment C has to show it.
 
 The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.
