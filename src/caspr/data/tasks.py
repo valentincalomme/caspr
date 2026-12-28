@@ -5,12 +5,13 @@ Spec: specs/data/tasks.md
 
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Literal, Protocol
 
 from caspr.core.requests import END, Blank, Example, Input, NewText, PlacedToken, Rank, Ranked, Target
 from caspr.core.tokens import Token
+from caspr.data.placeholders import hide
 from caspr.data.records import At, Choice, Label, Record, Text
 from caspr.data.segments import InputBuilder, SegmentInput, Shown
 
@@ -72,6 +73,11 @@ class Task:
     def token(self) -> Token:
         """The token that is placed on the input. It says what the answer has to be like."""
         return Token(features={"expects": sorted(self.expects, key=str)}, task=self.concept)
+
+    @property
+    def given_away(self) -> frozenset[str]:
+        """The keys of everything that would reveal the answer."""
+        return self.given_away_by | {self.concept, self.space or self.concept}
 
     def options(self, spaces: Spaces) -> tuple[Token, ...]:
         """Return the candidates as tokens."""
@@ -172,7 +178,7 @@ class Annotator:
             msg = "an annotator needs at least one task"
             raise ValueError(msg)
         for task in self.tasks:
-            leaks = sorted({task.concept, *task.given_away_by} & set(self.known))
+            leaks = sorted(task.given_away & set(self.known))
             if leaks:
                 msg = f"the task '{task.concept}' would be given away by what is known: {', '.join(leaks)}"
                 raise ValueError(msg)
@@ -225,7 +231,11 @@ class Annotator:
         return NewText(input=text, task=task.token, candidates=(*task.options(spaces), END))
 
     def _shown(self, record: Record, hidden: Sequence[At]) -> list[Shown]:
-        """Tell what is known about each segment. A label about the whole record holds for all of them."""
+        """Tell what is known about each segment. A label about the whole record holds for all of them.
+
+        What a placeholder says is hidden if it reveals an answer.
+        """
+        secret = frozenset(key for task in self.tasks for key in task.given_away)
         shown = []
         for number, segment in enumerate(record.segments):
             known = [
@@ -237,7 +247,14 @@ class Annotator:
             places = frozenset(
                 place for at in hidden if at.segment == number for place in range(at.start or 0, at.end or 0)
             )
-            shown.append(Shown(token=Token(features=known, segment=segment.name), text=segment.text, hidden=places))
+            shown.append(
+                Shown(
+                    token=Token(features=known, segment=segment.name),
+                    text=segment.text,
+                    hidden=places,
+                    placeholders=tuple(replace(one, token=hide(one.token, secret)) for one in segment.placeholders),
+                )
+            )
         return shown
 
 
@@ -289,7 +306,8 @@ def make_examples(annotator: Annotator, records: Sequence[Record], *, spaces: Sp
 class RenewedExamples:
     """Other examples in every round, for an annotator that varies. An example is only made when it is needed.
 
-    The position of an example says which record it is about, in every round.
+    The position of an example says which record it is about, in every round. If nothing can be asked about a record in
+    some round, because the words are gone that the task is about, the example of the first round returns.
     """
 
     def __init__(self, annotator: Annotator, records: Sequence[Record], *, spaces: Spaces, seed: str) -> None:
@@ -298,8 +316,10 @@ class RenewedExamples:
         self._usable = annotator.usable(records)
         self._spaces = spaces
         self._seed = seed
-        first = self._about(seed)
-        self._places = [(number, place) for number in range(len(self._usable)) for place in range(len(first(number)))]
+        self._first = self._about(seed)
+        self._places = [
+            (number, place) for number in range(len(self._usable)) for place in range(len(self._first(number)))
+        ]
 
     def __len__(self) -> int:
         """Return how many examples there are, which is the same in every round."""
@@ -311,7 +331,8 @@ class RenewedExamples:
 
         def example(position: int) -> Example:
             record, place = self._places[position]
-            return about(record)[place]
+            made = about(record)
+            return made[place] if place < len(made) else self._first(record)[place]
 
         return example
 

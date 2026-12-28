@@ -14,11 +14,10 @@ from caspr.core.tokens import Token
 from caspr.data.features import DeclaredFeatures, FeatureSource
 from caspr.data.manifest import Files
 from caspr.data.records import LANGUAGES, SPACED, Language
-from caspr.data.segments import HIDDEN
+from caspr.data.segments import HIDDEN, SPAN
 from caspr.data.treebanks import sentences
 from caspr.data.wordnet import Wordnet, read_wordnet
 
-SPAN = Token(segment="word")
 WRITTEN = re.compile(SPACED)
 ANY_LETTER = "x"  # what a hidden character is read as, so that a hidden space looks like a hidden letter
 WITH_MEANING = frozenset({"NOUN", "PROPN", "VERB", "ADJ", "ADV"})  # the classes that WordNet has words of

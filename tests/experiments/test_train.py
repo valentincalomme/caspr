@@ -18,9 +18,10 @@ from caspr.data.helpsteer import CRITERIA
 from caspr.data.manifest import SourceFile
 from caspr.data.prepare import CHANGES
 from caspr.data.records import At, Choice, Dataset, Label, Segment, Text
+from caspr.data.segments import SPAN
 from caspr.data.splits import Split
 from caspr.data.wordnet import Wordnet
-from caspr.data.words import SPAN, Meanings
+from caspr.data.words import Meanings
 from caspr.experiments import build, speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
@@ -35,6 +36,7 @@ from caspr.experiments.settings import (
     Mix,
     ModelSettings,
     OneTask,
+    RedactSettings,
     RunSettings,
     SizeSettings,
     UniformSettings,
@@ -434,6 +436,61 @@ def test_a_task_can_use_fewer_records(dataset: Dataset, tiny: RunSettings) -> No
         made(train_records=-1)
     with pytest.raises(ValueError, match="test_records has to be at least 1, got 0"):
         made(test_records=0)
+
+
+@pytest.mark.spec("CONFIG-30", "PLACEHOLDERS-3", "PLACEHOLDERS-8")
+@pytest.mark.parametrize(
+    ("kind", "said"),
+    [
+        ("typed", [SPAN.has_property("animal:yes")]),
+        ("generic", [SPAN]),
+        ("removed", []),
+        ("replaced", []),
+    ],
+)
+def test_words_are_only_taken_out_of_training_texts(
+    dataset: Dataset, tiny: RunSettings, kind: Literal["typed", "generic", "removed", "replaced"], said: list[Token]
+) -> None:
+    """The model is developed and tested on the real texts. A task about the words themselves isn't told their type."""
+    entailment = tiny.tasks.named["entailment"]
+    assert isinstance(entailment, LabelSettings)
+    animal = replace(entailment, concept="animal", space="answer", asked_of="word", otherwise="no", references=())
+    redact = RedactSettings(kind=kind, concept="animal", share=1)
+    named = {
+        "real": entailment,
+        "redacted": replace(entailment, redact=redact),
+        "animal": replace(animal, redact=redact),
+        "only tested": replace(entailment, train_records=0, redact=redact),
+    }
+    trained, tasks = run(with_more_labels(dataset), replace(tiny, tasks=replace(tiny.tasks, named=named)))
+    real, redacted = tasks["real"], tasks["redacted"]
+    assert (real.splits["dev"], real.splits["test"]) == (redacted.splits["dev"], redacted.splits["test"])
+    assert len(real.splits["train"]) == len(redacted.splits["train"])
+    assert not set(real.splits["train"]) & set(redacted.splits["train"]) or kind == "replaced"
+    for name, expected in (("redacted", said), ("animal", [SPAN] if said else [])):
+        for example in tasks[name].splits["train"]:
+            assert [placed.token for placed in example.input.tokens if placed.token.key == SPAN.key][:-2] == expected
+    assert redacted.in_round is not None
+    assert real.in_round is None
+    assert not tasks["only tested"].splits["train"]
+    assert 0 <= trained.score(redacted, "test") <= 100
+
+
+@pytest.mark.spec("CONFIG-30")
+def test_words_without_labels_can_not_be_taken_out(dataset: Dataset, tiny: RunSettings) -> None:
+    """The data is asked for the labels, also if no task is about them."""
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+    named = {"entailment": replace(task, redact=RedactSettings(kind="typed", concept="animal", share=1))}
+    asked = []
+
+    def read(_: DataSettings, needs: frozenset[str]) -> Dataset:
+        asked.append(needs)
+        return dataset
+
+    with pytest.raises(ValueError, match="no words have the label 'animal'"):
+        prepare(replace(tiny, tasks=replace(tiny.tasks, named=named)), read=read)
+    assert asked == [frozenset({"entailment", "animal"})]
 
 
 @pytest.mark.spec("CONFIG-27")

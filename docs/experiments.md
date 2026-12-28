@@ -124,18 +124,20 @@ On the trained model from C, including its new language or task. No weights chan
 | Test | Compare | Watch for |
 |---|---|---|
 | E1. Templates | templates only, 1, 10 or 100 filled-in examples each, both | How many examples one template is worth |
-| E2. Combining knowledge | templates on/off by word lists on/off | Together more than the sum |
+| E2. Combining knowledge | templates on/off by word lists on/off. Proposal (28 December): word lists in two forms, learned as a task and declared as features | Together more than the sum |
 | E3. Redacted data | train on original, typed placeholder, generic marker or removed. Test on real text | Typed recovers most of the loss |
 | E4. Stretch: entity tagging trained on placeholders | generic marker, typed placeholder, typed placeholder plus word lists, realistic replacements | Anything clearly above zero, see below |
 
-- Always test on real text.
+- Always test on real text. The library does: only training texts are redacted (`specs/data/placeholders.md`).
+- **On MASSIVE** 68% of the training requests have a slot that can be taken out. With slots removed, 62 to 151 of 9,965 requests have no text left, in Dutch, English and Chinese, and are not used (counted 28 December). Nothing was trained on it yet.
+- **A first look on made-up words (8.25):** templates only carried over to real words that had the same features declared. Learning which words fit as a task was not enough.
 - Add levels of detail: marker only, type, type plus features (a large city in France). Pilán et al. (2022) recommend less specific descriptions over deletion, but nobody in our sources measured what they do for learning.
 - Give placeholders a realistic length, see design check 8.5.
 - Mix placeholders with real words in training. BERT had the same problem with `[MASK]`, which never appears later, and masked only 80% of the chosen words for that reason.
 - Word lists or word pairs teach which words belong to a type (names, cities, animals). Test on words that never appeared in a filled-in example.
 - For NLI: the template states the pattern, the word lists say what belongs to it.
 - If a placeholder's type is also the label to predict, hide the type. Otherwise the model copies.
-- **What others found.** An entity tagger trained on text with `[PERSON]`-style markers found nothing in real text, F1 of 0.00 (Sadani and Kumar, 2026). If CASPr does better in E4, that is a clear result. It is also hard, so keep it as a stretch. Realistic replacements are the strong baseline: 65.6 against 96.0 when trained on the original text in the same paper, and 61.5 against 89.5 in Berg et al. (2019). Both papers point to a lack of variety in the replacements. That is the gap word lists with features should close.
+- **What others found.** An entity tagger trained on text with `[PERSON]`-style markers found nothing in real text, F1 of 0.00 (Sadani and Kumar, 2026). **A tension:** for entity tagging, the type is the answer, so it is hidden, and a typed placeholder is then the same as a generic one. E4 can only compare them if typed means something else than the label, such as `concept:human`. If CASPr does better in E4, that is a clear result. It is also hard, so keep it as a stretch. Realistic replacements are the strong baseline: 65.6 against 96.0 when trained on the original text in the same paper, and 61.5 against 89.5 in Berg et al. (2019). Both papers point to a lack of variety in the replacements. That is the gap word lists with features should close.
 - When models are trained on original text and only tested on redacted text, typed and generic markers hardly differ (Saha et al., 2026). So train on redacted text, or E3 will show nothing.
 
 ## 3. Showcases

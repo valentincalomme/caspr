@@ -16,7 +16,7 @@ A task says what is asked, where, and what kind of answer it has. An annotator t
 - **TASKS-1** Every task makes no, one or many examples of a record, all of the same type. One model can learn all kinds of tasks at once.
 - **TASKS-2** Examples are only made from the records of one split.
 - **TASKS-3** The same records and seed give the same examples.
-- **TASKS-11** An annotator that varies gives other examples in every round of training, and always as many (Valentin, 26 December 2026). An example at one position is about the same record in every round. Development and test are made once, and are the same for every seed of the run.
+- **TASKS-11** An annotator that varies gives other examples in every round of training, and always as many (Valentin, 26 December 2026). An example at one position is about the same record in every round. If nothing can be asked about that record in some round, the example of the first round returns. Development and test are made once, and are the same for every seed of the run.
 - **TASKS-4** A task is asked of the whole input, of every segment, of every word, or only of the stretches that have a label. A place without a label is not asked about, unless the task says what the answer is there, such as `entity:none`.
 - **TASKS-12** Every kind of answer becomes comparisons: a choice, a ranked choice, a text and a rank. On the examples of `docs/inputs-and-tasks.md` there are as many as that document counts.
 - **TASKS-13** Tasks that are asked together share one input. A label with a rank and a choice for the same concept share their candidates.
@@ -39,6 +39,7 @@ A task says what is asked, where, and what kind of answer it has. An annotator t
 ## Not included
 - Making labels from the text itself: `specs/data/prepare.md`.
 - Which data a task gets: `specs/data/pipeline.md`.
+- Taking words out of training texts, and templates: `specs/data/placeholders.md`.
 - Writing a text with a trained model: `specs/model/producer.md`.
 
 ## Open questions

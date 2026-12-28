@@ -18,7 +18,7 @@ One form for what every source gives: a text, or several that belong together, w
 - **RECORDS-5** What was dropped is counted with its reason.
 - **RECORDS-6** A label is about the whole record, a segment, or a stretch of one. A place that isn't in the text is an error.
 - **RECORDS-7** Every seed of a run can train on other records (Valentin, 26 December 2026). Two parts have nothing in common if each has at most half of the records, and four if each has at most a quarter. Above that they overlap.
-- **RECORDS-8** The words of a text are stretches of letters and digits, and every punctuation mark by itself. In Hindi and Arabic, vowel signs belong to the word. In Chinese and Japanese, which have no spaces between words, every character counts as a word.
+- **RECORDS-8** The words of a text are stretches of letters and digits, and every punctuation mark by itself. In Hindi and Arabic, vowel signs belong to the word. In Chinese and Japanese, which have no spaces between words, every character counts as a word. A placeholder counts as one word, whatever its length.
 
 ## Not included
 - Turning records into examples: `specs/data/tasks.md`.

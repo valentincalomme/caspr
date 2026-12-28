@@ -13,8 +13,8 @@ from hypothesis import strategies as st
 from caspr.core.requests import Example, Input, PlacedToken, Ranked, Target
 from caspr.core.tokens import Token
 from caspr.data.features import Declare, shuffle_features
-from caspr.data.segments import SegmentInput, Shown
-from caspr.data.words import SPAN, WordSpans, bare_spans, concept_features, read_words, word_features
+from caspr.data.segments import SPAN, SegmentInput, Shown
+from caspr.data.words import WordSpans, bare_spans, concept_features, read_words, word_features
 from caspr.experiments import train
 from caspr.experiments.build import build_declare
 from caspr.experiments.settings import FeatureSettings, GatedSettings

@@ -26,11 +26,33 @@ WORD = re.compile(rf"[{UNSPACED}]|{SPACED}|[^\w\s]")
 
 
 @dataclass(frozen=True, kw_only=True)
+class Placeholder:
+    """A stretch of a text that has no characters. The token says what stands there, such as an animal."""
+
+    token: Token
+    start: int
+    end: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class Segment:
-    """A text, and what it is, such as "premise". The number of a segment says which one, and not which comes first."""
+    """A text, and what it is, such as "premise". The number of a segment says which one, and not which comes first.
+
+    Where a placeholder is, the text has spaces, so that everything has its position.
+    """
 
     name: str
     text: str
+    placeholders: tuple[Placeholder, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a placeholder that isn't in the text, or that is where something else is."""
+        free = 0
+        for one in self.placeholders:
+            if not free <= one.start < one.end <= len(self.text) or self.text[one.start : one.end].strip():
+                msg = f"there is no room in '{self.text}' for a placeholder from {one.start} to {one.end}"
+                raise ValueError(msg)
+            free = one.end
 
 
 @dataclass(frozen=True)
@@ -140,11 +162,16 @@ class Record:
         return tuple(label for label in self.labels if label.concept == concept)
 
     def words(self) -> list[At]:
-        """Return the place of every word. Punctuation counts as a word, and so does every character of Chinese."""
+        """Return the place of every word. Punctuation counts as one, and so do placeholders and Chinese characters."""
         return [
-            At(number, *found.span())
+            At(number, *place)
             for number, segment in enumerate(self.segments)
-            for found in WORD.finditer(segment.text)
+            for place in sorted(
+                [
+                    *(found.span() for found in WORD.finditer(segment.text)),
+                    *((one.start, one.end) for one in segment.placeholders),
+                ]
+            )
         ]
 
 

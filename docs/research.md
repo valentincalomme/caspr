@@ -297,6 +297,7 @@ Paper: 3.3.3.
 
 - A placeholder is an ordinary span with no text. Its features carry the meaning. It is not a special token to learn.
 - **The condition:** a template teaches the pattern, and only helps if word pairs or a word category task teach which words fit it. Expected: the two together do more than the sum of each.
+- **Revisit (28 December):** on made-up words, learning which words fit as a task was not enough. A model that knew the kind of a word still didn't treat it like the placeholder. If the kind was declared as a feature of the word, templates alone were enough for words that it had never seen (8.25). That supports the claim about explicit knowledge, and weakens this condition as it is written.
 - Say "learns from redacted data", not "guarantees privacy". The remaining context, or the features themselves, can still identify someone.
 - The step from template to real text has to be tested, because placeholders contain no characters.
 

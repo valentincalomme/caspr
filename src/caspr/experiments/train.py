@@ -41,6 +41,7 @@ from caspr.experiments.build import (
     build_annotator,
     build_course,
     build_declare,
+    build_redaction,
     build_rules,
     build_word_pairs,
 )
@@ -191,7 +192,8 @@ def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
     needs: dict[str, frozenset[str]] = {}
     for task in named.values():
         if isinstance(task, OnData):
-            needs[task.data] = needs.get(task.data, frozenset()) | build_annotator(task).needs
+            taken_out = {task.redact.concept} if isinstance(task, LabelSettings) and task.redact else set[str]()
+            needs[task.data] = needs.get(task.data, frozenset()) | build_annotator(task).needs | taken_out
     # Every source is read once, whatever the number of tasks
     data = {name: read(described[name], own) for name, own in needs.items()}
     tasks = {}
@@ -228,15 +230,19 @@ def _on_data(  # noqa: PLR0913, only called by the function above
         part = seed if split == "train" else 0
         used[split] = records if count == "all" else take(records, count, plan=plan, part=part)
     seeds = {split: f"{seed if split == 'train' else plan.seed}, {name}, {split}" for split in used}
+    training = chain
+    if isinstance(task, LabelSettings) and task.redact is not None and used["train"]:  # and never what is scored
+        training = replace(chain, annotator=build_redaction(task.redact, annotator, used["train"]))
     splits: dict[str, list[Example]] = {
-        split: chain.examples(records, seed=seeds[split]) for split, records in used.items()
+        split: (training if split == "train" else chain).examples(records, seed=seeds[split])
+        for split, records in used.items()
     }
     for split in ("train", "test"):
         if not splits[split] and task.records()[split]:
             msg = f"the task '{name}' has no examples in {split}"
             raise ValueError(msg)
     made = _task_data(splits, task.metric, data.report(), declare)
-    renewed = chain.renewed(used["train"], seed=seeds["train"])
+    renewed = training.renewed(used["train"], seed=seeds["train"])
     if renewed is not None:
         made = replace(made, in_round=lambda number: _declared(renewed.in_round(number), declare))
     if isinstance(task, LabelSettings) and "word overlap" in task.references and used["train"]:

@@ -16,8 +16,9 @@ from caspr.data.few_words import few_words, split_of
 from caspr.data.lexicon import Translate, by_concept, by_word, choose_words, most_common, only
 from caspr.data.manifest import Files
 from caspr.data.mix import MixedTasks
+from caspr.data.placeholders import Generic, Put, Removed, Replaced, Substitute, Typed, Words, stretches
 from caspr.data.prepare import CHANGES, ChangeText, HideCharacters, HideWord, RemoveSpaces, ShuffleSegments
-from caspr.data.records import Choice, Text
+from caspr.data.records import Choice, Record, Text
 from caspr.data.rounds import RoundsByLength
 from caspr.data.samplers import (
     AdaptiveSampler,
@@ -61,6 +62,7 @@ from caspr.experiments.settings import (
     OrderSettings,
     RankSettings,
     RealWordSettings,
+    RedactSettings,
     SizeSettings,
     TaskOnData,
     TextSettings,
@@ -112,6 +114,22 @@ def build_annotator(settings: TaskOnData) -> Annotator:
         case _:
             task, prepare = _self_supervised(settings)
             return Annotator(tasks=(task,), known=known, prepare=prepare)
+
+
+def build_redaction(settings: RedactSettings, annotator: Annotator, records: Sequence[Record]) -> Annotator:
+    """Build the same annotator, for training only: it takes words out first. The records give words and lengths."""
+    words = Words.labeled(records, settings.concept)
+    put: Put
+    match settings.kind:
+        case "typed":
+            put = Typed(words=words, hidden=frozenset(key for task in annotator.tasks for key in task.given_away))
+        case "generic":
+            put = Generic(words=words)
+        case "removed":
+            put = Removed()
+        case "replaced":  # pragma: no branch, there is no other kind
+            put = Replaced(words=words)
+    return replace(annotator, prepare=Substitute(find=stretches(settings.concept), put=put, share=settings.share))
 
 
 def build_producer(settings: OneProducer) -> Producer:

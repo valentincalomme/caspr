@@ -15,7 +15,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 **The parts**
 - **CONFIG-1** A run is its features, its model, its tasks, its training and a seed. Every setting belongs to exactly one of them.
 - **CONFIG-2** Every part can be written to TOML and read back, and is then equal to what it was.
-- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `longest`, `frozen`, `new_answers`, `words`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of records, `known`, `hidden_keys`, `segments`, `references` and what is explained at `Task` in `src/caspr/data/tasks.py`.
+- **CONFIG-3** A missing, unknown or wrong setting is an error that names its place. Only what marks an exception may be left out: `longest`, `frozen`, `new_answers`, `words`, for a file with features `path` and `shuffled`, for a split `stratified_by`, and for a task the numbers of records, `known`, `hidden_keys`, `segments`, `references`, `redact` and what is explained at `Task` in `src/caspr/data/tasks.py`.
 - **CONFIG-4** What describes a part has no torch in it. One place turns it into the part itself.
 
 **Files, overrides and sweeps**
@@ -33,6 +33,7 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 
 **Versions of a part**
 - **CONFIG-29** A task that writes a text says with `producer` in which of the three ways that is done.
+- **CONFIG-30** A task about a label can `redact` its training texts: which words, by their label, what takes their place, and which `share` of them (`specs/data/placeholders.md`).
 - **CONFIG-25** `kind` chooses the version of the merge and of the reader. A model with any of them can be trained, saved and loaded.
 
 **Features**

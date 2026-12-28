@@ -23,6 +23,9 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 - **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. An experiment asks for them with `[features.files]`.
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
 - **Words in a text** can get a token of their own, with their meaning in WordNet if that is certain (`specs/data/words.md`). An experiment asks for them with `words = "certain"` in its features. English and Dutch.
+- **Placeholders and templates** (`specs/data/placeholders.md`). A task about a label can take words out of its training texts with `redact`: a typed or generic placeholder, nothing, or another word with the same label. Templates are read from text and filled in by code. Which templates and word lists experiment E uses is issue 39.
+- **Writing a text** one character at a time, all at once or in rounds (`specs/model/producer.md`). A task that writes names its way with `producer`.
+- **Adding something new to a trained model** (`specs/training/adapt.md`).
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
 There is no margin (Valentin, 26 December), only an `epsilon` of 0.001 that says when two distances count as separated (27 December). Specs: `specs/objective/hinge.md`.
@@ -430,7 +433,8 @@ The first one was `experiments/projection.toml`, on SICK without features, with 
 | `amount` | Whether features matter less with more data | Delete after experiment A, which asks this on real data |
 | `negation`, `spectrum`, `combine` | Minus signs, a scale, and two expectations at once | Keep until experiment D has its protocol (issues 32 and 33) |
 | `dropout` | Leaving out features during training | Keep. It is future work, and the script is its only evidence |
-| `placeholders` | How long a placeholder should be | See `specs/data/placeholders.md` |
+| `placeholders` | How long a placeholder should be | Keep. The lengths are settled and built, and the script is the evidence in Appendix A.5 |
+| `templates` | Whether templates carry over to real words | Keep until experiment E asks it on real data (issue 39) |
 | `generate` | The three ways to produce characters, with a model of its own | Delete. `produce` does the same with the library (8.21), and the choice is made on real data |
 | `produce` | The three ways, with the library | Keep until issue 37 compares them on real data |
 | `kinds_of_tasks`, `segments` | Many tasks, and telling segments apart | Keep. They use the library already |

@@ -1,6 +1,6 @@
 ---
 id: PLACEHOLDERS
-built: no
+built: yes
 code: src/caspr/data/placeholders.py
 thesis: 3.3.3 Placeholders
 needed for: E
@@ -19,9 +19,9 @@ A placeholder is a span without characters: "a [means concept:animal] runs" has 
 
 **Taking words out of a text**
 - **PLACEHOLDERS-4** Stretches with a label, such as the slots of a request, are replaced in one of four ways: by a `typed` placeholder that says what the label is, by a `generic` one that says nothing, by nothing (`removed`), or by other words with the same label (`replaced`).
-- **PLACEHOLDERS-5** Labels move along with the text. A label is dropped if its words are gone, or if it began or ended inside something that was replaced.
+- **PLACEHOLDERS-5** Labels move along with the text. A label is dropped if its words are gone, or if it began or ended inside something that was replaced. Of two stretches that overlap, the first and longest is replaced.
 - **PLACEHOLDERS-6** Within a record, the same words with the same label get the same replacement, with the same length. So the second "mary" is still the first one.
-- **PLACEHOLDERS-7** Every stretch is replaced with a chance of `share`, and otherwise stays as it was. In every round of training, others are replaced.
+- **PLACEHOLDERS-7** Every word is replaced with a chance of `share`, everywhere in the record, and otherwise stays as it was. In every round of training, others are replaced.
 - **PLACEHOLDERS-8** Only training texts are changed. Development and test are real text, and the same as without this step. So are the records that a task trains on, apart from those of which nothing is left once words were removed.
 
 **Lengths** (Settled, `docs/research.md`, 3.5)
@@ -35,6 +35,7 @@ A placeholder is a span without characters: "a [means concept:animal] runs" has 
 - **Any claim about privacy.** What is left of the text, or the type itself, can still say who it is about. This is about learning from redacted text, and not about how to redact it.
 - Finding what has to be redacted. That takes labels.
 - Which templates, word lists and data experiment E uses: issue 39.
+- Taking words out for tasks that write a text or rank segments. No experiment needs it.
 - Changing characters, as self-supervised tasks do (`specs/data/prepare.md`), in a text with placeholders.
 
 ## Open questions

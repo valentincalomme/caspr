@@ -222,11 +222,24 @@ class OnData:
 
 
 @dataclass(frozen=True, kw_only=True)
+class RedactSettings:
+    """What takes the place of words in training texts: of those with a label of this concept, such as a slot.
+
+    A placeholder that is typed or generic, nothing, or another word with the same label. Every word is replaced with a
+    chance of `share`.
+    """
+
+    kind: Literal["typed", "generic", "removed", "replaced"]
+    concept: str
+    share: float
+
+
+@dataclass(frozen=True, kw_only=True)
 class LabelSettings(OnData):
     """Supervised: which value does this concept have? Asked about the whole input, every segment, word or stretch.
 
     What can be left out is explained at `Task` in `caspr.data.tasks`. "last" hides every segment but the last, as a
-    control.
+    control. `redact` takes words out of the training texts, and never out of others.
     """
 
     kind: Literal["label"]
@@ -239,6 +252,7 @@ class LabelSettings(OnData):
     given_away_by: tuple[str, ...] = ()
     segments: Literal["all", "last"] = "all"
     references: tuple[Literal["word overlap"], ...] = ()  # next to the most common answer. For two segments
+    redact: RedactSettings | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
