@@ -33,7 +33,7 @@ seed = [0, 1]
 
 - **`name`** identifies the experiment, and **`description`** says what it is for.
 - **`[override]`** changes a single setting of those files.
-- **`[sweep]`** gives one run for every combination: 3 kinds of features × 2 seeds = 6 runs. It can hold names of files, as here, or single settings, such as `model.projection`.
+- **`[sweep]`** gives one run for every combination: 3 kinds of features × 2 seeds = 6 runs. It can hold names of files, as here, or single settings, such as `model.projection`. Some parts have more than one version: `features.merge.kind = ["gated", "ungrouped"]` compares two ways to merge features.
 
 <!-- code: tests/usage/test_experiments.py:run-imports -->
 ```python

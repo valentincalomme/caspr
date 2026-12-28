@@ -17,17 +17,23 @@ from caspr.data.ten_pairs import ten_pairs
 from caspr.experiments.build import build_model
 from caspr.experiments.saved import features_of, load_model, save_model, start_model
 from caspr.experiments.settings import (
+    AddedSettings,
     AttentionSettings,
     FeatureSettings,
     FewWordSettings,
     FileSettings,
     GatedSettings,
+    LabelSettings,
+    MixedSettings,
     ModelPart,
     ModelSettings,
+    OneMerge,
+    OneReader,
     RunSettings,
     SavedFeatureSettings,
     SavedModelSettings,
     TransformerSettings,
+    UngroupedSettings,
 )
 from caspr.experiments.train import Trained, prepare, train
 from caspr.model.predictor import Predictor
@@ -164,6 +170,40 @@ def test_other_files_can_be_declared_on_saved_features(checkpoint: str) -> None:
         FEATURES, files=files, levels=1
     )
     assert features_of(SavedFeatureSettings(checkpoint=checkpoint, words="bare")) == replace(FEATURES, words="bare")
+
+
+@pytest.mark.spec("CONFIG-25")
+@pytest.mark.parametrize(
+    "merge", [GatedSettings(kind="gated"), UngroupedSettings(kind="ungrouped"), AddedSettings(kind="added")]
+)
+@pytest.mark.parametrize(
+    "reader", [AttentionSettings(kind="attention", layers=1, heads=2), MixedSettings(kind="mixed", layers=1, heads=2)]
+)
+def test_every_version_can_be_trained_and_loaded(  # noqa: PLR0913, PLR0917, one fixture each
+    merge: OneMerge,
+    reader: OneReader,
+    tiny: RunSettings,
+    tiny_features: FeatureSettings,
+    tiny_model: ModelSettings,
+    dataset: Dataset,
+    tmp_path: Path,
+) -> None:
+    """Two rounds, with features that have features."""
+    features = replace(tiny_features, merge=merge, levels=2, files={"languages": FileSettings()})
+    asked = tiny.tasks.named["entailment"]
+    assert isinstance(asked, LabelSettings)
+    task = replace(asked, known=("language",))
+    settings = replace(
+        tiny, features=features, model=replace(tiny_model, reader=reader), tasks=replace(tiny.tasks, named={"it": task})
+    )
+    tasks = prepare(settings, read=lambda *_: dataset)
+    trained = train(tasks, settings, look=lambda *_: None)
+    assert trained.outcome.progress.steps > 0
+    save_model(tmp_path / "it.pt", trained.predictor, trained.start.features, trained.start.model)
+    requests = [example.requests()[0] for example in tasks["it"].splits["test"]]
+    loaded, before = load_model(tmp_path / "it.pt"), trained.predictor.predict_all(requests)
+    for one, other in zip(loaded.predict_all(requests), before, strict=True):
+        assert one.distances == pytest.approx(other.distances)
 
 
 @pytest.mark.spec("CONFIG-15", "CONFIG-16", "FIT-18")

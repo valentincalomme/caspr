@@ -38,7 +38,7 @@ There is no margin (Valentin, 26 December), only an `epsilon` of 0.001 that says
 - Checks such as "sentences are in order and don't overlap" belong to the code that builds an input for a task.
 
 **Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in `docs/design-checks.md`, with what each one tests.
-- They still hold a small copy of the attention code. Now that the real model exists, they should import it, so that they test what we use (issue 27).
+- Most still hold a small copy of the attention code. What happens to each of them is in 8.12.
 
 ## 2. Principles
 
@@ -198,7 +198,7 @@ tests/           same folders as src/caspr, and usage/ for the examples in tutor
 | Protocol | Still to come | Needed for |
 |---|---|---|
 | `InputBuilder` | With a separator, and with separator and segments together | A |
-| `Merge` | R-GCN | A |
+| `Merge` | R-GCN (issue 26) | A |
 | `Sampler` | One that repeats a recorded plan (`specs/data/replay.md`) | B |
 | `Adaptation` | Declare, average, tokens only, all, from scratch | C |
 | `Producer` | One at a time, all at once, in rounds | Generation |
@@ -291,7 +291,7 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 - **The margin is written down before running,** and is larger than the spread between seeds. A failing check is a finding. Don't adjust the margin until it passes.
 - **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in design check 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
 - **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
-- **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.
+- **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Proposal: leave both out. What is worth keeping moves into the library, where the rules hold.
 
 ### 8.8 The tutorial
 
@@ -400,7 +400,7 @@ features.merge = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
 seed = [0, 1, 2, 3, 4]
 ```
 
-One is ready to run: `experiments/projection.toml`, on SICK without features, with three seeds. It has not run. The margin is not compared: there shouldn't be any (Valentin, 26 December).
+The first one was `experiments/projection.toml`, on SICK without features, with three seeds. The margin is not compared: there shouldn't be any (Valentin, 26 December).
 
 **What it takes (proposal):**
 
@@ -409,15 +409,30 @@ One is ready to run: `experiments/projection.toml`, on SICK without features, wi
 - **Made-up data only for what can be known exactly.** That a token which its features explain keeps its vector is a promise in a spec, with a test.
 - **A script in `design_checks/` is deleted** once its comparison is a settings file or its claim is a test. The results stay in `docs/design-checks.md`, because the paper refers to them. Until a comparison has run on real data, the paper says that the evidence is made-up data.
 
-| Decision | Versions | Setting | Scripts it replaces |
+**Built on 28 December (issue 27).** Four comparisons are settings files, each with a proposed rule for the decision in its description. None of them has run: they need the laptop.
+
+| Decision | Versions | File | Scripts it replaces |
 |---|---|---|---|
-| Merge | Gated average, added and scaled to length 1, R-GCN, no groups | New | `fusion`, `groups`, `feature_count`, `scale` |
-| Range of the projection | No limit, tanh | Exists, `experiments/projection.toml` | |
-| Levels of features | 0, 1, 2 | Exists | `depth` |
-| Mixing tasks | Adaptive, uniform, by size | Exists | `sampling` |
-| Identity | Half key and half value, added | New | `identity` |
-| How a task is placed | Token with a position, mixed with the encoded word | New | `query` |
-| The rest | Per script: move, turn into a test, or drop | | `amount`, `combine`, `dropout`, `generate`, `negation`, `placeholders`, `positions`, `roles`, `spans`, `spectrum` |
+| Merge | Gated average, the same without groups, added and scaled to length 1. R-GCN comes with issue 26 | `experiments/merge.toml` | `fusion`, `feature_count`, and with R-GCN also `groups` and `scale` |
+| Levels of features | 1, 2 | `experiments/levels.toml` | `depth` |
+| How a task is placed | Token with a position, mixed with what the encoder made of its place | `experiments/task_place.toml` | `query` |
+| Tokens on words | None, bare, with a certain meaning, with shuffled meanings | `experiments/words.toml` | `spans` |
+| Range of the projection | No limit, tanh | `experiments/projection.toml` | |
+| Mixing tasks | Adaptive, uniform, by size | `tasks.sampler`, compared in experiment B | `sampling` |
+
+**The other scripts (proposal, nothing is deleted yet):**
+
+| Script | What it is about | Proposal |
+|---|---|---|
+| `identity` | Half key and half value, or added | No second version. The check found no difference (8.8), and a polarity needs the value half |
+| `positions` | A start and an end tell overlapping spans apart | Delete. POSITIONS-1 and 2 are the exact part |
+| `roles` | Whether a role rotates a feature | Delete. Roles only reach the gates now, and MERGE-8 tests that |
+| `amount` | Whether features matter less with more data | Delete after experiment A, which asks this on real data |
+| `negation`, `spectrum`, `combine` | Minus signs, a scale, and two expectations at once | Keep until experiment D has its protocol (issues 32 and 33) |
+| `dropout` | Leaving out features during training | Keep. It is future work, and the script is its only evidence |
+| `placeholders` | How long a placeholder should be | See `specs/data/placeholders.md` |
+| `generate`, `produce` | Ways to produce characters | See `specs/model/producer.md` |
+| `kinds_of_tasks`, `segments` | Many tasks, and telling segments apart | Keep. They use the library already |
 
 **Open: which real data is quick enough.** SICK without a graphics card takes about 1.6 minutes per round for one run. In 8 rounds, no version got clearly past always giving the same answer, before or after the changes of 26 December. So a comparison on SICK needs the laptop. Word pairs from Wordnet are much shorter texts, and could serve for a first look.
 

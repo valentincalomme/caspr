@@ -32,7 +32,7 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 **Then more data.** All datasets that Section 4 names are in, each with a file in `experiments/tasks/`. A check trains a small model on 32 samples of each task, dataset and language (`docs/by-heart.md`). None of them was run in full. Added at Valentin's request: which language a text is in, conjugating verbs, the gender of nouns and the case of words. Other candidates are in `docs/datasets.md`.
 
 **Next to the code:**
-1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
+1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that the design decisions as experiments: `projection.toml`, `merge.toml`, `levels.toml`, `task_place.toml` and `words.toml`, 39 runs together.
 2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
 3. **Decide what Section 4 leaves open.** The comments in the Doc list it, and the main points are among the open questions below.
 
@@ -82,7 +82,8 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | How is a checkpoint named? | Built with a path. `specs/experiments/configuration.md` | Experiment C |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Which real data is quick enough to compare versions of a part? | SICK needs a graphics card. Word pairs may do for a first look. `docs/implementation.md`, 8.12 | Every design decision |
-| Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
+| Which scripts in `design_checks/` can go? | Proposal per script in `docs/implementation.md`, 8.12. `fusion`, `feature_count`, `depth`, `query`, `spans`, `positions` and `roles` can go now | Implementation |
+| Do `design_checks/` and `slides/` get the lint and type rules? | Proposal: no. What is worth keeping moves into the library. `docs/implementation.md`, 8.7 | Implementation |
 
 ## Known limits of what we have
 - The merge was changed on 26 December. The new one ran on ten made-up pairs only. The earlier one ran on SICK for twenty steps. The samplers and the word pairs ran on real data for three rounds.

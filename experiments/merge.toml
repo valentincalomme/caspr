@@ -1,0 +1,14 @@
+name = "merge"
+description = "How should features become one vector? The merge of the thesis, the same one without groups, and the earlier one that adds. Proposed rule, before any run: the design stays, unless another version is better by more than the spread between seeds."
+features = "words"
+model = "small"
+tasks = "massive"
+training = "until_learned"
+
+[override.tasks]
+named.intent.known = ["language"]
+named.slot.known = ["language"]
+
+[sweep]
+features.merge.kind = ["gated", "ungrouped", "added"]
+seed = [0, 1, 2]

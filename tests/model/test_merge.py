@@ -13,7 +13,7 @@ from caspr.core.tokens import Feature, Key, Token, Weighted
 from caspr.core.vocabulary import Symbol, Vocabulary
 from caspr.model.batch import TokenIds, make_batch
 from caspr.model.identity import identities
-from caspr.model.merge import GatedMerge, LearnedGates
+from caspr.model.merge import AddedMerge, ClosingGates, GatedMerge, LearnedGates, UngroupedMerge
 
 SIZE = 16
 GERMAN, ENGLISH, LATIN = (Token(text) for text in ("language:german", "language:english", "script:latin"))
@@ -355,3 +355,55 @@ def test_gradients_reach_everything() -> None:
     touched = merge.embedding.weight.grad.abs().sum(dim=-1) > 0
     symbols = [VOCABULARY.value(token) for token in (dutch(), GERMAN, LATIN, Token(role="similar_to"))]
     assert touched[symbols].all()
+
+
+type AnyMerge = GatedMerge | UngroupedMerge | AddedMerge
+
+
+def version(kind: type[AnyMerge]) -> AnyMerge:
+    """One version of the merge, with random weights that are the same every time."""
+    torch.manual_seed(0)
+    gates = (ClosingGates if kind is AddedMerge else LearnedGates)(size=SIZE)
+    torch.nn.init.normal_(gates.linear.weight)
+    return kind(symbols=len(VOCABULARY), size=SIZE, gates=gates)
+
+
+@pytest.mark.spec("MERGE-17")
+@pytest.mark.parametrize("kind", [GatedMerge, UngroupedMerge, AddedMerge])
+@given(features=FEATURES, data=st.data())
+def test_every_version_keeps_the_same_promises(
+    kind: type[AnyMerge], features: Sequence[Weighted], data: st.DataObject
+) -> None:
+    """In range, in any order, whatever else is in the batch, and with everything that is known about a feature."""
+    merge, order = version(kind), data.draw(st.permutations(features))
+    first, second, plain = merge(ids(dutch(*features), dutch(*order), dutch()))[0]
+    assert first.abs().max() <= 1
+    assert same(first, second)
+    assert same(first, merge(ids(dutch(*features)))[0, 0])
+    assert same(plain, merge(ids(dutch()))[0, 0])
+    family = Token(family="germanic", features=feature("part_of", INDO_EUROPEAN))
+    deep, flat = merge(ids(*(dutch(*features, feature("has_property", one)) for one in (family, GERMANIC))))[0]
+    assert not same(deep, flat)
+
+
+@pytest.mark.spec("MERGE-18")
+def test_without_groups_roles_and_keys_make_no_difference() -> None:
+    """There is one average over all features. The merge with groups does tell them apart."""
+    tokens = [
+        dutch(feature(role, GERMAN), feature("similar_to", ENGLISH), feature("similar_to", LATIN, weight=2))
+        for role in ("similar_to", "part_of")
+    ]
+    assert same(*version(UngroupedMerge)(ids(*tokens))[0])
+    assert not same(*version(GatedMerge)(ids(*tokens))[0])
+    heavier = dutch(feature("similar_to", GERMAN, weight=5), feature("has_property", LATIN))
+    lighter = dutch(feature("similar_to", GERMAN), feature("has_property", LATIN))
+    assert not same(*version(UngroupedMerge)(ids(heavier, lighter))[0])
+
+
+@pytest.mark.spec("MERGE-19")
+def test_the_added_version_scales_to_length_one() -> None:
+    """Half of a feature is added at the start, because every gate is half open."""
+    merge = AddedMerge(symbols=len(VOCABULARY), size=SIZE, gates=ClosingGates(size=SIZE))
+    own, latin, described = merge(ids(dutch(), LATIN, dutch(feature("has_property", LATIN))))[0]
+    assert same(described, torch.nn.functional.normalize(own + latin / 2, dim=0))
+    assert torch.linalg.vector_norm(own).item() == pytest.approx(1)

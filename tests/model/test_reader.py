@@ -1,16 +1,19 @@
 """Tests of the reader."""
 
+from dataclasses import replace
+
 import pytest
 import torch
 
 from caspr.model.batch import Places
-from caspr.model.reader import AttentionReader
+from caspr.model.reader import AttentionReader, MixedReader, Reader
 
 
-@pytest.fixture
-def reader() -> AttentionReader:
-    """A tiny reader with random weights."""
-    return AttentionReader(size=16, layers=2, heads=2, dropout=0.0)
+@pytest.fixture(params=["attention", "mixed"])
+def reader(request: pytest.FixtureRequest) -> Reader:
+    """A tiny reader with random weights, in both versions."""
+    attention = AttentionReader(size=16, layers=2, heads=2, dropout=0.0)
+    return attention if request.param == "attention" else MixedReader(size=16, read=attention)
 
 
 @pytest.fixture
@@ -25,8 +28,14 @@ def two_tasks() -> Places:
     )
 
 
+def at(start: int, end: int) -> Places:
+    """The place of one task, in the first segment."""
+    zero = torch.tensor([[0]])
+    return Places(starts=zero + start, ends=zero + end, segments=zero, offsets=zero, present=zero == 0)
+
+
 @pytest.mark.spec("READER-3")
-def test_one_task_on_two_places(reader: AttentionReader, two_tasks: Places, places: Places) -> None:
+def test_one_task_on_two_places(reader: Reader, two_tasks: Places, places: Places) -> None:
     """The position says what the task is about, so it changes what is read."""
     task = torch.randn(1, 1, 16).expand(1, 2, 16)
     read = reader(task, two_tasks, torch.randn(1, 4, 16), places)
@@ -34,9 +43,7 @@ def test_one_task_on_two_places(reader: AttentionReader, two_tasks: Places, plac
 
 
 @pytest.mark.spec("READER-2")
-def test_filling_up_has_no_influence(
-    reader: AttentionReader, two_tasks: Places, places: Places, filled_up: Places
-) -> None:
+def test_filling_up_has_no_influence(reader: Reader, two_tasks: Places, places: Places, filled_up: Places) -> None:
     """A task doesn't read what isn't there."""
     tasks, encoded = torch.randn(1, 2, 16), torch.randn(1, 6, 16)
     torch.testing.assert_close(
@@ -45,10 +52,25 @@ def test_filling_up_has_no_influence(
 
 
 @pytest.mark.spec("READER-4")
-def test_tasks_do_not_influence_each_other(reader: AttentionReader, two_tasks: Places, places: Places) -> None:
+def test_tasks_do_not_influence_each_other(reader: Reader, two_tasks: Places, places: Places) -> None:
     """Another second task leaves the first one as it was."""
     tasks, encoded = torch.randn(1, 2, 16), torch.randn(1, 4, 16)
     other = torch.cat([tasks[:, :1], torch.randn(1, 1, 16)], dim=1)
     before, after = reader(tasks, two_tasks, encoded, places), reader(other, two_tasks, encoded, places)
     torch.testing.assert_close(before[:, 0], after[:, 0])
     assert not torch.allclose(before[:, 1], after[:, 1])
+
+
+@pytest.mark.spec("READER-7")
+def test_mixing_uses_what_is_there_and_not_where(places: Places, moved: Places) -> None:
+    """Seven positions further, the answer is the same. A place after the text covers nothing, and still works."""
+    reader = MixedReader(size=16, read=AttentionReader(size=16, layers=1, heads=2, dropout=0.0))
+    task, encoded = torch.randn(1, 1, 16), torch.randn(1, 4, 16)
+    first, further = at(0, 1), at(7, 8)
+    torch.testing.assert_close(reader(task, first, encoded, places), reader(task, further, encoded, moved))
+    assert reader(task, further, encoded, places).isfinite().all()
+    second = encoded.clone()
+    second[0, 1] += 1  # the character next to it is only read by attention
+    assert not torch.allclose(reader(task, first, second, places), reader(task, first, encoded, places))
+    everything = replace(first, segments=first.segments - 1)
+    torch.testing.assert_close(reader(task, everything, encoded, places), reader(task, at(0, 3), encoded, places))

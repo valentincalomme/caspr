@@ -36,6 +36,11 @@ Turns a token and what is declared about it into one vector. The same merge make
 - **MERGE-12** Everything that is declared on a token counts, however deep it is.
 - **MERGE-11** Two tokens that point to each other get a vector like any other.
 
+**Versions to compare with** (issue 27, after Valentin's decision of 26 December to compare designs with settings files)
+- **MERGE-17** There are two other versions, and each can take the place of this one. They keep MERGE-2, MERGE-4, MERGE-10 and MERGE-12.
+- **MERGE-18** `UngroupedMerge` is the same average without groups: roles and keys of features make no difference. It shows what the groups are worth.
+- **MERGE-19** `AddedMerge` adds the average of every group to the token, with gates from 0 to 1 that start half open, and scales the result to length 1. It was the merge until 26 December 2026.
+
 ## Not included
 - How far features of features are declared, and what ends a loop. Only `specs/data/features.md` decides that, with FEATURES-8. A token holds its features, so it can't contain itself.
 - Which features a token has: `specs/data/features.md`.
@@ -43,4 +48,4 @@ Turns a token and what is declared about it into one vector. The same merge make
 - Feature dropout, which is future work.
 
 ## Open questions
-- None.
+- **Is the comparison with `AddedMerge` fair?** Its vectors have length 1, so its numbers are much smaller than those of the others, with the same epsilon and the same learning rate.

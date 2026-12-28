@@ -16,6 +16,7 @@ Lets a task read the encoded input, which gives one vector per task, at the size
 - **READER-2** What was filled up in a batch has no influence.
 - **READER-3** The same task on another place gives another vector.
 - **READER-4** Tasks that are asked together don't influence each other.
+- **READER-7** There is a second version to compare with, `MixedReader`: the task is mixed with what the encoder made of its place, and then reads without positions. It keeps READER-2, READER-3 and READER-4.
 
 ## Not included
 - Attention between tasks (3.4.5). That is a showcase, in its own class.

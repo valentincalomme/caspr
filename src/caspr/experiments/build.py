@@ -36,11 +36,14 @@ from caspr.data.wordnet import read_wordnet
 from caspr.data.words import WordSpans, bare_spans, concept_features, read_words, word_features
 from caspr.experiments.settings import (
     AdaptiveSettings,
+    AddedSettings,
+    AttentionSettings,
     ChangedSettings,
     EverythingSettings,
     FeatureSettings,
     FewWordSettings,
     FileSettings,
+    GatedSettings,
     GivenSettings,
     HiddenCharacterSettings,
     HiddenWordSettings,
@@ -48,6 +51,7 @@ from caspr.experiments.settings import (
     LimitSettings,
     MissingSpaceSettings,
     Mix,
+    MixedSettings,
     ModelSettings,
     NothingLeftSettings,
     OrderSettings,
@@ -56,13 +60,15 @@ from caspr.experiments.settings import (
     SizeSettings,
     TaskOnData,
     TextSettings,
+    UngroupedSettings,
     UniformSettings,
 )
 from caspr.model.caspr import CasprModel
 from caspr.model.connector import Connector, Projector
 from caspr.model.encoder import TransformerEncoder
-from caspr.model.merge import GatedMerge, LearnedGates
-from caspr.model.reader import AttentionReader
+from caspr.model.identity import Merge
+from caspr.model.merge import AddedMerge, ClosingGates, GatedMerge, LearnedGates, UngroupedMerge
+from caspr.model.reader import AttentionReader, MixedReader, Reader
 from caspr.training.fit import Course
 from caspr.training.stopping import MaxCompute, MaxExamples, MaxHours, NothingLeftToLearn, StopRule
 
@@ -158,18 +164,41 @@ def build_declare(settings: FeatureSettings, *, seed: int, file: Files) -> Decla
     return Declare(source=known, levels=settings.levels, words=WordSpans(known=words, meanings=meanings))
 
 
+def _merge(settings: FeatureSettings, *, symbols: int) -> Merge:
+    size = settings.size
+    match settings.merge:
+        case GatedSettings():
+            return GatedMerge(symbols=symbols, size=size, gates=LearnedGates(size=size))
+        case UngroupedSettings():
+            return UngroupedMerge(symbols=symbols, size=size, gates=LearnedGates(size=size))
+        case AddedSettings():  # pragma: no branch, there is no other kind
+            return AddedMerge(symbols=symbols, size=size, gates=ClosingGates(size=size))
+
+
+def _reader(settings: ModelSettings) -> Reader:
+    size, reader = settings.size, settings.reader
+    attention = AttentionReader(
+        size=size, layers=reader.layers, heads=reader.heads, dropout=settings.dropout, segments=settings.segments
+    )
+    match reader:
+        case AttentionSettings():
+            return attention
+        case MixedSettings():  # pragma: no branch, there is no other kind
+            return MixedReader(size=size, read=attention)
+
+
 def build_model(features: FeatureSettings, settings: ModelSettings, vocabulary: Vocabulary, *, seed: int) -> CasprModel:
     """Build a model with random weights."""
     torch.manual_seed(seed)
-    size, encoder, reader = settings.size, settings.encoder, settings.reader
+    size, encoder = settings.size, settings.encoder
     dropout, segments = settings.dropout, settings.segments
     return CasprModel(
-        merge=GatedMerge(symbols=len(vocabulary), size=features.size, gates=LearnedGates(size=features.size)),
+        merge=_merge(features, symbols=len(vocabulary)),
         connector=Connector(features=features.size, model=size),
         encoder=TransformerEncoder(
             size=size, layers=encoder.layers, heads=encoder.heads, dropout=dropout, segments=segments
         ),
-        reader=AttentionReader(size=size, layers=reader.layers, heads=reader.heads, dropout=dropout, segments=segments),
+        reader=_reader(settings),
         projector=Projector(model=size, features=features.size, limited=settings.projection == "tanh"),
     )
 

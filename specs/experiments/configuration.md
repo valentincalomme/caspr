@@ -29,6 +29,9 @@ Describes a whole training run as four parts that can be saved, exchanged and co
 - **CONFIG-21** The language of data can be `"all"`. Then every language that the source has is read as one dataset, as in PIPELINE-9.
 - **CONFIG-22** A task that writes a text can `combine` groups of properties, such as tenses with persons. It asks for one text per combination, and only for those that a record has.
 
+**Versions of a part**
+- **CONFIG-25** `kind` chooses the version of the merge and of the reader. A model with any of them can be trained, saved and loaded.
+
 **Features**
 - **CONFIG-9** Features have their own size. The model has another one, and neither depends on the other.
 - **CONFIG-10** Every file with features has a name of its own, and settings of its own.

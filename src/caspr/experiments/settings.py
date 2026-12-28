@@ -37,6 +37,23 @@ class GatedSettings:
 
 
 @dataclass(frozen=True, kw_only=True)
+class UngroupedSettings:
+    """The same merge without groups, to compare with."""
+
+    kind: Literal["ungrouped"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AddedSettings:
+    """The merge that adds groups to the token and scales the result to length 1, to compare with."""
+
+    kind: Literal["added"]
+
+
+type OneMerge = Annotated[GatedSettings | UngroupedSettings | AddedSettings, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True, kw_only=True)
 class FileSettings:
     """A file with features. Without a path, it is the one with this name that CASPr comes with."""
 
@@ -50,7 +67,7 @@ class FeatureSettings:
 
     size: int
     levels: int  # how far features of features are followed
-    merge: GatedSettings
+    merge: OneMerge
     files: Mapping[str, FileSettings]  # none is fine: then nothing is declared
     words: Words = "no"  # what is declared on the words of a text
 
@@ -94,6 +111,18 @@ class AttentionSettings:
 
 
 @dataclass(frozen=True, kw_only=True)
+class MixedSettings:
+    """A reader that mixes a task with what is at its place, instead of giving it a position. To compare with."""
+
+    kind: Literal["mixed"]
+    layers: int
+    heads: int
+
+
+type OneReader = Annotated[AttentionSettings | MixedSettings, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True, kw_only=True)
 class ModelSettings:
     """What reads the vectors of the tokens. Its size has nothing to do with that of the features."""
 
@@ -102,7 +131,7 @@ class ModelSettings:
     projection: Literal["tanh", "no limit"]  # with a tanh, it stays in the range of the candidates
     segments: Literal["running on", "numbered", "related"]  # how attention tells segments apart
     encoder: TransformerSettings
-    reader: AttentionSettings
+    reader: OneReader
 
 
 @dataclass(frozen=True, kw_only=True)
