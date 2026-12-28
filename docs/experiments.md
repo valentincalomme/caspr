@@ -16,7 +16,7 @@ Labels: **Settled**, **Open**, **Parked**, as in the research doc.
 | B | Do signals help each other? Tasks and languages, alone and together | RQ2 |
 | C | Introducing something new, with little data | RQ3 |
 | D | Steering without retraining | RQ4 |
-| E | Placeholders | RQ1 |
+| E | Redacted text | RQ1 |
 | S1 | Shared labels vs a separate head per task | showcase |
 | S2 | Characters vs subwords | theory and literature, no experiment needed |
 | S3 | Target-to-target loss as an extra signal | showcase |
@@ -24,6 +24,7 @@ Labels: **Settled**, **Open**, **Parked**, as in the research doc.
 | S5 | Attention between queries | showcase |
 | S6 | Layers on top of a trained model (proposal) | showcase |
 | S7 | Signals between inputs | showcase |
+| S8 | Templates | showcase |
 
 ## 2. Core experiments
 
@@ -119,25 +120,24 @@ On the trained model from C, including its new language or task. No weights chan
 - Distributions come from training data or stated knowledge, never from the test labels.
 - A hint must not leave only one possible answer.
 
-### E. Placeholders
+### E. Redacted text
+
+Templates were a part of this experiment, and are showcase S8 since 28 December (Valentin). **Open:** whether redacted text stays an experiment.
 
 | Test | Compare | Watch for |
 |---|---|---|
-| E1. Templates | templates only, 1, 10 or 100 filled-in examples each, both | How many examples one template is worth |
-| E2. Combining knowledge | templates on/off by word lists on/off. Proposal (28 December): word lists in two forms, learned as a task and declared as features | Together more than the sum |
 | E3. Redacted data | train on original, typed placeholder, generic marker or removed. Test on real text | Typed recovers most of the loss |
 | E4. Stretch: entity tagging trained on placeholders | generic marker, typed placeholder, typed placeholder plus word lists, realistic replacements | Anything clearly above zero, see below |
 
 - Always test on real text. The library does: only training texts are redacted (`specs/data/placeholders.md`).
 - **On MASSIVE** 68% of the training requests have a slot that can be taken out. With slots removed, 62 to 151 of 9,965 requests have no text left, in Dutch, English and Chinese, and are not used (counted 28 December). Nothing was trained on it yet.
-- **A first look on made-up words (8.25):** templates only carried over to real words that had the same features declared. Learning which words fit as a task was not enough.
+- **A typed placeholder may do no better than a generic one** if the real words have no features. On made-up words, templates only carried over to words that had the same feature declared (8.25).
 - Add levels of detail: marker only, type, type plus features (a large city in France). Pilán et al. (2022) recommend less specific descriptions over deletion, but nobody in our sources measured what they do for learning.
 - Give placeholders a realistic length, see design check 8.5.
 - Mix placeholders with real words in training. BERT had the same problem with `[MASK]`, which never appears later, and masked only 80% of the chosen words for that reason.
-- Word lists or word pairs teach which words belong to a type (names, cities, animals). Test on words that never appeared in a filled-in example.
-- For NLI: the template states the pattern, the word lists say what belongs to it.
 - If a placeholder's type is also the label to predict, hide the type. Otherwise the model copies.
-- **What others found.** An entity tagger trained on text with `[PERSON]`-style markers found nothing in real text, F1 of 0.00 (Sadani and Kumar, 2026). **A tension:** for entity tagging, the type is the answer, so it is hidden, and a typed placeholder is then the same as a generic one. E4 can only compare them if typed means something else than the label, such as `concept:human`. If CASPr does better in E4, that is a clear result. It is also hard, so keep it as a stretch. Realistic replacements are the strong baseline: 65.6 against 96.0 when trained on the original text in the same paper, and 61.5 against 89.5 in Berg et al. (2019). Both papers point to a lack of variety in the replacements. That is the gap word lists with features should close.
+- **A tension in E4:** for entity tagging, the type is the answer, so it is hidden, and a typed placeholder is then the same as a generic one. E4 can only compare them if typed means something else than the label, such as `concept:human`.
+- **What others found.** An entity tagger trained on text with `[PERSON]`-style markers found nothing in real text, F1 of 0.00 (Sadani and Kumar, 2026). If CASPr does better in E4, that is a clear result. It is also hard, so keep it as a stretch. Realistic replacements are the strong baseline: 65.6 against 96.0 when trained on the original text in the same paper, and 61.5 against 89.5 in Berg et al. (2019). Both papers point to a lack of variety in the replacements. That is the gap word lists with features should close.
 - When models are trained on original text and only tested on redacted text, typed and generic markers hardly differ (Saha et al., 2026). So train on redacted text, or E3 will show nothing.
 
 ## 3. Showcases
@@ -158,6 +158,10 @@ On the trained model from C, including its new language or task. No weights chan
   - **Control:** the same signal with shuffled pairs.
   - **No margin,** as everywhere else. Always train the signal together with other tasks, and report the spread of the projections, to catch that all of them end up on one point.
   - Keep all translations of a sentence in the same split.
+- **S8. Templates (Valentin, 28 December: "more of a showcase as to why features are useful, not worth an experiment per se").** What a model learns from a template holds for a word that it never saw, if that word is declared to mean the same as the placeholder. It took the place of E1 and E2.
+  - **The run exists,** on made-up words and with three seeds (8.25). With the kind of a word declared as a feature, 100% of the real sentences were right. With the kind learned as a task, 27 to 38%, where guessing gives 33%.
+  - **The figure (proposal):** those two numbers next to one template and one real sentence.
+  - No claim about how many filled-in examples a template is worth, because that is no longer measured.
 
 ## 4. Tasks and data
 
@@ -291,7 +295,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 | B. Signals | NLI alone, with word pairs, with relatedness, with translation detection |
 | C. Something new | Train NLI in English, add Dutch with 0 to 1,000 pairs. Then add a new task |
 | D. Steering | Declare or change a word relation at inference, and see whether the NLI answer follows |
-| E. Placeholders | NLI templates. Redaction on MASSIVE |
+| E. Redacted text | Intents in MASSIVE, with the slots taken out |
 
 **Risks**
 - NLI is hard for a small model trained from scratch. Run a pilot on SICK before building more. Compare CASPr with its own variants, and do not promise scores close to large pretrained models.
@@ -367,7 +371,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 | RQ3. Something new | Dutch, Finnish, and one new task. 0, 10, 100, 1,000 examples, with four ways to adapt | Full on seeds, but short runs | about 200, minutes each |
 | RQ4. Steering | Correct, wrong, irrelevant, and no hints on the models of RQ3 | Full | No training. Hint against sentence: 10 extra |
 | Generation | Plurals and translation of words and short sentences. Three ways to produce text | Medium | 18 |
-| Placeholders | Templates against filled-in examples. Redacted text with and without types | Medium | 24 |
+| Redacted text | With and without types | Medium | 24 |
 
 How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 baselines x 4 x 5 = 40. 6 parts x 2 amounts x 3 seeds x 2 tasks = 72. (5 + 1 + 5) x 3 = 33. 3 x 2 = 6. 2 x 3 = 6. 3 things x 4 amounts x 4 ways x 4 to 5 seeds = about 200. 3 ways x 2 tasks x 3 seeds = 18. 4 conditions x 2 amounts x 3 seeds = 24.
 
@@ -388,7 +392,7 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 | 3 | RQ1, full | The heart of the thesis |
 | 4 | RQ3 and RQ4 | They reuse the models of step 3 |
 | 5 | RQ2 and generation | Largest runs |
-| 6 | Placeholders and the short ablations | They support, and don't carry a claim |
+| 6 | Redacted text and the short ablations | They support, and don't carry a claim |
 
 - After step 4 there is a complete thesis with a smaller scope. Steps 5 and 6 make it stronger.
 - Sections 4 to 6 can be written along the way.

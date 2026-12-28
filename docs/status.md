@@ -59,7 +59,7 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | How is a new text asked for? | Built: three places after the end, whose answer is the end too, and written characters on a segment number of their own that only the reader sees. Questions 23 to 26 of `docs/inputs-and-tasks.md`. `specs/model/producer.md` | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
-| What makes a template useful for real words? | On made-up words, only the same feature on the word and on the placeholder. Learning the kinds of words as a task was not enough (`docs/design-checks.md`, 8.25). Proposal: E2 compares both forms of word lists | Experiment E |
+| Does redacted text stay an experiment? | Templates became showcase S8 (Valentin, 28 December). What is left of experiment E is training on redacted text, 24 runs on MASSIVE. Keep it, make it a showcase too, or drop it. `docs/experiments.md`, section 2 | Experiment E |
 | What is a typed placeholder in entity tagging? | The type is the answer there, so it is hidden, and typed is then the same as generic. `specs/data/placeholders.md` | E4 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
 | Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. Built for half of the vector, because the other half is shared by all values of a key. `specs/training/adapt.md` | Experiment C |

@@ -530,6 +530,8 @@ With an epsilon, two distances have to differ by at least that much before the l
 - **Limit:** one easy task on made-up texts. In 8.23, with three tasks together, the epsilon helped the two tasks with a choice as well: one went from 59 to 100% in the different runs to 100% in all of them, and the other from guessing to 100%, except with running on.
 
 ## 8.25 Templates and real words (28 December 2026, `templates.py`)
+**This decides nothing about the design. It is the run of showcase S8** (`docs/experiments.md`, section 3).
+
 Does a model do with real words what it learned from templates? 8.5 found that it mostly does, with a model of its own and a task whose answer was the category of the word itself. Here the library is used, and the answer only follows from the category, as in "a [animal] runs" entails "something moves".
 
 120 made-up words, 20 of each of six kinds. In "the X sees the Y", the kind of X decides between three answers. The test is real sentences, with ten words of each kind that never stood in a sentence with an answer. Guessing gives 33%. Three seeds, 2,500 steps of 16 sentences, about 45 seconds each on a processor. The last row had 1,000 steps:
@@ -547,6 +549,6 @@ All of them answered 100% of the templates correctly where they were trained on 
 - **Knowing the kind of a word from another task was not enough.** Even for the first ten words, whose kind it was asked for in the same sentences, the model didn't use what it had learned from the templates. Nothing in training makes the vector of a word look like that of a placeholder.
 - **Asking for the kind of the placeholders as well didn't change that** (38 and 46, one seed each). The library doesn't allow it, because the answer is then in the input.
 - **More training didn't help either:** the third row gave 37% after 7,000 steps instead of 45 (one seed).
-- **What this means for experiment E:** E2 asks whether templates and word lists do more together. Here they did so only when the word lists were declared, not when they were learned as a task. So E2 needs both forms of word lists. And in E3, a typed placeholder may do no better than a generic one if the real words have no features.
+- **What this means for redacted text (experiment E):** a typed placeholder may do no better than a generic one if the real words have no features.
 - **What the test favors:** with declared kinds, a template and a real sentence are the same but for the characters, so there is little left to learn. In real data, the kind of most words isn't known: with the rule of `specs/data/words.md`, 2 to 6% of them have a meaning.
 - **Limit:** made-up words, a tiny model, short training. A large model may well connect the two by itself.

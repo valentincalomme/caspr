@@ -3,7 +3,7 @@ id: PLACEHOLDERS
 built: yes
 code: src/caspr/data/placeholders.py
 thesis: 3.3.3 Placeholders
-needed for: E
+needed for: E, S8
 ---
 # Placeholders and templates
 
@@ -34,7 +34,7 @@ A placeholder is a span without characters: "a [means concept:animal] runs" has 
 ## Not included
 - **Any claim about privacy.** What is left of the text, or the type itself, can still say who it is about. This is about learning from redacted text, and not about how to redact it.
 - Finding what has to be redacted. That takes labels.
-- Which templates, word lists and data experiment E uses: issue 39.
+- Which data experiment E and showcase S8 use: `docs/experiments.md`.
 - Taking words out for tasks that write a text or rank segments. No experiment needs it.
 - Changing characters, as self-supervised tasks do (`specs/data/prepare.md`), in a text with placeholders.
 
