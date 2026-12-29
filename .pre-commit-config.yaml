@@ -1,0 +1,23 @@
+# Quick checks before every commit. Install them with: prek install --prepare-hooks
+# The tests take minutes, so they run in CI and with `just check`
+repos:
+  - repo: local
+    hooks:
+      - id: lint
+        name: style
+        language: system
+        entry: just lint
+        files: (\.py|^pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
+      - id: typecheck
+        name: types
+        language: system
+        entry: just typecheck
+        files: (\.py|^pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
+      - id: citations
+        name: citations of the paper
+        language: system
+        entry: just citations
+        files: ^(paper|literature)/
+        pass_filenames: false

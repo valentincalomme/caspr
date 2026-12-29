@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from pyarrow import parquet  # type: ignore[import-untyped]
+from pyarrow import parquet
 
 type Raw = Mapping[str, object]
 

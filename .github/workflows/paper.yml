@@ -10,5 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"
+          enable-cache: false  # nothing to keep, and it would take the place of the cache of code.yml
+      - run: uv tool install rust-just==1.60.0
       - name: Check sources, figures and punctuation
-        run: python3 paper/check_citations.py
+        run: just citations

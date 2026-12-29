@@ -370,7 +370,7 @@ def test_a_task_can_use_fewer_records(dataset: Dataset, tiny: RunSettings) -> No
     assert isinstance(task, LabelSettings)
 
     def made(**records: int) -> TaskData:
-        named = {"entailment": replace(task, **records)}  # type: ignore[arg-type]
+        named = {"entailment": replace(task, **records)}
         return prepare(replace(tiny, tasks=replace(tiny.tasks, named=named)), read=lambda *_: dataset)["entailment"]
 
     everything, few = made(), made(train_records=3)

@@ -69,6 +69,7 @@ The exact wording is in `paper/1-introduction.md`, section 1.6.
 - Explicit seeds, no global random state in the data layer.
 - Raise on construction errors, soft-drop ordinary data noise.
 - Name things honestly.
+- The commands are in the `justfile`, and hooks and CI call those. Run `just ci` before opening a pull request. ty checks the types, and prek runs the hooks.
 
 ## Git
 - One branch per thread. Never push to `main` directly.

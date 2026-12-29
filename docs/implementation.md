@@ -152,7 +152,8 @@ The old code is on the `legacy` branch. Its structure went in the right directio
 |---|---|---|
 | `LICENSE` | Done | Nothing. It covers everything in the repository, also the paper text |
 | Automatic checks | Citation check: done. Lint, types and tests: done | One Linux job |
-| Ruff, mypy, pytest, `pyproject.toml` | Done, pre-commit not | Trimmed. `design_checks/` and `slides/` are excluded |
+| Ruff, ty, pytest, `pyproject.toml` | Done | Trimmed. `design_checks/` and `slides/` are excluded. ty replaced mypy on 29 December 2026 (Valentin) |
+| Git hooks and commands | Done | prek runs the hooks. All commands for working on the code are in the `justfile`, and hooks and CI call them (Valentin, 29 December 2026) |
 | Property tests for tokens (`tests/strategies/token.py`, `tests/unit/token.py`) | Stage 1 | Add weight, start and end. The role becomes a token |
 | Import rules (`.importlinter`, only in the history of `legacy`, commit 7d5c7a2) | Done | Rewritten to enforce "no torch in core" |
 | `Sampler` | When several tasks are trained together | Minimum share per task, and a state that can be saved |

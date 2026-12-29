@@ -59,7 +59,7 @@ def settings(**changes: object) -> RealWordSettings:
         "dutch_from": ("conceptnet", "wordnet"),
         "at_most": 5,
     }
-    return RealWordSettings(kind="real words", **{**usual, **changes})  # type: ignore[arg-type]
+    return RealWordSettings(kind="real words", **{**usual, **changes})  # ty: ignore[invalid-argument-type]
 
 
 def test_the_order_of_the_sources_matters(asked: list[str]) -> None:
