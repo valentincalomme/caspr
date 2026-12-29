@@ -60,4 +60,4 @@ class MixedTasks:
 
     def restore(self, state: Mapping[str, object], /) -> None:
         """Continue from there."""
-        self._sampler.restore(SamplerState(**state))  # type: ignore[arg-type]  # made by the function above
+        self._sampler.restore(SamplerState(**state))  # ty: ignore[invalid-argument-type]  # made by the function above
