@@ -549,6 +549,6 @@ All of them answered 100% of the templates correctly where they were trained on 
 - **Knowing the kind of a word from another task was not enough.** Even for the first ten words, whose kind it was asked for in the same sentences, the model didn't use what it had learned from the templates. Nothing in training makes the vector of a word look like that of a placeholder.
 - **Asking for the kind of the placeholders as well didn't change that** (38 and 46, one seed each). The library doesn't allow it, because the answer is then in the input.
 - **More training didn't help either:** the third row gave 37% after 7,000 steps instead of 45 (one seed).
-- **What this means for redacted text (experiment E):** a typed placeholder may do no better than a generic one if the real words have no features.
+- **What this means for redacted text (showcase S9):** a typed placeholder may do no better than a generic one if the real words have no features.
 - **What the test favors:** with declared kinds, a template and a real sentence are the same but for the characters, so there is little left to learn. In real data, the kind of most words isn't known: with the rule of `specs/data/words.md`, 2 to 6% of them have a meaning.
 - **Limit:** made-up words, a tiny model, short training. A large model may well connect the two by itself.

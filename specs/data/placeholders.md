@@ -3,7 +3,7 @@ id: PLACEHOLDERS
 built: yes
 code: src/caspr/data/placeholders.py
 thesis: 3.3.3 Placeholders
-needed for: E, S8
+needed for: S8, S9
 ---
 # Placeholders and templates
 
@@ -34,12 +34,11 @@ A placeholder is a span without characters: "a [means concept:animal] runs" has 
 ## Not included
 - **Any claim about privacy.** What is left of the text, or the type itself, can still say who it is about. This is about learning from redacted text, and not about how to redact it.
 - Finding what has to be redacted. That takes labels.
-- Which data experiment E and showcase S8 use: `docs/experiments.md`.
+- Which data showcases S8 and S9 use: `docs/experiments.md`.
 - Taking words out for tasks that write a text or rank segments. No experiment needs it.
 - Changing characters, as self-supervised tasks do (`specs/data/prepare.md`), in a text with placeholders.
 
 ## Open questions
 - **Two placeholders that say the same.** The model isn't told whether they are the same word. Characters would show that, and two placeholders of type animal don't. Nor can a template ask for two different animals. A number as one more feature would solve both, and is one more thing to learn.
-- **E4 compares typed with generic placeholders for entity tagging,** and for that task the type is the answer. So by PLACEHOLDERS-3 the two are the same. Either the type may be known there, and then the model can copy it, or typed means something else than the label, such as `concept:human`.
 - **Is a placeholder for several words still `segment:word`?** Built that way, because there is one token for all of them. "new york" has two words, and its placeholder is one.
 - **How large is the share?** BERT hid 80% of the chosen words. For text that was redacted for good, it is everything. The settings say it, and there is no default.

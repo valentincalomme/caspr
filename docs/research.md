@@ -297,7 +297,7 @@ Paper: 3.3.3.
 
 - A placeholder is an ordinary span with no text. Its features carry the meaning. It is not a special token to learn.
 - **What a template needs:** the real word has to say the same as the placeholder, as a declared feature. On made-up words, templates alone were then enough for words that the model had never seen. Learning which words fit as a task was not enough (8.25). Before 28 December, we expected that such a task would do.
-- **Templates are a showcase of why features are useful, and not an experiment (Valentin, 28 December).** S8 in `docs/experiments.md`.
+- **Templates and redacted text are showcases of why features are useful, and not experiments (Valentin, 28 and 29 December).** S8 and S9 in `docs/experiments.md`.
 - Say "learns from redacted data", not "guarantees privacy". The remaining context, or the features themselves, can still identify someone.
 - The step from template to real text has to be tested, because placeholders contain no characters.
 
@@ -416,8 +416,7 @@ Letters refer to `docs/experiments.md`.
 | B. Each task and language alone, together, and all but one | RQ2 | Most lose clearly when learned together, or word-level signals do not reduce the data NLI needs |
 | C. New task score by examples seen and by how much is changed, plus change on old tasks | RQ3 | Needs as much data as the baseline, or old tasks drop clearly |
 | D. Score with no, correct and wrong hints, and with a target distribution | RQ4 | Hints do nothing, or wrong hints override clear evidence |
-| E. Typed vs generic redaction | RQ1 | Types add nothing |
-| Showcases S1, S3, S4, S5, S8 | Illustrations | No claim attached |
+| Showcases S1, S3, S4, S5, S8, S9 | Illustrations | No claim attached |
 
 ## 6. Conclusions
 

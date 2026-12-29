@@ -61,7 +61,7 @@ def problems_in(spec: Spec, *, root: Path, tested: set[str], headings: set[str])
     fields = spec.fields
     if fields["built"] not in ("yes", "no"):
         yield f"built is '{fields['built']}', not yes or no"
-    if not re.fullmatch(r"all|none|(?:[A-E]|S\d)(?:, (?:[A-E]|S\d))*", fields["needed for"]):
+    if not re.fullmatch(r"all|none|(?:[A-D]|S\d)(?:, (?:[A-D]|S\d))*", fields["needed for"]):
         yield f"needed for is '{fields['needed for']}', not all, none, or experiments such as A, B"
     if fields["thesis"] != "none" and fields["thesis"] not in headings:
         yield f"no section '{fields['thesis']}' in paper/"
