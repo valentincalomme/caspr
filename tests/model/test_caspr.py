@@ -114,7 +114,7 @@ def test_only_what_was_asked_for_gets_a_distance() -> None:
 def test_only_who_sees_what_is_written_uses_it() -> None:
     """Two requests about the same text, one with a character before it. The encoder reads the same as without."""
     model, new, read = random_model(), NewText(input=CHARACTERS, task=TASK, candidates=(A, B)), list[Tensor]()
-    model.encoder.register_forward_pre_hook(lambda _, given: read.append(given[0]))  # type: ignore[attr-defined]
+    model.encoder.register_forward_pre_hook(lambda _, given: read.append(given[0]))  # ty: ignore[missing-attribute]
     without, other = new.ask(1), new.ask(1, [new.put(0, C)])
     alone = model(make_batch([without], VOCABULARY))
     both = model(make_batch([without, other], VOCABULARY))
@@ -127,7 +127,7 @@ def test_only_who_sees_what_is_written_uses_it() -> None:
 def test_inputs_can_be_read_once_and_asked_often() -> None:
     """In parts, and in another order than they were read in."""
     model, read = random_model(dropout=0.5), list[int]()
-    model.encoder.register_forward_pre_hook(lambda _, given: read.append(len(given[0])))  # type: ignore[attr-defined]
+    model.encoder.register_forward_pre_hook(lambda _, given: read.append(len(given[0])))  # ty: ignore[missing-attribute]
     predictor = Predictor(model=model, vocabulary=VOCABULARY)
     texts = [CHARACTERS, Input(tokens=CHARACTERS.tokens[:1]), Input(tokens=CHARACTERS.tokens[:2])]
     requests = [replace(request_with(A, B, C), input=text) for text in texts]

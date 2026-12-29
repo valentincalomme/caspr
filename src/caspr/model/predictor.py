@@ -4,7 +4,7 @@ Spec: specs/model/predictor.md
 """
 
 import math
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -82,7 +82,7 @@ class Predictor:
         return next(self.model.parameters()).device
 
     @contextmanager
-    def quiet(self) -> Iterator[None]:
+    def quiet(self) -> Generator[None]:
         """Turn off dropout and learning for a while."""
         training = self.model.training
         self.model.eval()

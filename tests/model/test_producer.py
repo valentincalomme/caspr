@@ -54,7 +54,7 @@ def test_what_was_learned_is_written(learned: tuple[Producer, Predictor, list[Ne
     """The encoder gets every text once, and never anything that was written."""
     producer, predictor, texts = learned
     read: list[int] = []
-    hook = predictor.model.encoder.register_forward_pre_hook(  # type: ignore[attr-defined]
+    hook = predictor.model.encoder.register_forward_pre_hook(  # ty: ignore[missing-attribute]
         lambda _, given: read.append(int(given[1].present.sum()))
     )
     assert write(predictor, producer, texts, at_most=9) == list(WORDS.values())

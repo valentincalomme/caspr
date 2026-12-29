@@ -66,7 +66,7 @@ def folder(tmp_path: Path) -> Path:
 
 def settings(words: str) -> FeatureSettings:
     """Two levels, and no other features."""
-    return FeatureSettings(size=8, levels=2, merge=GatedSettings(kind="gated"), files={}, words=words)  # type: ignore[arg-type]
+    return FeatureSettings(size=8, levels=2, merge=GatedSettings(kind="gated"), files={}, words=words)  # ty: ignore[invalid-argument-type]
 
 
 def declare(folder: Path, words: str = "certain", seed: int = 0) -> Declare:
