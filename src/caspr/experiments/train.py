@@ -40,13 +40,15 @@ from caspr.experiments.build import (
     RELATIONS,
     build_annotator,
     build_course,
-    build_features,
+    build_declare,
+    build_redaction,
     build_rules,
     build_word_pairs,
 )
 from caspr.experiments.saved import Start, features_of, start_model
 from caspr.experiments.settings import (
     DataSettings,
+    EverythingSettings,
     FewWordSettings,
     LabelSettings,
     MetricName,
@@ -59,6 +61,7 @@ from caspr.experiments.settings import (
 )
 from caspr.model.predictor import Predictor
 from caspr.objective.hinge import RankingHinge
+from caspr.training.adapt import place_by_average
 from caspr.training.fit import FitSettings, Outcome, Symbols, Training
 
 DATA = Path("data")
@@ -181,8 +184,7 @@ CORPORA: Mapping[str, Known] = {
 
 def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
     """Read the data, make the examples of every task, and declare what is known."""
-    features = features_of(settings.features)
-    declare = Declare(source=build_features(features, seed=settings.seed), levels=features.levels)
+    declare = build_declare(features_of(settings.features), seed=settings.seed, file=file)
     named, described = settings.tasks.named, settings.tasks.data
     word_pairs = build_word_pairs(
         {name: task for name, task in named.items() if isinstance(task, FewWordSettings | RealWordSettings)}, file=file
@@ -190,7 +192,8 @@ def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
     needs: dict[str, frozenset[str]] = {}
     for task in named.values():
         if isinstance(task, OnData):
-            needs[task.data] = needs.get(task.data, frozenset()) | build_annotator(task).needs
+            taken_out = {task.redact.concept} if isinstance(task, LabelSettings) and task.redact else set[str]()
+            needs[task.data] = needs.get(task.data, frozenset()) | build_annotator(task).needs | taken_out
     # Every source is read once, whatever the number of tasks
     data = {name: read(described[name], own) for name, own in needs.items()}
     tasks = {}
@@ -201,8 +204,9 @@ def prepare(settings: RunSettings, *, read: Read = load) -> dict[str, TaskData]:
             made = word_pairs[name]
             tasks[name] = _task_data(made.splits, task.metric, made.report(), hidden)
         else:
+            hidden = replace(declare, hidden_keys=frozenset(task.hidden_keys))
             tasks[name] = _on_data(
-                name, task, data[task.data], described=described[task.data], declare=declare, seed=settings.seed
+                name, task, data[task.data], described=described[task.data], declare=hidden, seed=settings.seed
             )
     return tasks
 
@@ -226,18 +230,22 @@ def _on_data(  # noqa: PLR0913, only called by the function above
         part = seed if split == "train" else 0
         used[split] = records if count == "all" else take(records, count, plan=plan, part=part)
     seeds = {split: f"{seed if split == 'train' else plan.seed}, {name}, {split}" for split in used}
+    training = chain
+    if isinstance(task, LabelSettings) and task.redact is not None and used["train"]:  # and never what is scored
+        training = replace(chain, annotator=build_redaction(task.redact, annotator, used["train"]))
     splits: dict[str, list[Example]] = {
-        split: chain.examples(records, seed=seeds[split]) for split, records in used.items()
+        split: (training if split == "train" else chain).examples(records, seed=seeds[split])
+        for split, records in used.items()
     }
     for split in ("train", "test"):
-        if not splits[split]:
+        if not splits[split] and task.records()[split]:
             msg = f"the task '{name}' has no examples in {split}"
             raise ValueError(msg)
     made = _task_data(splits, task.metric, data.report(), declare)
-    renewed = chain.renewed(used["train"], seed=seeds["train"])
+    renewed = training.renewed(used["train"], seed=seeds["train"])
     if renewed is not None:
         made = replace(made, in_round=lambda number: _declared(renewed.in_round(number), declare))
-    if isinstance(task, LabelSettings) and "word overlap" in task.references:
+    if isinstance(task, LabelSettings) and "word overlap" in task.references and used["train"]:
         known, test = ([_two_texts(record) for record in used[split]] for split in ("train", "test"))
         overlap = WordOverlap.learn(known, _answers(splits["train"]), negations=_negations(described.language))
         score = accuracy(overlap.answer(test), _answers(splits["test"]))
@@ -258,6 +266,9 @@ def _task_data(splits: Mapping[str, Sequence[Example]], metric: MetricName, repo
         if known and test
         else {}
     )
+    if declare.words is not None:
+        inputs = (example.input for examples in splits.values() for example in examples)
+        report = f"{declare.words.report(inputs)}\n{report}"
     return TaskData(
         splits={split: [declare.example(example) for example in examples] for split, examples in splits.items()},
         metric=METRICS[metric],
@@ -306,16 +317,24 @@ def train(
     `look` gets the number of the round, and per task the scores on the first 1,000 training examples and on
     development.
     """
-    training = settings.training
-    examples = {name: task.splits.get("train", ()) for name, task in tasks.items()}
+    training, features = settings.training, settings.features
+    # A task can be there only to be tested
+    examples = {name: own for name, task in tasks.items() if (own := task.splits.get("train", ()))}
+    if training.rounds and not examples:
+        msg = "no task has examples to train on, so the number of rounds has to be 0"
+        raise ValueError(msg)
+    sampler = settings.tasks.sampler if examples else EverythingSettings(kind="everything")  # without tasks: nothing
     start = start_model(settings)
     predictor = start.predictor
+    known = len(predictor.vocabulary)
+    if isinstance(features, SavedFeatureSettings) and features.new_answers == "averaged":
+        place_by_average(predictor, [example for own in examples.values() for example in own])
 
     def on_round(number: int) -> None:
         if number % training.metrics.every == 0:
             scores: dict[str, float] = {}
             for name, task in tasks.items():
-                seen = {"training": examples[name][:1000], "development": task.splits.get("dev", ())}
+                seen = {"training": examples.get(name, ())[:1000], "development": task.splits.get("dev", ())}
                 scores |= {f"{name}/{kind}": _score(predictor, task, some) for kind, some in seen.items() if some}
             look(number, scores)
 
@@ -325,17 +344,16 @@ def train(
         in_round=_joined(tasks),
         vocabulary=predictor.vocabulary,
         objective=RankingHinge(epsilon=training.epsilon),
-        course=build_course(settings.tasks.sampler, examples, batch_size=training.batch_size, seed=settings.seed),
+        course=build_course(sampler, examples, batch_size=training.batch_size, seed=settings.seed),
         rules=build_rules(training.stop),
         settings=FitSettings(
             rounds=training.rounds,
             seed=settings.seed,
             learning_rate=training.learning_rate,
             weight_decay=training.weight_decay,
-            symbols=LEARNING[settings.features.frozen]
-            if isinstance(settings.features, SavedFeatureSettings)
-            else "all",
+            symbols=LEARNING[features.frozen] if isinstance(features, SavedFeatureSettings) else "all",
         ),
+        known=known,
     ).run(on_round=on_round, checkpoint=checkpoint, save_every=training.checkpoints.every)
     parameters = sum(parameter.numel() for parameter in predictor.model.parameters())
     return Trained(start=start, parameters=parameters, outcome=outcome)

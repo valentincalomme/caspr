@@ -1,0 +1,59 @@
+name = "colors"
+description = "How much has to change before the first model knows a new kind?"
+training = "short"
+
+[tasks.sampler]
+kind = "everything"
+
+[tasks.data.sentences]
+source = "food and animals"
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0, stratified_by = "kind" }
+
+[tasks.data.new_sentences]
+source = "colors"
+language = "en"
+split = { train = 60, dev = 20, test = 20, seed = 0 }
+
+[tasks.named.kind]             # what the model knew. It is only tested
+kind = "label"
+data = "sentences"
+concept = "kind"
+metric = "accuracy"
+train_records = 0
+
+[tasks.named.new_kind]
+kind = "label"
+data = "new_sentences"
+concept = "kind"
+candidates = ["food", "animal", "color"]
+metric = "accuracy"
+train_records = 4
+
+[versions.declared]            # the new label is only a candidate, and nothing is trained
+features.checkpoint = "kinds.pt"
+model.checkpoint = "kinds.pt"
+training.rounds = 0
+
+[versions.placed]              # it lies where the examples of it are, and nothing is trained
+features = { checkpoint = "kinds.pt", new_answers = "averaged" }
+model.checkpoint = "kinds.pt"
+training.rounds = 0
+
+[versions.tokens]              # only the embeddings of what is new are trained
+features = { checkpoint = "kinds.pt", new_answers = "averaged", frozen = "known" }
+model = { checkpoint = "kinds.pt", frozen = ["connector", "encoder", "reader", "projector"] }
+training.rounds = 60
+
+[versions.everything]          # the whole model is trained further
+features.checkpoint = "kinds.pt"
+model.checkpoint = "kinds.pt"
+training.rounds = 60
+
+[versions.from_scratch]        # a new model, on the new examples only
+features = "none"
+model = "tiny"
+training.rounds = 60
+
+[sweep]
+seed = [0, 1]

@@ -7,7 +7,7 @@ import pytest
 import torch
 from torch import Tensor
 
-from caspr.core.requests import Input, PlacedToken, Request
+from caspr.core.requests import Input, NewText, PlacedToken, Request
 from caspr.core.tokens import Feature, Token, Weighted
 from caspr.core.vocabulary import Vocabulary
 from caspr.model.batch import make_batch, token_ids
@@ -36,15 +36,15 @@ def test_short_inputs_are_filled_up_and_marked() -> None:
     assert batch.input_places.present.tolist() == [[True, True, True], [True, False, False]]
     assert batch.input_places.starts[0].tolist() == [0, 1, 2]
     assert batch.input_places.ends[0].tolist() == [1, 2, 3]
-    assert batch.task_places.ends.tolist() == [[3], [1]]
+    assert batch.asked.task_places.ends.tolist() == [[3], [1]]
 
 
 def test_requests_with_other_candidates_share_a_batch() -> None:
     """Every candidate is there once, and only allowed for who asked for it."""
     requests = [request_for("a", A, B), request_for("b", C, B)]
     batch = make_batch(requests, vocabulary_of(*requests))
-    assert batch.candidate_tokens == (A, B, C)
-    assert batch.allowed.tolist() == [[True, True, False], [False, True, True]]
+    assert batch.asked.candidate_tokens == (A, B, C)
+    assert batch.asked.allowed.tolist() == [[True, True, False], [False, True, True]]
 
 
 def feature(role: str, token: Token, *, polarity: float = 1.0, weight: float = 1.0) -> Weighted:
@@ -67,7 +67,7 @@ def test_features_are_passed_on_in_groups() -> None:
     )
     request = request_for("a", dutch, B)
     vocabulary = vocabulary_of(request)
-    ids = make_batch([request], vocabulary).candidates
+    ids = make_batch([request], vocabulary).asked.candidates
     table = list(zip(ids.keys.tolist(), ids.values.tolist(), strict=True))
 
     def symbols(token: Token) -> tuple[int, int]:
@@ -162,8 +162,8 @@ def test_requests_about_one_input_share_a_row() -> None:
     other = request_for("abc", A, B)
     batch = make_batch([asked[0], other, asked[1]], vocabulary_of(*asked, other))
     assert batch.inputs.where.shape == (2, 3)
-    assert (batch.rows.tolist(), batch.columns.tolist()) == ([0, 1, 0], [0, 0, 1])
-    assert batch.task_places.present.tolist() == [[True, True], [True, False]]
+    assert (batch.asked.rows.tolist(), batch.asked.columns.tolist()) == ([0, 1, 0], [0, 0, 1])
+    assert batch.asked.task_places.present.tolist() == [[True, True], [True, False]]
 
 
 def test_places_say_which_segment_they_are_in() -> None:
@@ -173,5 +173,21 @@ def test_places_say_which_segment_they_are_in() -> None:
     assert batch.input_places.segments.tolist() == [[0, 0, 1, 1, 1]]
     assert batch.input_places.starts.tolist() == [[0, 1, 0, 1, 2]]
     assert batch.input_places.offsets.tolist() == [[0, 0, 2, 2, 2]]
-    assert batch.task_places.segments.tolist() == [[-1, 1, 2]]
-    assert batch.task_places.offsets.tolist() == [[0, 2, 5]]
+    assert batch.asked.task_places.segments.tolist() == [[-1, 1, 2]]
+    assert batch.asked.task_places.offsets.tolist() == [[0, 2, 5]]
+
+
+def test_what_is_written_is_there_once() -> None:
+    """Every task has its own view of it. The second text has nothing, which is filled up with something unseen."""
+    first, second = (
+        NewText(input=request_for(text, A, B).input, task=TASK, candidates=(A, B)) for text in ("abc", "ab")
+    )
+    a, b = first.put(0, A), first.put(1, B)
+    asked = [first.ask(1, [a]), second.ask(0), first.ask(2, [a, b])]
+    assert make_batch(asked[1:2], vocabulary_of(*asked)).asked.written is None
+    written = make_batch(asked, vocabulary_of(*asked)).asked.written
+    assert written is not None
+    assert written.places.starts.tolist() == [[0, 1], [0, 0]]
+    assert written.places.segments.tolist() == [[1, 1], [1, 1]]
+    assert written.places.offsets[0].tolist() == [3, 3]
+    assert written.seen.tolist() == [[[True, False], [True, True]], [[False, False], [False, False]]]

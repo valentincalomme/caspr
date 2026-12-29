@@ -21,9 +21,12 @@ Says what the model gets: an input, a task placed on it, and the candidates. An 
 - **REQUEST-8** A ranked answer says that the right candidate is nearer than all others, and every group that comes next nearer than all later groups. Candidates in one group are not compared.
 - **REQUEST-9** Two ranks of the same task say that the higher one is nearer to the high end, and the lower one nearer to the low end. Equal ranks, and ranks of different tasks, say nothing.
 - **REQUEST-10** One input can have many targets.
+- **REQUEST-11** A target can come with characters of a new text that are written already. They are not in the input, and only this target sees them.
+- **REQUEST-12** A new text is a segment after the last one of the input. A request for one of its characters places the task there. What is written at that place can't be shown with it.
 
 ## Not included
 - How a text becomes an input: `specs/data/segments.md`.
+- In which order the characters of a new text are asked for: `specs/model/producer.md`.
 - A key that traces an example to its source.
 
 ## Open questions

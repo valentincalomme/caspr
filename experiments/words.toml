@@ -1,0 +1,14 @@
+name = "words"
+description = "RQ1: does it help to say which words there are, and what they mean? Shuffled meanings are the control. Proposed rule, before any run: the design stays, unless another version is better by more than the spread between seeds."
+features = "words"
+model = "small"
+tasks = "massive"
+training = "until_learned"
+
+[override.tasks]
+named.intent.known = ["language"]
+named.slot.known = ["language"]
+
+[sweep]
+features.words = ["no", "bare", "certain", "shuffled"]
+seed = [0, 1, 2]

@@ -102,7 +102,9 @@ def test_every_part_can_be_written_and_read_back(name: str, text: str, size: int
         at_most=2,
     )
     sampler = AdaptiveSettings(kind="adaptive", steps=size, watched=1, watch_from=2, minimum_share=share)
-    features = replace(run.features, files={name: FileSettings(path=text), "characters": FileSettings(shuffled=True)})
+    features = replace(
+        run.features, files={name: FileSettings(path=text), "characters": FileSettings(shuffled=True)}, words="bare"
+    )
     model = replace(run.model, size=size, dropout=share)
     tasks = TaskSettings(sampler=sampler, data=run.tasks.data, named={name: real, **run.tasks.named})
     training = replace(run.training, epsilon=share, stop={name: LimitSettings(kind="hours", limit=share)})
@@ -110,7 +112,7 @@ def test_every_part_can_be_written_and_read_back(name: str, text: str, size: int
     assert parse(RunSettings, tomllib.loads(to_toml(changed))) == changed
     assert parse(FeatureSettings, tomllib.loads(to_toml(features))) == features
     assert parse(ModelSettings, tomllib.loads(to_toml(model))) == model
-    old = SavedFeatureSettings(checkpoint=text, frozen="known", files=features.files)
+    old = SavedFeatureSettings(checkpoint=text, frozen="known", files=features.files, words="certain")
     trained = replace(changed, features=old, model=SavedModelSettings(checkpoint=text, frozen=("encoder", "reader")))
     assert parse(RunSettings, tomllib.loads(to_toml(trained))) == trained
     assert parse(TaskSettings, tomllib.loads(to_toml(tasks))) == tasks
@@ -154,6 +156,36 @@ seed = [0, 1]
     )
     runs = [(to_toml(run.features).count("[files."), run.training.epsilon, run.seed) for run in experiment.runs]
     assert runs == [(files, epsilon, seed) for files in (0, 2) for epsilon in (0.0, 0.2) for seed in (0, 1)]
+
+
+@pytest.mark.spec("CONFIG-26")
+def test_settings_can_change_together(folder: Path) -> None:
+    """Every version is combined with every seed. What a version doesn't give comes from the files."""
+    text = """
+tasks = "sick"
+training = "until_learned"
+
+[versions.first]
+features = "none"
+model = "small"
+training.rounds = 0
+
+[versions.second]
+features = { checkpoint = "old.pt", new_answers = "averaged" }
+model.checkpoint = "old.pt"
+
+[sweep]
+seed = [0, 1]
+"""
+    experiment = read(folder, text)
+    assert experiment.swept == ("version", "seed")
+    assert experiment.labels == (("first", "0"), ("first", "1"), ("second", "0"), ("second", "1"))
+    first, _, second, _ = experiment.runs
+    assert isinstance(first.model, ModelSettings)
+    assert second.features == SavedFeatureSettings(checkpoint="old.pt", new_answers="averaged")
+    assert second.model == SavedModelSettings(checkpoint="old.pt")
+    assert (first.training.rounds, second.training.rounds > 0) == (0, True)
+    assert first.tasks == second.tasks
 
 
 def test_a_swept_list_fits_in_one_cell(folder: Path) -> None:
@@ -200,6 +232,16 @@ def test_an_extra_task_is_one_table(folder: Path) -> None:
             r"'model\.encoder' is swept, so nothing else",
         ),
         ("sweep.seed.x = [1]", "seed"),
+        ("versions.a.seed = 1\nsweep.seed = [1]", "'seed' is swept, so nothing else in this file can give it"),
+        ("seed = 0\nversions.a.seed = 1", "'seed' differs per version, so nothing else in this file can give it"),
+        ("seed = 0\nversions.a.model = 'small'", "'model' differs per version, so nothing else"),
+        (
+            "seed = 0\nversions.a.model.size = 8\noverride.model.size = 4",
+            r"'model\.size' differs per version, so nothing else",
+        ),
+        ("seed = 0\nversions.a = 3", r"versions\.a: should be a table, got 3"),
+        ("seed = 0\nversions = 3", "versions: should be a table, got 3"),
+        ("seed = 0\nversions.a.model.sise = 3", r"model\.sise: Unexpected keyword argument"),
         ("seed = [", r"test\.toml can't be read"),
     ],
 )
@@ -227,6 +269,7 @@ def test_a_file_that_does_not_exist_is_an_error(folder: Path) -> None:
         ('checkpoint = "a.pt"', 'checkpoint = "b.pt"', "needs the features from the same checkpoint"),
         (None, 'checkpoint = "b.pt"', "needs the features from the same checkpoint"),
         ("size = 3", None, r"features\.levels: Field required"),
+        ('checkpoint = "a.pt"\nnew_answers = "x"', None, r"new_answers: Input should be 'declared' or 'averaged'"),
     ],
 )
 def test_what_a_checkpoint_decides_can_not_be_given(
@@ -267,7 +310,7 @@ def test_what_may_be_left_out(tiny: RunSettings, tiny_features: FeatureSettings)
     optional = (
         *('train_records = "all"', 'dev_records = "all"', 'test_records = "all"', 'segments = "all"'),
         *("known = []", 'asked_of = "input"', "candidates = []", "given_away_by = []", 'references = ["word overlap"]'),
-        'space = "relation"',
+        *('space = "relation"', "hidden_keys = []", 'words = "no"'),
     )
     for line in optional:
         assert f"{line}\n" in short

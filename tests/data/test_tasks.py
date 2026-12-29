@@ -9,11 +9,12 @@ from random import Random
 
 import pytest
 
-from caspr.core.requests import Example, Rank, Request, compare
+from caspr.core.requests import END, Example, Rank, compare
 from caspr.core.tokens import Token
 from caspr.data.records import Answer, At, Choice, Label, Origin, Record, Segment, Text
 from caspr.data.segments import HIDDEN, LastSegmentInput
-from caspr.data.tasks import END, Annotator, Task, make_examples, write
+from caspr.data.tasks import Annotator, Task, make_examples
+from caspr.model.producer import AllAtOnce, InRounds, OneAtATime, Producer
 
 ENGLISH, FRENCH = Token(language="english"), Token(language="french")
 SPACES = {
@@ -89,10 +90,14 @@ ORDER = Task(concept="order", answer=Rank, asked_of="segment", candidates=("star
 
 
 def ask(
-    about: Record, *tasks: Task, known: tuple[str, ...] = (), spaces: Mapping[str, tuple[str, ...]] = SPACES
+    about: Record,
+    *tasks: Task,
+    known: tuple[str, ...] = (),
+    spaces: Mapping[str, tuple[str, ...]] = SPACES,
+    producer: Producer = OneAtATime(),  # noqa: B008, it never changes
 ) -> list[Example]:
     """The examples of one record."""
-    return make_examples(Annotator(tasks=tasks, known=known), [about], spaces=spaces, seed="0")
+    return make_examples(Annotator(tasks=tasks, known=known, producer=producer), [about], spaces=spaces, seed="0")
 
 
 def shown(example: Example, segment: int = 0) -> str:
@@ -168,9 +173,8 @@ def test_tasks_that_are_asked_together_share_one_example() -> None:
     assert len(example.targets) == 9
     assert [str(token) for token in example.targets[0].candidates] == ["correctness:wrong", "correctness:right"]
     assert len(list(compare(example))) == 4 + 6 + 3
-    # A text that has to be written needs another input for every character
-    together = ask(ANNA, SENTIMENT, TRANSLATION)
-    assert len(together) == 1 + len("Anna loves Ghent") + 1
+    # A text that has to be written is an example by itself
+    assert [len(one.targets) for one in ask(ANNA, SENTIMENT, TRANSLATION)] == [1, len("Anna loves Ghent") + 1]
 
 
 @pytest.mark.spec("TASKS-13")
@@ -200,40 +204,35 @@ def test_a_hidden_text_is_asked_for_character_by_character() -> None:
     assert not {"G", "t"} & {one.token.value for one in example.input.tokens if one.start >= 15}
 
 
-@pytest.mark.spec("TASKS-5")
-def test_a_text_is_written_one_character_at_a_time() -> None:
-    """Every example sees the right characters before it, as a segment of its own. The last answer ends the text."""
+@pytest.mark.spec("TASKS-17", "REQUEST-11", "REQUEST-12")
+def test_a_text_to_write_is_one_example() -> None:
+    """Every character is asked for on a segment after the text, and so is the end. The text itself stays as it is."""
     pair = record("cat", labels=[Label("plural", Text("cats"))])
-    made = ask(pair, Task(concept="plural", answer=Text))
-    assert [shown(one, segment=1) for one in made] == ["", "c", "ca", "cat", "cats"]
-    assert [one.answers() for one in made] == [[Token(character=letter)] for letter in "cats"] + [[END]]
-    assert {shown(one) for one in made} == {"cat"}
-    placed = [(one.targets[0].task.segment, one.targets[0].task.start) for one in made]
-    assert placed == [(1, 0), (1, 1), (1, 2), (1, 3), (1, 4)]
+    [example] = ask(pair, Task(concept="plural", answer=Text))
+    assert shown(example) == "cat"
+    assert example.input.segment_lengths == (3,)
+    assert asked(example) == [("plural", 1, n, n + 1, right) for n, right in enumerate([*"cats", "end"])]
+    written = ["".join(one.token.value for one in target.written) for target in example.targets]
+    assert written == ["", "c", "ca", "cat", "cats"]
+    assert {one.segment for target in example.targets for one in target.written} == {1}
 
 
-@pytest.mark.spec("TASKS-5")
-def test_a_written_text_continues_what_was_written_before() -> None:
-    """With a made-up model that copies the word and adds an s. One text is cut off."""
-    plural = Task(concept="plural", answer=Text)
-
-    def predict(requests: Sequence[Request]) -> list[Token]:
-        given = []
-        for request in requests:
-            placed = [one for one in request.input.tokens if one.token.key == "character"]
-            word = [one.token for one in placed if one.segment == 0]
-            given.append([*word, Token(character="s"), END][request.task.start])
-        return given
-
-    written = write(
-        Annotator(tasks=(plural,)),
-        [record(word) for word in ("cat", "a", "elephant")],
-        task=plural,
-        spaces=SPACES,
-        predict=predict,
-        at_most=5,
-    )
-    assert written == ["cats", "as", "eleph"]
+@pytest.mark.spec("TASKS-17")
+def test_a_producer_decides_what_is_asked() -> None:
+    """Places after the end are the end too. An annotator without one can't make examples."""
+    pair, plural = record("cat", labels=[Label("plural", Text("cats"))]), Task(concept="plural", answer=Text)
+    [example] = ask(pair, plural, producer=AllAtOnce(spare=1))
+    assert [answer.value for answer in example.answers()] == [*"cats", "end", "end"]
+    assert not any(target.written for target in example.targets)
+    [example] = ask(pair, plural, producer=InRounds(spare=1))
+    places = {target.task.start for target in example.targets}
+    seen = {one.start: one.token for one in example.targets[0].written}
+    assert places | seen.keys() == set(range(6))
+    assert all(token == (Token(character="cats"[place]) if place < 4 else END) for place, token in seen.items())
+    with pytest.raises(ValueError, match="'plural' writes a text, so the annotator needs a producer"):
+        Annotator(tasks=(plural,))
+    assert Annotator(tasks=(plural,), producer=InRounds()).varies
+    assert not Annotator(tasks=(plural,), producer=OneAtATime()).varies
 
 
 @pytest.mark.spec("TASKS-14")

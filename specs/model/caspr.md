@@ -17,6 +17,7 @@ Puts the merge, the connector, the encoder, the reader and the projector togethe
 - **MODEL-3** The parts are passed in, so any of them can be replaced by another with the same protocol.
 - **MODEL-4** The candidates that share a batch with a request don't change its distances.
 - **MODEL-6** Requests about the same input are read together, so the encoder reads that input once.
+- **MODEL-7** Characters of a new text that are written already change the answers of the requests they come with, and no others. The encoder never gets them.
 
 ## Not included
 - Learning: `specs/objective/hinge.md`.

@@ -13,4 +13,5 @@ kind = "label"
 data = "sentences"
 concept = "word_class"
 asked_of = "stretch"    # because Chinese and Japanese have no spaces between words
+hidden_keys = ["concept"]  # only words of some classes have a meaning, and the treebank says which
 metric = "accuracy"

@@ -1,0 +1,14 @@
+name = "task_place"
+description = "Does a task get a place in the text, or is it mixed with what stands there? Proposed rule, before any run: the design stays, unless another version is better by more than the spread between seeds."
+features = "default"
+model = "small"
+tasks = "massive"
+training = "until_learned"
+
+[override.tasks]
+named.intent.known = ["language"]
+named.slot.known = ["language"]
+
+[sweep]
+model.reader.kind = ["attention", "mixed"]
+seed = [0, 1, 2]

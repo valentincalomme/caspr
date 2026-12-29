@@ -20,8 +20,8 @@ Of 278 checks, 271 were learned: a score of 100% with no loss left. The others a
 | MASSIVE | `intent` | all ten | 256 to 448 |
 | MASSIVE | `which_language` | all ten together | 624 |
 | MASSIVE | `slot` | all ten | 512 to 768 |
-| MASSIVE | `to_english` | nl, fr, de, es, zh, ja, ar, hi, fi | 18542 to 38775 |
-| MASSIVE | `to_dutch` | en, fr, de, es, zh, ja, ar, hi, fi | 23667 to 53200 |
+| MASSIVE | `to_english` | nl, fr, de, es, zh, ja, ar, hi, fi | 1360 to 2624 |
+| MASSIVE | `to_dutch` | en, fr, de, es, zh, ja, ar, hi, fi | 1640 to 2640 |
 | HelpSteer2 | `correctness` | en | 1496 |
 | HelpSteer2 | `more_correct` | en | 208 |
 | HelpSteer2 | `verbosity` | en | 712 |
@@ -44,12 +44,12 @@ Of 278 checks, 271 were learned: a score of 100% with no loss left. The others a
 | Word pairs | `is_a` |  | 576 |
 | XL-WSD | `meaning` | en, nl, fr, de, es, zh, ja | 360 to 744 |
 | WordNet | `kind_of_thing` | en, nl | 400 to 440 |
-| UniMorph | `plural` | en, de | 7216 to 12257 |
-| Universal Dependencies | `plural_from_treebank` | nl, fr | 4015 to 9471 |
-| UniMorph | `past_participle` | en, nl, fr, de | 3575 to 11858 |
-| UniMorph | `conjugation` | en, nl, fr, de | 6696 to 84660 |
-| UniMorph | `subjunctive` | nl, fr, de | 3672 to 83106 |
-| UniMorph | `conditional` | fr | 74664 |
+| UniMorph | `plural` | en, de | 600 to 760 |
+| Universal Dependencies | `plural_from_treebank` | nl, fr | 616 to 1072 |
+| UniMorph | `past_participle` | en, nl, fr, de | 520 to 1224 |
+| UniMorph | `conjugation` | en, nl, fr, de | 616 to 1352 |
+| UniMorph | `subjunctive` | nl, fr, de | 728 to 1512 |
+| UniMorph | `conditional` | fr | 896 |
 | Universal Dependencies | `gender` | nl, fr, de, es, hi | 312 to 504 |
 | Universal Dependencies | `case` | de, fi, ar, hi, and pronouns in en, nl, es | 456 to 696 |
 | Rosetta Code | `programming_language` |  | 360 |
@@ -87,15 +87,15 @@ The self-supervised tasks were done on the requests of MASSIVE:
 ## What the check found
 
 - **Two settings of training mattered.** With a learning rate of 0.002, writing words got stuck at about half of the characters, and with 0.0005 it was learned. With 8 samples per step, questions of XQuAD stopped at 97%, and with 4 they were learned. 97% sounds high, but most words are not in the answer, so it is not.
-- **Writing a text was slow**, because every character was compared with those of the input as well. Now only with those of texts like it. That matters most for a translation from Chinese, which has thousands of characters.
+- **Writing a text is much quicker since 28 December.** A translation into English took 18,542 to 38,775 steps, and now 1,360 to 2,624. Before, every character was an example of its own, and 4 characters were a step. Now a text is one example in which every character is asked for (`specs/model/producer.md`), and 4 texts are a step. Every character is still compared with all characters in texts like it, which are thousands for Chinese.
 - **Words in Chinese and Japanese.** Slots could not be asked there, because a sentence without spaces counted as one word. Every character now counts as a word.
 - **Words in Hindi and Arabic** were cut into pieces at their vowel signs. That is repaired.
 - **Programs in Python** could mostly not be parsed, because the website puts a special space in empty lines. With normal spaces, 792 of 1,139 can.
 - **Answers of XQuAD** stand one character off in 149 cases, 100 of them in Chinese. They are looked up nearby.
-- **French verbs took the longest**, because 186 to 192 forms were learned there instead of 32. The check takes whole verbs, and some French ones have only a few of the forms, or one, so it took more of them.
 
 ## What it doesn't check
 
+- **The tasks that write a text were done again on 28 December,** one character at a time, and all 34 were learned. The rows of the other tasks are from the day before.
 - **Two settings are mixed in this table.** Tasks with two or more texts were done again when texts got a number. The other checks were not repeated, because a single text always has the number 1.
 - **Texts are short.** The limit is 100 characters if there are enough of those, then 200, 400 and 800, and at last that of the settings. For tasks that write a text it starts at 20.
 - **Features** are those that CASPr knows by default: about characters and languages. No features of words are in it.

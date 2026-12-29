@@ -3,12 +3,14 @@
 Spec: specs/core/requests.md
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from itertools import combinations, permutations, product
 from typing import NamedTuple, Self
 
 from caspr.core.tokens import Token
+
+END = Token(boundary="end")  # the answer when a new text is complete
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -61,21 +63,54 @@ class Input:
 
 @dataclass(frozen=True, kw_only=True)
 class Request:
-    """A task placed on an input, with the candidates to choose from."""
+    """A task placed on an input, with the candidates to choose from.
+
+    `written` holds the characters of a new text that are there already. They are not a part of the input.
+    """
 
     input: Input
     task: PlacedToken
     candidates: tuple[Token, ...]
+    written: tuple[PlacedToken, ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse candidates that leave nothing to choose."""
         _refuse_no_choice(self.candidates)
 
     def tokens(self) -> Iterator[Token]:
-        """Every token in the input, the task and the candidates."""
+        """Every token in the input, the task and the candidates, and those that are written already."""
         yield from (placed.token for placed in self.input.tokens)
         yield self.task.token
         yield from self.candidates
+        yield from (placed.token for placed in self.written)
+
+
+class Blank(NamedTuple):
+    """One character of a new text that is asked for, and the places that can be seen while it is chosen."""
+
+    place: int
+    seen: Sequence[int]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewText:
+    """A text that has to be written about an input. The candidates are all characters, and the end."""
+
+    input: Input
+    task: Token
+    candidates: tuple[Token, ...]
+
+    def put(self, place: int, token: Token) -> PlacedToken:
+        """Write one character, or the end. The new text is a segment after the last one, and starts at 0."""
+        return PlacedToken(token=token, segment=len(self.input.segment_lengths), start=place, end=place + 1)
+
+    def ask(self, place: int, written: Sequence[PlacedToken] = ()) -> Request:
+        """Ask for one character, next to others that are written already."""
+        if any(one.start == place for one in written):
+            msg = f"the character at {place} is written already, so asking for it would give the answer"
+            raise ValueError(msg)
+        task = self.put(place, self.task)
+        return Request(input=self.input, task=task, candidates=self.candidates, written=tuple(written))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -98,11 +133,12 @@ class Rank:
 
 @dataclass(frozen=True, kw_only=True)
 class Target:
-    """What one task on an input should give."""
+    """What one task on an input should give. Only this target sees what is `written` already of a new text."""
 
     task: PlacedToken
     candidates: tuple[Token, ...]
     right: Ranked | Rank
+    written: tuple[PlacedToken, ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse an answer that can't be chosen."""
@@ -121,6 +157,13 @@ class Target:
             msg = f"an answer is ranked twice: {[str(token) for token in named]}"
             raise ValueError(msg)
 
+    @classmethod
+    def of(cls, request: Request, answer: Token) -> Self:
+        """Say what the right answer to this request is."""
+        return cls(
+            task=request.task, candidates=request.candidates, right=Ranked(answer=answer), written=request.written
+        )
+
 
 @dataclass(frozen=True, kw_only=True)
 class Example:
@@ -138,13 +181,13 @@ class Example:
     @classmethod
     def single(cls, *, request: Request, answer: Token) -> Self:
         """Make an example of one request with its right answer."""
-        target = Target(task=request.task, candidates=request.candidates, right=Ranked(answer=answer))
-        return cls(input=request.input, targets=(target,))
+        return cls(input=request.input, targets=(Target.of(request, answer),))
 
     def requests(self) -> tuple[Request, ...]:
         """Return what the model is asked, one request per target. The answers are not in it."""
         return tuple(
-            Request(input=self.input, task=target.task, candidates=target.candidates) for target in self.targets
+            Request(input=self.input, task=target.task, candidates=target.candidates, written=target.written)
+            for target in self.targets
         )
 
     def answers(self) -> list[Token]:
@@ -152,11 +195,12 @@ class Example:
         return [target.right.answer for target in self.targets if isinstance(target.right, Ranked)]
 
     def tokens(self) -> Iterator[Token]:
-        """Every token in the input, the tasks and the candidates."""
+        """Every token in the input, the tasks and the candidates, and those that are written already."""
         yield from (placed.token for placed in self.input.tokens)
         for target in self.targets:
             yield target.task.token
             yield from target.candidates
+            yield from (placed.token for placed in target.written)
 
 
 class Distance(NamedTuple):

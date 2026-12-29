@@ -49,6 +49,6 @@ class _Layer(nn.Module):
     @override
     def forward(self, vectors: Tensor, places: Places) -> Tensor:
         normed = self.norm(vectors)
-        vectors = vectors + self.dropout(self.attention(normed, places, normed, places))
+        vectors = vectors + self.dropout(self.attention(normed, places, normed, places, places.present[:, None]))
         out: Tensor = vectors + self.dropout(self.feed_forward(vectors))
         return out

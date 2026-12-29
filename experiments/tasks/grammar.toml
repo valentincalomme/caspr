@@ -24,4 +24,5 @@ kind = "label"
 data = "sentences"
 concept = "case"
 asked_of = "stretch"    # only the words that have one. Which case depends on the sentence
+hidden_keys = ["concept"]  # only base forms have a meaning, and the treebank says which
 metric = "accuracy"

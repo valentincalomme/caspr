@@ -16,7 +16,6 @@ Labels: **Settled**, **Open**, **Parked**, as in the research doc.
 | B | Do signals help each other? Tasks and languages, alone and together | RQ2 |
 | C | Introducing something new, with little data | RQ3 |
 | D | Steering without retraining | RQ4 |
-| E | Placeholders | RQ1 |
 | S1 | Shared labels vs a separate head per task | showcase |
 | S2 | Characters vs subwords | theory and literature, no experiment needed |
 | S3 | Target-to-target loss as an extra signal | showcase |
@@ -24,6 +23,8 @@ Labels: **Settled**, **Open**, **Parked**, as in the research doc.
 | S5 | Attention between queries | showcase |
 | S6 | Layers on top of a trained model (proposal) | showcase |
 | S7 | Signals between inputs | showcase |
+| S8 | Templates | showcase |
+| S9 | Training on redacted text | showcase |
 
 ## 2. Core experiments
 
@@ -84,7 +85,8 @@ Train on the existing tasks, then add a held-out language or task. Measure the n
 | 4 | Train tokens and model | All |
 | 5 | Retrain everything from scratch | All |
 
-- **Step 2 starts from projections (Valentin, 26 December).** Texts in the new language pass through the model, and the average of their projections becomes the start of its embedding. What has to be solved for that is in `docs/implementation.md`, 8.13.
+- **Step 2 starts from projections (Valentin, 26 December).** Texts in the new language pass through the model, and the average of their projections becomes the start of its embedding. It sets half of the vector, because the other half belongs to all languages together. How is in `docs/implementation.md`, 8.13.
+- **Built (28 December):** all five steps, as versions in one settings file. Every version tests every task. An example is in `tutorial/adapting.md`. What is added or held out, how many examples it gets and the baselines are not chosen yet, so there is no file for this experiment in `experiments/`.
 - **An extra condition that this allows:** a new model on features that were already learned. It shows how much of what was learned is in the features, and how much in the model.
 
 - Examples per new class: 0, 10, 100, 1,000. Step 2 onwards needs at least one.
@@ -118,25 +120,6 @@ On the trained model from C, including its new language or task. No weights chan
 - Distributions come from training data or stated knowledge, never from the test labels.
 - A hint must not leave only one possible answer.
 
-### E. Placeholders
-
-| Test | Compare | Watch for |
-|---|---|---|
-| E1. Templates | templates only, 1, 10 or 100 filled-in examples each, both | How many examples one template is worth |
-| E2. Combining knowledge | templates on/off by word lists on/off | Together more than the sum |
-| E3. Redacted data | train on original, typed placeholder, generic marker or removed. Test on real text | Typed recovers most of the loss |
-| E4. Stretch: entity tagging trained on placeholders | generic marker, typed placeholder, typed placeholder plus word lists, realistic replacements | Anything clearly above zero, see below |
-
-- Always test on real text.
-- Add levels of detail: marker only, type, type plus features (a large city in France). Pilán et al. (2022) recommend less specific descriptions over deletion, but nobody in our sources measured what they do for learning.
-- Give placeholders a realistic length, see design check 8.5.
-- Mix placeholders with real words in training. BERT had the same problem with `[MASK]`, which never appears later, and masked only 80% of the chosen words for that reason.
-- Word lists or word pairs teach which words belong to a type (names, cities, animals). Test on words that never appeared in a filled-in example.
-- For NLI: the template states the pattern, the word lists say what belongs to it.
-- If a placeholder's type is also the label to predict, hide the type. Otherwise the model copies.
-- **What others found.** An entity tagger trained on text with `[PERSON]`-style markers found nothing in real text, F1 of 0.00 (Sadani and Kumar, 2026). If CASPr does better in E4, that is a clear result. It is also hard, so keep it as a stretch. Realistic replacements are the strong baseline: 65.6 against 96.0 when trained on the original text in the same paper, and 61.5 against 89.5 in Berg et al. (2019). Both papers point to a lack of variety in the replacements. That is the gap word lists with features should close.
-- When models are trained on original text and only tested on redacted text, typed and generic markers hardly differ (Saha et al., 2026). So train on redacted text, or E3 will show nothing.
-
 ## 3. Showcases
 
 - **S1. Shared labels vs heads.** A new head has no weights for a new label, so it cannot do zero-shot at all. That part is theory. Augenstein et al. (2018) already show shared label embeddings across tasks, with mixed gains. Whether sharing improves results is not guaranteed, so one small run is useful.
@@ -155,6 +138,16 @@ On the trained model from C, including its new language or task. No weights chan
   - **Control:** the same signal with shuffled pairs.
   - **No margin,** as everywhere else. Always train the signal together with other tasks, and report the spread of the projections, to catch that all of them end up on one point.
   - Keep all translations of a sentence in the same split.
+- **S8. Templates (Valentin, 28 December: "more of a showcase as to why features are useful, not worth an experiment per se").** What a model learns from a template holds for a word that it never saw, if that word is declared to mean the same as the placeholder. It took the place of E1 and E2.
+  - **The run exists,** on made-up words and with three seeds (8.25). With the kind of a word declared as a feature, 100% of the real sentences were right. With the kind learned as a task, 27 to 38%, where guessing gives 33%.
+  - **The figure (proposal):** those two numbers next to one template and one real sentence.
+  - No claim about how many filled-in examples a template is worth, because that is no longer measured.
+- **S9. Training on redacted text (Valentin, 29 December: a showcase, and not an experiment).** Does it help to say what was removed? One small run on intents in MASSIVE. The slots of the training texts are replaced in four ways: not at all, by a placeholder with the type, by one without it, or by nothing. The test is on real requests. One figure with the four scores, and no claim that types help in general. It took the place of experiment E.
+  - **It can turn out that types add nothing.** On made-up words, templates only carried over to words that had the same feature declared (8.25), and most real words have none.
+  - **On MASSIVE** 68% of the training requests have a slot that can be taken out. With slots removed, 62 to 151 of 9,965 requests have no text left, in Dutch, English and Chinese, and are not used (counted 28 December). Nothing was trained on it yet. The settings can do it (`redact`, see `specs/data/placeholders.md`).
+  - **Train on redacted text.** When models are trained on original text and only tested on redacted text, typed and generic markers hardly differ (Saha et al., 2026).
+  - Say "learns from redacted data", not "guarantees privacy".
+  - **Not planned anymore:** entity tagging trained on placeholders. An entity tagger trained on text with `[PERSON]`-style markers found nothing in real text, F1 of 0.00 (Sadani and Kumar, 2026). Realistic replacements got 65.6 against 96.0 when trained on the original text in the same paper, and 61.5 against 89.5 in Berg et al. (2019). In CASPr, the type is the answer to that task, so it is hidden, and a placeholder with a type is then the same as one without. Levels of detail, such as "a large city in France" (Pilán et al., 2022), are not planned either.
 
 ## 4. Tasks and data
 
@@ -202,11 +195,22 @@ On the trained model from C, including its new language or task. No weights chan
 
 ### Words as features (Valentin, 27 December 2026)
 Valentin's point: knowledge about words is not always possible. The language may be unknown, the same letters can mean something else in another language, and one word can have several meanings.
-- **How it is declared:** a token that covers the word, with its concept as a feature: `segment:word` means `concept:cat`. That a cat is an animal is a feature of the concept, one level further. The model can represent this today. Finding the words and looking them up is issue 25, and not built.
+- **How it is declared:** a token that covers the word, with its concept as a feature: `segment:word` means `concept:cat`. That a cat is an animal is a feature of the concept, one level further. Built for English and Dutch, as a setting of an experiment (`words = "certain"`, `specs/data/words.md`).
 - **How often it goes wrong, counted on 27 December.** In the wordnets, English and Dutch have 5,345 nouns that are spelled the same, and 799 of those share no meaning, such as "room" and "brand". In the sentences of SICK, about 80% of the English words that can be a noun have several meanings as a noun, and 68% of the Dutch ones. That is a rough upper limit: a word such as "playing" is counted as a noun too. In a Dutch test, always taking the most common meaning is right in 45% of cases (Pasini et al., 2021).
 - **Rule (Settled, Valentin, 27 December):** if we are not sure of a meaning, we don't declare it. The word can still get a bare `segment:word`, which marks where it is and gives attention one place to collect the word in. Not chosen: all possible meanings with weights, or always the most common one.
-- **When is a meaning certain? (proposal)** The language is known and the resource lists one meaning, or the data was made from the resource, as with templates and word pairs.
+- **When is a meaning certain? (proposal, stricter since 28 December)** The language is known, the resource lists one meaning, and the word is surely a base form: in the treebank of its language, it occurs as nothing else. Or the data was made from the resource, as with templates and word pairs, which is not built.
+- **Why one listed meaning is not enough, measured on 28 December.** WordNet has no function words. In the English sentences of SICK, the words with one meaning that occur most often are "are" (a unit of area), "not" and "an" (a university degree). In the Dutch ones, "de" and "is". With the treebank as a second source, 99% of the meanings that could be checked in XL-WSD are right, in both languages, against 66% in English without it.
 - **What the rule costs.** In the sentences of SICK, 20% of the English words that can be a noun have one meaning, and 32% of the Dutch ones. "Dog" has seven, so in running text it gets a bare token. About 40% of the sentences get no meaning at all. So in experiment A the features of words can do little on SICK, and knowledge about words has to come from the grounding tasks.
+- **What the stricter rule leaves, counted with the built code on 28 December:**
+
+  | Data | Words with a meaning | Texts with at least one | The most common ones |
+  |---|---|---|---|
+  | SICK, English | 1.7% | 16% | guitar, soccer, tennis, racing |
+  | SICK, Dutch | 3.5% | 28% | gitaar, gras, blauw, kat |
+  | MASSIVE, English | 2.7% | 17% | york, friday, tuesday, pizza |
+  | MASSIVE, Dutch | 5.7% | 34% | vandaag, e, week, wekker |
+
+  Mistakes are still possible: "york" comes from "New York", and names of several words are not looked up yet. In English, 45% of the words of SICK are listed but not surely a base form. Reading other forms, such as "dogs", with UniMorph would be the next step, but "dog" itself still has seven meanings.
 - **Do bare tokens help?** They made no difference on made-up texts (design check 8.16), which were short, with 60 words. Experiment A gets one extra version: with and without them, on real text.
 - **Meaning as a task (idea of Valentin):** guess the meaning of a word in a sentence. Data: XL-WSD for the concept (English, Dutch, French, German, Spanish, Chinese and Japanese; non-commercial license), WiC-NL and XL-WiC for "the same meaning in two sentences?". With a single word, declaring another language should change the answer: "meer" is a lake in Dutch and a sea in German. That also suits experiment D.
 
@@ -250,7 +254,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 
 ### Translation (second task)
 - Text: MASSIVE requests, parallel in 51 languages including Dutch, and Tatoeba, short sentences.
-- Compare the strategies: one character at a time, all at once, in rounds (8.17). Report quality and speed. All at once is usually worse, because a sentence has several correct translations.
+- Compare the strategies: one character at a time, all at once, in rounds (8.17). Report quality and speed. All at once is usually worse, because a sentence has several correct translations. All three are built, and a task names its way in the settings (`specs/model/producer.md`). In a run, only single characters are scored so far, so runs with another way can't be compared yet. Whole texts by length come with issue 37.
 - Three forms, from safe to ambitious:
   1. **Detect:** are these two texts translations of each other?
   2. **Match:** pick the right translation among candidates. Fits the distance-based design.
@@ -265,7 +269,7 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 - **Combining:** on made-up data, asking for French and plural at once fails if the two were never trained together (8.18). Test it with a few combinations in training, and with two steps.
 
 ### MASSIVE (supporting)
-16,521 public requests per language (11,514 for training, 2,033 for development, 2,974 for testing; counted 27 December), 60 intents, 55 slot types, CC BY 4.0. These are the official parts, and we use our own split of 60, 20 and 20 percent, with all translations of a request together (`specs/data/massive.md`). Source for matching, templates from marked slots, redaction (E3), and tasks with many labels.
+16,521 public requests per language (11,514 for training, 2,033 for development, 2,974 for testing; counted 27 December), 60 intents, 55 slot types, CC BY 4.0. These are the official parts, and we use our own split of 60, 20 and 20 percent, with all translations of a request together (`specs/data/massive.md`). Source for matching, templates from marked slots, redaction (S9), and tasks with many labels.
 
 **First look, not a result (27 December).** One tiny model (size 64, two layers) in Dutch, one seed, on a processor, with 2,000 training requests and 8 rounds. Intents: 11.8% on the test part, against 7.0% for always giving the most common one. Slots: 79.4% of the words, against 79.0%. With 100 requests and 40 rounds it learned 66% of the training intents, and scored 5.3% on the test part. So training works, and nothing can be said yet about how good it gets.
 
@@ -277,7 +281,6 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 | B. Signals | NLI alone, with word pairs, with relatedness, with translation detection |
 | C. Something new | Train NLI in English, add Dutch with 0 to 1,000 pairs. Then add a new task |
 | D. Steering | Declare or change a word relation at inference, and see whether the NLI answer follows |
-| E. Placeholders | NLI templates. Redaction on MASSIVE |
 
 **Risks**
 - NLI is hard for a small model trained from scratch. Run a pilot on SICK before building more. Compare CASPr with its own variants, and do not promise scores close to large pretrained models.
@@ -353,9 +356,8 @@ NLI, translation detection, synonyms and "same kind of thing" share one input fo
 | RQ3. Something new | Dutch, Finnish, and one new task. 0, 10, 100, 1,000 examples, with four ways to adapt | Full on seeds, but short runs | about 200, minutes each |
 | RQ4. Steering | Correct, wrong, irrelevant, and no hints on the models of RQ3 | Full | No training. Hint against sentence: 10 extra |
 | Generation | Plurals and translation of words and short sentences. Three ways to produce text | Medium | 18 |
-| Placeholders | Templates against filled-in examples. Redacted text with and without types | Medium | 24 |
 
-How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 baselines x 4 x 5 = 40. 6 parts x 2 amounts x 3 seeds x 2 tasks = 72. (5 + 1 + 5) x 3 = 33. 3 x 2 = 6. 2 x 3 = 6. 3 things x 4 amounts x 4 ways x 4 to 5 seeds = about 200. 3 ways x 2 tasks x 3 seeds = 18. 4 conditions x 2 amounts x 3 seeds = 24.
+How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 baselines x 4 x 5 = 40. 6 parts x 2 amounts x 3 seeds x 2 tasks = 72. (5 + 1 + 5) x 3 = 33. 3 x 2 = 6. 2 x 3 = 6. 3 things x 4 amounts x 4 ways x 4 to 5 seeds = about 200. 3 ways x 2 tasks x 3 seeds = 18.
 
 **Rules that keep short runs honest**
 1. Compare only runs that had the same training. Never a short one with a long one.
@@ -374,7 +376,7 @@ How the numbers come about: 3 versions x 4 amounts x 5 seeds x 2 tasks = 120. 2 
 | 3 | RQ1, full | The heart of the thesis |
 | 4 | RQ3 and RQ4 | They reuse the models of step 3 |
 | 5 | RQ2 and generation | Largest runs |
-| 6 | Placeholders and the short ablations | They support, and don't carry a claim |
+| 6 | The showcases and the short ablations | They support, and don't carry a claim |
 
 - After step 4 there is a complete thesis with a smaller scope. Steps 5 and 6 make it stronger.
 - Sections 4 to 6 can be written along the way.

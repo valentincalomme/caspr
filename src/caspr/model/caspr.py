@@ -8,7 +8,7 @@ from typing import override
 import torch
 from torch import Tensor, nn
 
-from caspr.model.batch import Batch
+from caspr.model.batch import Asked, Batch, Places, TokenIds
 from caspr.model.connector import Resize
 from caspr.model.encoder import Encoder
 from caspr.model.identity import Merge
@@ -34,11 +34,28 @@ class CasprModel(nn.Module):
     @override
     def forward(self, batch: Batch) -> Tensor:
         """Return distances of shape (requests, candidates), with infinity where a candidate was not asked for."""
-        inputs, tasks = (self.connector(self.merge(tokens)) for tokens in (batch.inputs, batch.tasks))
-        encoded = self.encoder(inputs, batch.input_places)
-        projections = self.projector(self.reader(tasks, batch.task_places, encoded, batch.input_places))
-        candidates = self.merge(batch.candidates)[0]
-        asked = projections[batch.rows, batch.columns]
+        return self.answer(batch.asked, self.encode(batch.inputs, batch.input_places), batch.input_places)
+
+    def encode(self, inputs: TokenIds, places: Places) -> Tensor:
+        """Read the inputs, whatever is asked about them. The result has the shape (inputs, tokens, size)."""
+        return self.encoder(self.connector(self.merge(inputs)), places)
+
+    def answer(self, asked: Asked, encoded: Tensor, places: Places) -> Tensor:
+        """Return the distances for what is asked about inputs that were read."""
+        projections, candidates = self.project(asked, encoded, places), self.merge(asked.candidates)[0]
         # Per number, so that the same epsilon means the same for a small and a large model
-        distances: Tensor = torch.cdist(asked, candidates) / candidates.shape[-1] ** 0.5
-        return distances.masked_fill(~batch.allowed, torch.inf)
+        distances: Tensor = torch.cdist(projections, candidates) / candidates.shape[-1] ** 0.5
+        return distances.masked_fill(~asked.allowed, torch.inf)
+
+    def project(self, asked: Asked, encoded: Tensor, places: Places) -> Tensor:
+        """Return one projection per request, of shape (requests, size of the features).
+
+        What is written of a new text stands next to the encoded input, and only some tasks see it.
+        """
+        tasks, visible = self.connector(self.merge(asked.tasks)), places.present[:, None]
+        if asked.written is not None:
+            encoded = torch.cat([encoded, self.connector(self.merge(asked.written.tokens))], dim=1)
+            places = places.followed_by(asked.written.places)
+            visible = torch.cat([visible.expand(-1, tasks.shape[1], -1), asked.written.seen], dim=-1)
+        projections = self.projector(self.reader(tasks, asked.task_places, encoded, places, visible))
+        return projections[asked.rows, asked.columns]

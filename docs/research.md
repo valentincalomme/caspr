@@ -193,7 +193,7 @@ R-GCN was equal with hidden values, and slightly better without: 85 against 77, 
 - Translation is both a yes/no task about a pair and a generation task. The first is a cheap way to make training tasks, and doesn't replace the second.
 - **Say what to produce with `expects`:** `number:plural`, `language:french`. The language of the source is a feature of the input text. `translates_from` and `translates_to` are dropped.
 - **Length: no limit to words and short phrases.** Longer texts have to be shown too. Slower output is accepted: ByT5 is 1.5 to 2.6 times slower than mT5 on single words, 3.7 to 6.4 on summaries, up to 9.5 on sentence pairs.
-- **How characters are produced: several strategies, to be compared.** One at a time, all at once, or in rounds. That CASPr allows all of them is worth emphasizing. The choice comes later, from evidence and the speed that is needed. First check: only one at a time is reliable when there are several correct answers (8.17).
+- **How characters are produced: several strategies, to be compared.** One at a time, all at once, or in rounds. That CASPr allows all of them is worth emphasizing. The choice comes later, from evidence and the speed that is needed. First check: only one at a time is reliable when there are several correct answers (8.17). The library has all three since 28 December, and shows the same on made-up words (8.21).
 - **Combining is not free.** A model that never saw two expectations together can't combine them (8.18). Train some combinations, or ask in two steps.
 
 ### 3.2 Input structure (Settled)
@@ -296,7 +296,8 @@ Paper: 3.6, with the ways to steer.
 Paper: 3.3.3.
 
 - A placeholder is an ordinary span with no text. Its features carry the meaning. It is not a special token to learn.
-- **The condition:** a template teaches the pattern, and only helps if word pairs or a word category task teach which words fit it. Expected: the two together do more than the sum of each.
+- **What a template needs:** the real word has to say the same as the placeholder, as a declared feature. On made-up words, templates alone were then enough for words that the model had never seen. Learning which words fit as a task was not enough (8.25). Before 28 December, we expected that such a task would do.
+- **Templates and redacted text are showcases of why features are useful, and not experiments (Valentin, 28 and 29 December).** S8 and S9 in `docs/experiments.md`.
 - Say "learns from redacted data", not "guarantees privacy". The remaining context, or the features themselves, can still identify someone.
 - The step from template to real text has to be tested, because placeholders contain no characters.
 
@@ -415,8 +416,7 @@ Letters refer to `docs/experiments.md`.
 | B. Each task and language alone, together, and all but one | RQ2 | Most lose clearly when learned together, or word-level signals do not reduce the data NLI needs |
 | C. New task score by examples seen and by how much is changed, plus change on old tasks | RQ3 | Needs as much data as the baseline, or old tasks drop clearly |
 | D. Score with no, correct and wrong hints, and with a target distribution | RQ4 | Hints do nothing, or wrong hints override clear evidence |
-| E. Templates vs filled-in examples, typed vs generic redaction | RQ1 | A template is worth only a few examples, and types add nothing |
-| Showcases S1, S3, S4, S5 | Illustrations | No claim attached |
+| Showcases S1, S3, S4, S5, S8, S9 | Illustrations | No claim attached |
 
 ## 6. Conclusions
 

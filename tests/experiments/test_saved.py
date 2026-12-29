@@ -1,5 +1,6 @@
 """Tests of saving and loading a trained model."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
@@ -8,7 +9,8 @@ import pytest
 import torch
 from torch import Tensor
 
-from caspr.core.vocabulary import Vocabulary
+from caspr.core.requests import Example
+from caspr.core.vocabulary import Vocabulary, unknown_symbol, value_symbol
 from caspr.data.features import Declare
 from caspr.data.records import Dataset
 from caspr.data.rounds import RoundsByLength
@@ -17,17 +19,23 @@ from caspr.data.ten_pairs import ten_pairs
 from caspr.experiments.build import build_model
 from caspr.experiments.saved import features_of, load_model, save_model, start_model
 from caspr.experiments.settings import (
+    AddedSettings,
     AttentionSettings,
     FeatureSettings,
     FewWordSettings,
     FileSettings,
     GatedSettings,
+    LabelSettings,
+    MixedSettings,
     ModelPart,
     ModelSettings,
+    OneMerge,
+    OneReader,
     RunSettings,
     SavedFeatureSettings,
     SavedModelSettings,
     TransformerSettings,
+    UngroupedSettings,
 )
 from caspr.experiments.train import Trained, prepare, train
 from caspr.model.predictor import Predictor
@@ -114,15 +122,20 @@ def changed(before: dict[str, Tensor], after: dict[str, Tensor]) -> set[str]:
     }
 
 
-def train_with_words(settings: RunSettings, dataset: Dataset, *, rounds: int = 2) -> Trained:
-    """Add a task with languages and letters that the checkpoint doesn't know."""
+def with_words(settings: RunSettings) -> RunSettings:
+    """Add a task with languages, letters and answers that the checkpoint doesn't know."""
     words = FewWordSettings(kind="few words", metric="accuracy", relation="translation")
-    named = {**settings.tasks.named, "translation": words}
-    settings = replace(
-        settings,
-        tasks=replace(settings.tasks, named=named),
-        training=replace(settings.training, rounds=rounds),
-    )
+    return replace(settings, tasks=replace(settings.tasks, named={**settings.tasks.named, "translation": words}))
+
+
+def prepare_words(settings: RunSettings, dataset: Dataset) -> Sequence[Example]:
+    """Give what that task trains on."""
+    return prepare(with_words(settings), read=lambda *_: dataset)["translation"].splits["train"]
+
+
+def train_with_words(settings: RunSettings, dataset: Dataset, *, rounds: int = 2) -> Trained:
+    """Train with that task as well."""
+    settings = replace(with_words(settings), training=replace(settings.training, rounds=rounds))
     return train(prepare(settings, read=lambda *_: dataset), settings, look=lambda *_: None)
 
 
@@ -163,6 +176,41 @@ def test_other_files_can_be_declared_on_saved_features(checkpoint: str) -> None:
     assert features_of(SavedFeatureSettings(checkpoint=checkpoint, files=files, levels=1)) == replace(
         FEATURES, files=files, levels=1
     )
+    assert features_of(SavedFeatureSettings(checkpoint=checkpoint, words="bare")) == replace(FEATURES, words="bare")
+
+
+@pytest.mark.spec("CONFIG-25")
+@pytest.mark.parametrize(
+    "merge", [GatedSettings(kind="gated"), UngroupedSettings(kind="ungrouped"), AddedSettings(kind="added")]
+)
+@pytest.mark.parametrize(
+    "reader", [AttentionSettings(kind="attention", layers=1, heads=2), MixedSettings(kind="mixed", layers=1, heads=2)]
+)
+def test_every_version_can_be_trained_and_loaded(  # noqa: PLR0913, PLR0917, one fixture each
+    merge: OneMerge,
+    reader: OneReader,
+    tiny: RunSettings,
+    tiny_features: FeatureSettings,
+    tiny_model: ModelSettings,
+    dataset: Dataset,
+    tmp_path: Path,
+) -> None:
+    """Two rounds, with features that have features."""
+    features = replace(tiny_features, merge=merge, levels=2, files={"languages": FileSettings()})
+    asked = tiny.tasks.named["entailment"]
+    assert isinstance(asked, LabelSettings)
+    task = replace(asked, known=("language",))
+    settings = replace(
+        tiny, features=features, model=replace(tiny_model, reader=reader), tasks=replace(tiny.tasks, named={"it": task})
+    )
+    tasks = prepare(settings, read=lambda *_: dataset)
+    trained = train(tasks, settings, look=lambda *_: None)
+    assert trained.outcome.progress.steps > 0
+    save_model(tmp_path / "it.pt", trained.predictor, trained.start.features, trained.start.model)
+    requests = [example.requests()[0] for example in tasks["it"].splits["test"]]
+    loaded, before = load_model(tmp_path / "it.pt"), trained.predictor.predict_all(requests)
+    for one, other in zip(loaded.predict_all(requests), before, strict=True):
+        assert one.distances == pytest.approx(other.distances)
 
 
 @pytest.mark.spec("CONFIG-15", "CONFIG-16", "FIT-18")
@@ -203,14 +251,15 @@ def test_what_is_frozen_stays_the_same(  # noqa: PLR0913, PLR0917, one fixture e
     assert (len(trained.predictor.vocabulary) > old) == (features != "all")
 
 
-@pytest.mark.spec("CONFIG-16")
+@pytest.mark.spec("CONFIG-16", "ADAPT-6")
+@pytest.mark.parametrize("new_answers", ["declared", "averaged"])
 def test_only_new_symbols_learn_when_the_known_ones_are_frozen(
-    checkpoint: str, tiny: RunSettings, dataset: Dataset
+    new_answers: Literal["declared", "averaged"], checkpoint: str, tiny: RunSettings, dataset: Dataset
 ) -> None:
-    """The second round still changes their rows, although nothing else in the model can learn."""
+    """The second round still changes their rows, also of those that were placed, and nothing else can learn."""
     settings = replace(
         tiny,
-        features=SavedFeatureSettings(checkpoint=checkpoint, frozen="known"),
+        features=SavedFeatureSettings(checkpoint=checkpoint, frozen="known", new_answers=new_answers),
         model=SavedModelSettings(checkpoint=checkpoint, frozen=("connector", "encoder", "reader", "projector")),
     )
     one, two = (train_with_words(settings, dataset, rounds=rounds).predictor for rounds in (1, 2))
@@ -220,4 +269,26 @@ def test_only_new_symbols_learn_when_the_known_ones_are_frozen(
     averages = set(two.vocabulary.unknown_rows().values())
     assert differ
     assert all(row >= len(VOCABULARY) or row in averages for row in differ)
-    assert any(row >= len(VOCABULARY) and row not in averages for row in differ)
+    answers = [example.answers()[0] for example in prepare_words(settings, dataset)]
+    assert {two.vocabulary.value(answer) for answer in answers} <= set(differ)
+
+
+@pytest.mark.spec("CONFIG-28")
+def test_a_new_answer_starts_where_its_examples_are(checkpoint: str, tiny: RunSettings, dataset: Dataset) -> None:
+    """Without any training, the loaded model has one row more for each, and all else as it was."""
+    settings = replace(
+        tiny,
+        features=SavedFeatureSettings(checkpoint=checkpoint, new_answers="averaged"),
+        model=SavedModelSettings(checkpoint=checkpoint),
+    )
+    before, placed = load_model(Path(checkpoint)), train_with_words(settings, dataset, rounds=0).predictor
+    examples = prepare_words(settings, dataset)
+    new = {example.answers()[0] for example in examples}
+    keys = {unknown_symbol(answer.key) for answer in new}
+    assert set(placed.vocabulary) - set(before.vocabulary) == {value_symbol(answer) for answer in new} | keys
+    assert not changed(weights_of(before), weights_of(placed))
+    for answer in new:
+        asked = [example.requests()[0] for example in examples if example.answers()[0] == answer]
+        half = placed.embedder(answer).shape[0] // 2
+        average = before.project_all(asked).mean(dim=0)
+        torch.testing.assert_close(placed.embedder(answer)[half:], average[half:], atol=1e-4, rtol=0)

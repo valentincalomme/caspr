@@ -3,9 +3,11 @@
 import pytest
 
 from caspr.core.requests import (
+    END,
     Distance,
     Example,
     Input,
+    NewText,
     PlacedToken,
     Rank,
     Ranked,
@@ -59,6 +61,21 @@ def test_a_task_can_be_placed_after_the_input() -> None:
     """That is where the next character will come. Thesis: 3.4.3."""
     task = PlacedToken(token=TASK, start=5, end=6)
     assert Request(input=INPUT, task=task, candidates=(A, B)).task.start == INPUT.length
+
+
+@pytest.mark.spec("REQUEST-11", "REQUEST-12")
+def test_a_new_text_comes_after_the_input() -> None:
+    """What is written belongs to the request, and the input stays as it was."""
+    new = NewText(input=INPUT, task=TASK, candidates=(A, B, END))
+    asked = new.ask(1, [new.put(0, B)])
+    assert (asked.input, asked.task) == (INPUT, PlacedToken(token=TASK, segment=1, start=1, end=2))
+    assert asked.written == (PlacedToken(token=B, segment=1, start=0, end=1),)
+    assert list(asked.tokens()) == [A, B, TASK, A, B, END, B]
+    example = Example.single(request=asked, answer=END)
+    assert example.requests() == (asked,)
+    assert list(example.tokens()) == list(asked.tokens())
+    with pytest.raises(ValueError, match="the character at 0 is written already"):
+        new.ask(0, asked.written)
 
 
 @pytest.mark.spec("REQUEST-5")

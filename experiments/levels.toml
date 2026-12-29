@@ -1,0 +1,14 @@
+name = "levels"
+description = "Does it help to follow features of features, such as from a word to its concept and on to what that is a kind of? Proposed rule, before any run: the design stays, unless another version is better by more than the spread between seeds."
+features = "words"
+model = "small"
+tasks = "massive"
+training = "until_learned"
+
+[override.tasks]
+named.intent.known = ["language"]
+named.slot.known = ["language"]
+
+[sweep]
+features.levels = [1, 2]
+seed = [0, 1, 2]

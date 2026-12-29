@@ -11,7 +11,17 @@ from caspr.data.tasks import YES
 from caspr.data.wordnet import Meaning, Wordnet
 from caspr.experiments import build as module
 from caspr.experiments.build import build_annotator, build_features, build_word_pairs
-from caspr.experiments.settings import FeatureSettings, FileSettings, RealWordSettings, TextSettings
+from caspr.experiments.settings import (
+    AllAtOnceSettings,
+    FeatureSettings,
+    FileSettings,
+    InRoundsSettings,
+    OneAtATimeSettings,
+    OneProducer,
+    RealWordSettings,
+    TextSettings,
+)
+from caspr.model.producer import AllAtOnce, InRounds, OneAtATime, Producer
 
 TOP = {"living": ("whole",), "whole": ("object",), "object": ("physical",), "physical": ("entity",)}
 NOUNS = [f"noun{letter}" for letter in "abcdefghijklmnopqrstuvwxyz"]
@@ -127,6 +137,7 @@ def test_a_form_is_asked_for_every_combination() -> None:
         data="words",
         concept="form",
         metric="accuracy",
+        producer=OneAtATimeSettings(kind="one at a time"),
         expects=("word_class:verb",),
         combine=(("tense:present", "tense:past"), ("person:first", "person:third")),
     )
@@ -136,3 +147,18 @@ def test_a_form_is_asked_for_every_combination() -> None:
         for tense in ("tense:present", "tense:past")
         for person in ("person:first", "person:third")
     }
+
+
+@pytest.mark.spec("CONFIG-29")
+@pytest.mark.parametrize(
+    ("settings", "producer"),
+    [
+        (OneAtATimeSettings(kind="one at a time"), OneAtATime()),
+        (AllAtOnceSettings(kind="all at once", spare=2), AllAtOnce(spare=2)),
+        (InRoundsSettings(kind="in rounds", spare=2), InRounds(spare=2)),
+    ],
+)
+def test_a_text_can_be_written_in_three_ways(settings: OneProducer, producer: Producer) -> None:
+    """The annotator of the task gets the one that the settings name."""
+    task = TextSettings(kind="text", data="words", concept="form", metric="accuracy", producer=settings)
+    assert build_annotator(task).producer == producer

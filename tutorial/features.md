@@ -272,4 +272,46 @@ a = Token(character="a")
 assert shuffled.features(a) != known.features(a)
 ```
 
+## What the words of a text mean
+
+A character says little about meaning. So a word can get a token of its own, `segment:word`, which covers its characters and says what the word means. What that is a kind of is a feature of the concept.
+
+<!-- code: tests/usage/test_tokens.py:words-imports -->
+```python
+from caspr.core.requests import PlacedToken, Request
+from caspr.data.segments import SegmentInput, Shown
+from caspr.data.words import WordSpans
+```
+
+<!-- code: tests/usage/test_tokens.py:words -->
+```python
+meanings = DeclaredFeatures({Token("english:guitar"): {"means": "concept:guitar"}})
+concepts = DeclaredFeatures({Token("concept:guitar"): {"is_a": "concept:instrument"}})
+declare = Declare(source=concepts, levels=2, words=WordSpans(known=meanings))
+
+text = Shown(token=Token(segment="text").has_property(language="english"), text="a guitar")
+candidates = (Token(answer="yes"), Token(answer="no"))
+task = PlacedToken(token=Token(task="about_music"), start=0, end=8)
+request = Request(input=SegmentInput()([text]), task=task, candidates=candidates)
+a, guitar = declare.request(request).input.tokens[-2:]
+
+assert (a.start, a.end, a.token) == (0, 1, Token(segment="word"))
+assert (guitar.start, guitar.end) == (2, 8)
+assert serialize(guitar.token, levels=2) == {
+    "token": "segment:word",
+    "features": [
+        {
+            "role": "means",
+            "token": "concept:guitar",
+            "features": [{"role": "is_a", "token": "concept:instrument"}],
+        }
+    ],
+}
+```
+
+- A word is written with its language, as in `english:guitar`, because the same letters can mean something else in another language. Without a language on the text, no meaning is declared.
+- A word without a certain meaning still gets its token, without features, as "a" does here.
+
+In an experiment, `words = "certain"` in the part `features` takes the meanings from WordNet. Few words have one that is certain: see `specs/data/words.md`.
+
 Next: [ask something about a text](requests.md).

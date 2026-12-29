@@ -26,6 +26,7 @@ from caspr.data.records import At, Choice, Dropped, Label, Origin, Record, Segme
 from caspr.data.sources import ListSource, Polled, Raw, collect, lines_source, parquet_source, table_source
 from caspr.data.splits import SplitPlan
 from caspr.data.tasks import Annotator, Task
+from caspr.model.producer import OneAtATime
 
 PLAN = SplitPlan(train=60, dev=20, test=20, seed=0)
 RAW: list[Raw] = [
@@ -259,7 +260,8 @@ def test_a_text_is_written_with_the_characters_of_texts_like_it() -> None:
     ]
     data = divide(records, PLAN)
     writing = Task(concept="translation", answer=Text, expects=french)
-    assert Chain(name="a", data=data, annotator=Annotator(tasks=(writing,))).spaces["character"] == ("é",)
+    annotator = Annotator(tasks=(writing,), producer=OneAtATime())
+    assert Chain(name="a", data=data, annotator=annotator).spaces["character"] == ("é",)
 
 
 def numbers(name: str, wanted: range) -> Corpus:

@@ -15,7 +15,7 @@ What gets built, in which order. State as of 25 December 2026. A proposal until 
 | 5 | Features (A, RQ1) | Our merge or R-GCN is chosen, and experiment A can run in full | 23 to 29 |
 | 6 | Adapting and steering (C and D, RQ3 and RQ4) | Experiments C and D can run in full | 30 to 33 |
 | 7 | Sharing and generation (B, RQ2) | Experiment B can run, plurals and short translations can be scored | 34 to 37 |
-| 8 | Placeholders and showcases (E, S1, S3 to S5) | Each has its small run, or is dropped on purpose | 38 to 40 |
+| 8 | Showcases (S1, S3 to S5, S8, S9) | Each has its small run, or is dropped on purpose | 38 to 40 |
 
 After milestone 6 there is a complete thesis with a smaller scope.
 

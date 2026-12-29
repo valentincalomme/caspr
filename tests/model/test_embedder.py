@@ -36,7 +36,7 @@ def test_it_is_the_vector_that_the_model_uses(merge: GatedMerge) -> None:
     placed = PlacedToken(token=DUTCH, start=0, end=1)
     batch = make_batch([Request(input=Input(tokens=(placed,)), task=placed, candidates=(LETTER, DUTCH))], VOCABULARY)
     vector = TokenEmbedder(merge=merge, vocabulary=VOCABULARY)(DUTCH)
-    for used in (merge(batch.inputs)[0, 0], merge(batch.tasks)[0, 0], merge(batch.candidates)[0, 1]):
+    for used in (merge(batch.inputs)[0, 0], merge(batch.asked.tasks)[0, 0], merge(batch.asked.candidates)[0, 1]):
         assert torch.allclose(vector, used)
 
 

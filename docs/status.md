@@ -1,6 +1,6 @@
 # Status
 
-Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 27 December 2026.
+Where the thesis is, what comes next, and what is still open. Update this page whenever something here changes. State as of 28 December 2026.
 
 **Deadline:** about three months from now, and loose. **Machine:** Valentin's own laptop, a Dell XPS 15 with 32 GB of memory and a graphics card, probably with 4 GB.
 
@@ -16,8 +16,8 @@ Where the thesis is, what comes next, and what is still open. Update this page w
 | Appendix A. Design checks | Results are in `docs/design-checks.md`. Not yet written as an appendix |
 | Literature | 140 sources, 139 read with a reading tool that can't see figures |
 | Design | Settled, apart from the open points below. |
-| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size, with given weights or adaptively. The data pipeline of `docs/inputs-and-tasks.md` is built: a dataset is an adapter, and a task a few lines of settings. It has every kind of answer in that document, except a place in the text. All datasets of Section 4 are read with it, and `docs/by-heart.md` says for which tasks and languages 32 samples can be learned by heart. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
-| Tutorial | Eleven pages in `tutorial/`, from creating a token to running an experiment. All code in it is tested. Not published |
+| Code | A first prediction works: a small model without features learns ten made-up sentence pairs by heart. That shows that the parts fit together, and nothing about language. Several tasks can be trained at once, mixed uniformly, by size, with given weights or adaptively. The data pipeline of `docs/inputs-and-tasks.md` is built: a dataset is an adapter, and a task a few lines of settings. It has every kind of answer in that document, except a place in the text. All datasets of Section 4 are read with it, and `docs/by-heart.md` says for which tasks and languages 32 samples can be learned by heart. Word pairs come from Wordnet and ConceptNet, for English and Dutch. An experiment can ask for features: none, those that CASPr knows by default, or the same ones shuffled, and for tokens on words with their meaning in WordNet. It can also start from a trained model and add something new, let a model write in three ways, and take words out of its training texts. No run was long enough yet to say whether word pairs or features help. The library can also load SICK, train on it, and put the result next to the references. An experiment is a settings file. Its runs are recorded, can be broken off and continued, and end up in a table. Next to it are the design checks. The code from before the thesis restart is kept on the `legacy` branch. What we take from it is in `docs/implementation.md`, section 7 |
+| Tutorial | Fourteen pages in `tutorial/`, from creating a token to adding something new to a trained model. All code in it is tested. Not published |
 | Slides | 37 slides with notes: https://claude.ai/artifact/8dXvHi4GeXBa6PjV43dwUX (private). The merge on it is the earlier one, until it is published again |
 | Tools | ty checks the types, prek runs the Git hooks, and all commands for working on the code are in the `justfile` (Valentin, 29 December 2026). See `README.md` |
 
@@ -28,12 +28,12 @@ On SICK, a neural network is not needed to get 74.8%: counting shared words and 
 
 ## What comes next
 
-**Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Specs of the parts are in `specs/`.
+**Code:** the milestones in `docs/plan.md`, with the work itself in the issues on GitHub. Milestones 1 and 3 are built, and milestone 2 apart from a full run on SICK. In milestone 4, issues 19 to 21 are built. Issue 22, whether word pairs help SICK, now needs the long runs. Of the later milestones, issues 25, 27, 30, 36 and 38 are built, and none of them has run on real data in full. Specs of the parts are in `specs/`.
 
 **Then more data.** All datasets that Section 4 names are in, each with a file in `experiments/tasks/`. A check trains a small model on 32 samples of each task, dataset and language (`docs/by-heart.md`). None of them was run in full. Added at Valentin's request: which language a text is in, conjugating verbs, the gender of nouns and the case of words. Other candidates are in `docs/datasets.md`.
 
 **Next to the code:**
-1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that `experiments/projection.toml`, the first design decision as an experiment: six runs.
+1. **Run on the laptop.** First `caspr.experiments.speed`, then `caspr.experiments.run experiments/sick.toml`, which does 100 rounds and can be broken off and continued. See `README.md`. After that the design decisions as experiments: `projection.toml`, `merge.toml`, `levels.toml`, `task_place.toml` and `words.toml`, 39 runs together.
 2. **Write a one-page protocol for experiment A.** The other experiments reuse its setup.
 3. **Decide what Section 4 leaves open.** The comments in the Doc list it, and the main points are among the open questions below.
 
@@ -56,12 +56,14 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | Are the three depths of evidence and the order of experiments right? | `docs/experiments.md`, section 4 | The whole plan |
 | Is "a dog runs" the running example? | It is used everywhere, but not confirmed | Paper, figures and slides |
 | Which graphics card, and how fast? | Run `caspr.experiments.speed` | Size of the models |
-| How are characters produced? | One at a time, all at once, or in rounds. By experiment | Generation |
+| How are characters produced? | One at a time, all at once, or in rounds. By experiment. All three are built. On made-up words one at a time was best, most of all with several right answers (`docs/design-checks.md`, 8.21) | Generation |
+| How is a new text asked for? | Built: three places after the end, whose answer is the end too, and written characters on a segment number of their own that only the reader sees. Questions 23 to 26 of `docs/inputs-and-tasks.md`. `specs/model/producer.md` | Generation |
 | Do two expectations combine? | Train on some combinations and test on others, or ask in two steps | Generation, RQ4 |
 | What place do the layers on top of a trained model get? | Proposal: a small showcase, S6. Otherwise future work | `docs/research.md`, 3.8 |
 | Our merge or R-GCN? | R-GCN only if it is better by more than the spread between seeds, on NLI and one other task | Section 3 |
-| Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. `docs/implementation.md`, 8.13 | Experiment C |
-| When is the meaning of a word certain? | Settled: no meaning if we are not sure, a bare token at most. Proposal: certain means that the language is known and the resource lists one meaning, or that the data was made from the resource. This leaves few features on running text. `docs/experiments.md`, section 4 | Experiment A, issue 25 |
+| Is an averaged projection a good enough start for a new value? | It has to work without a margin. Projections lay far from their own target on ten made-up pairs. Built for half of the vector, because the other half is shared by all values of a key. `specs/training/adapt.md` | Experiment C |
+| When is the meaning of a word certain? | Settled: no meaning if we are not sure, a bare token at most. Built as a proposal: the language is known, WordNet lists one meaning, and a treebank has the word only as a base form. One listed meaning alone would make "it" mean information technology. This leaves 2 to 6% of the words, in 16 to 34% of the texts. `docs/experiments.md`, section 4 | Experiment A |
+| What does a concept say about itself? | Built: everything broader, with equal weights. Or only the nearest, or the 26 kinds of WordNet. `specs/data/words.md` | Experiment A |
 | Which tasks and data for code? | Code is in the thesis, to show breadth (Settled, 27 December). Proposal: the programming language on Rosetta Code first, then parts of a program from a parser. `docs/experiments.md`, section 4 | Section 4 |
 | What is declared about intents? | Nothing yet, so experiment A on intents would mostly test the features of characters. Option: the subject and the action of an intent, such as alarm and set | Experiment A |
 | How many examples are "little data"? | Proposal: 100, 400, 1,500 and all | Experiments A and B |
@@ -82,7 +84,8 @@ Getting clearly above 74.8% with word pairs, and then with WordNet, is now in mi
 | How is a checkpoint named? | Built with a path. `specs/experiments/configuration.md` | Experiment C |
 | Is hiding every feature with the key of the answer too strict? | `specs/data/features.md` | Experiments A and D |
 | Which real data is quick enough to compare versions of a part? | SICK needs a graphics card. Word pairs may do for a first look. `docs/implementation.md`, 8.12 | Every design decision |
-| Do `design_checks/` and `slides/` get the lint and type rules, now that they are tested? | `docs/implementation.md`, 7 and 8.7 | Implementation |
+| Which scripts in `design_checks/` can go? | Proposal per script in `docs/implementation.md`, 8.12. `fusion`, `feature_count`, `depth`, `query`, `spans`, `positions` and `roles` can go now | Implementation |
+| Do `design_checks/` and `slides/` get the lint and type rules? | Proposal: no. What is worth keeping moves into the library. `docs/implementation.md`, 8.7 | Implementation |
 
 ## Known limits of what we have
 - The merge was changed on 26 December. The new one ran on ten made-up pairs only. The earlier one ran on SICK for twenty steps. The samplers and the word pairs ran on real data for three rounds.

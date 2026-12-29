@@ -14,6 +14,13 @@ from caspr.core.serialize import deserialize, serialize
 from caspr.data.features import Declare, DeclaredFeatures, default_features, read_features, shuffle_features
 
 # --8<-- [end:source-imports]
+# isort: split
+# --8<-- [start:words-imports]
+from caspr.core.requests import PlacedToken, Request
+from caspr.data.segments import SegmentInput, Shown
+from caspr.data.words import WordSpans
+
+# --8<-- [end:words-imports]
 
 
 def test_create_a_token() -> None:
@@ -253,3 +260,31 @@ def test_shuffle_features() -> None:
     a = Token(character="a")
     assert shuffled.features(a) != known.features(a)
     # --8<-- [end:shuffle]
+
+
+def test_say_what_words_mean() -> None:
+    """A span on every word, with its concept if that is certain."""
+    # --8<-- [start:words]
+    meanings = DeclaredFeatures({Token("english:guitar"): {"means": "concept:guitar"}})
+    concepts = DeclaredFeatures({Token("concept:guitar"): {"is_a": "concept:instrument"}})
+    declare = Declare(source=concepts, levels=2, words=WordSpans(known=meanings))
+
+    text = Shown(token=Token(segment="text").has_property(language="english"), text="a guitar")
+    candidates = (Token(answer="yes"), Token(answer="no"))
+    task = PlacedToken(token=Token(task="about_music"), start=0, end=8)
+    request = Request(input=SegmentInput()([text]), task=task, candidates=candidates)
+    a, guitar = declare.request(request).input.tokens[-2:]
+
+    assert (a.start, a.end, a.token) == (0, 1, Token(segment="word"))
+    assert (guitar.start, guitar.end) == (2, 8)
+    assert serialize(guitar.token, levels=2) == {
+        "token": "segment:word",
+        "features": [
+            {
+                "role": "means",
+                "token": "concept:guitar",
+                "features": [{"role": "is_a", "token": "concept:instrument"}],
+            }
+        ],
+    }
+    # --8<-- [end:words]

@@ -159,7 +159,7 @@ Valentin (27 December): next to knowledge about language, knowledge about the wo
 | First names, last names | "Sanne" is a first name, female | Choice | [Faker](https://github.com/joke2k/faker), lists per country | MIT |
 | Addresses, phone numbers, dates | "Kerkstraat 12, 9000 Gent" is an address | Choice, on stretches | Faker, generated with a seed. Slots of MASSIVE | MIT, CC BY 4.0 |
 
-- **Faker** (40.83.0, checked today) has names and addresses for nl_NL, nl_BE, fr_FR, de_DE, en_US, es_ES, fi_FI, ja_JP, zh_CN and hi_IN, and Arabic for several countries. For nl_NL: 502 first names, 1,130 last names and 2,424 places. Its streets are made up, such as "Gerritsingel 7, 1317 YB". With a seed it gives the same output, within one version. It also fits experiment E: realistic replacements for redacted text.
+- **Faker** (40.83.0, checked today) has names and addresses for nl_NL, nl_BE, fr_FR, de_DE, en_US, es_ES, fi_FI, ja_JP, zh_CN and hi_IN, and Arabic for several countries. For nl_NL: 502 first names, 1,130 last names and 2,424 places. Its streets are made up, such as "Gerritsingel 7, 1317 YB". With a seed it gives the same output, within one version. It could also give realistic replacements for redacted text, which showcase S9 does not need.
 - **Left out:** the [name dataset](https://github.com/philipperemy/name-dataset) (730,000 first names, 105 countries), because it comes from a leak of Facebook users' data.
 - **Facts are features too.** "Gent is in België" can be a label to learn, or a feature of the token `city:gent`. Section 3, question 4 applies: a task can't have its answer as a feature.
 - **Some facts change,** such as populations and capitals. Take one dated download, as for every source.

@@ -18,8 +18,11 @@ from caspr.data.helpsteer import CRITERIA
 from caspr.data.manifest import SourceFile
 from caspr.data.prepare import CHANGES
 from caspr.data.records import At, Choice, Dataset, Label, Segment, Text
+from caspr.data.segments import SPAN
 from caspr.data.splits import Split
-from caspr.experiments import speed
+from caspr.data.wordnet import Wordnet
+from caspr.data.words import Meanings
+from caspr.experiments import build, speed
 from caspr.experiments import train as module
 from caspr.experiments.settings import (
     AdaptiveSettings,
@@ -33,9 +36,11 @@ from caspr.experiments.settings import (
     Mix,
     ModelSettings,
     OneTask,
+    RedactSettings,
     RunSettings,
     SizeSettings,
     UniformSettings,
+    Words,
 )
 from caspr.experiments.train import TaskData, Trained, prepare, train
 
@@ -144,6 +149,49 @@ def test_a_run_gets_the_features_it_asks_for(dataset: Dataset, tiny: RunSettings
     assert letters(shuffled)["character:a"] not in ({}, letters(default)["character:a"])
     assert default["is a"].splits["test"][0].input.tokens[0].token.features
     assert more.parameters > few.parameters
+
+
+@pytest.mark.spec("CONFIG-23", "CONFIG-24", "WORDS-8")
+@pytest.mark.parametrize(
+    ("words", "dog", "report"),
+    [
+        ("no", None, "examples"),
+        ("bare", SPAN, "words: "),
+        ("certain", SPAN.feature("means", Token(concept="1").is_a(concept="3")), "one meaning "),
+        ("shuffled", SPAN.feature("means", Token(concept="2")), "one meaning "),
+    ],
+)
+def test_a_run_says_what_words_mean(  # noqa: PLR0913, PLR0917, one fixture each
+    words: Words,
+    dog: Token | None,
+    report: str,
+    dataset: Dataset,
+    tiny: RunSettings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only if the task is told the language, and unless it says that this gives the answer away."""
+    concepts = {"dog": frozenset({"1"}), "runs": frozenset({"2"})}
+    meanings = {"english": Meanings(concepts=concepts, base_forms=frozenset(concepts))}
+    wordnet = Wordnet(nouns={}, broader={"1": ("3",)})
+    monkeypatch.setattr(build, "read_words", lambda _: (meanings, wordnet))
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+    named: dict[str, OneTask] = {"not told": task, "told": replace(task, known=("language",))}
+    named["hidden"] = replace(task, known=("language",), hidden_keys=("concept",))
+    settings = replace(
+        tiny, features=replace(tiny.features, levels=2, words=words), tasks=replace(tiny.tasks, named=named)
+    )
+    tasks = prepare(settings, read=lambda *_: dataset)
+    texts = {segment.text for record in dataset.records() for segment in record.segments}
+    assert any("dog" in text for text in texts)
+    found = {
+        name: {placed.token for one in data.splits["test"] for placed in one.input.tokens}
+        for name, data in tasks.items()
+    }
+    assert dog is None or dog in found["told"]
+    assert {SPAN in tokens for tokens in found.values()} == {words != "no"}
+    assert not any(token.features for name in ("not told", "hidden") for token in found[name] if token == SPAN)
+    assert report in tasks["told"].report
 
 
 def test_a_letter_that_is_new_in_the_test_can_be_read(dataset: Dataset, tiny: RunSettings) -> None:
@@ -311,6 +359,11 @@ def with_more_labels(dataset: Dataset) -> Dataset:
 def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings) -> None:
     """Supervised and self-supervised on the same records, which are read once, and a task about words."""
     changes = {change: on_data("changed or not", change=change) for change in CHANGES}
+    ways: dict[str, dict[str, int]] = {"one at a time": {}, "all at once": {"spare": 1}, "in rounds": {"spare": 1}}
+    written = {
+        way: on_data("text", concept="translation", expects=("language:dutch",), producer={"kind": way, **more})
+        for way, more in ways.items()
+    }
     named = {
         **tiny.tasks.named,
         **changes,
@@ -319,7 +372,7 @@ def test_one_model_learns_all_kinds_of_tasks(dataset: Dataset, tiny: RunSettings
         "space": on_data("missing space"),
         "order": on_data("order", metric="pairs in order"),
         "quality": on_data("rank", concept="quality", low="bad", high="good", metric="pairs in order"),
-        "translation": on_data("text", concept="translation", expects=("language:dutch",)),
+        **written,
         "animal": on_data("label", concept="animal", asked_of="word", candidates=("yes", "no"), otherwise="no"),
         "is a": IS_A,
     }
@@ -379,8 +432,85 @@ def test_a_task_can_use_fewer_records(dataset: Dataset, tiny: RunSettings) -> No
     assert all(example in made(train_records=5).splits["train"] for example in few.splits["train"])
     with pytest.raises(ValueError, match="'entailment' asks for 11 records in dev, and there are only 10"):
         made(dev_records=11)
-    with pytest.raises(ValueError, match="train_records has to be at least 1, got 0"):
-        made(train_records=0)
+    with pytest.raises(ValueError, match="train_records has to be at least 0, got -1"):
+        made(train_records=-1)
+    with pytest.raises(ValueError, match="test_records has to be at least 1, got 0"):
+        made(test_records=0)
+
+
+@pytest.mark.spec("CONFIG-30", "PLACEHOLDERS-3", "PLACEHOLDERS-8")
+@pytest.mark.parametrize(
+    ("kind", "said"),
+    [
+        ("typed", [SPAN.has_property("animal:yes")]),
+        ("generic", [SPAN]),
+        ("removed", []),
+        ("replaced", []),
+    ],
+)
+def test_words_are_only_taken_out_of_training_texts(
+    dataset: Dataset, tiny: RunSettings, kind: Literal["typed", "generic", "removed", "replaced"], said: list[Token]
+) -> None:
+    """The model is developed and tested on the real texts. A task about the words themselves isn't told their type."""
+    entailment = tiny.tasks.named["entailment"]
+    assert isinstance(entailment, LabelSettings)
+    animal = replace(entailment, concept="animal", space="answer", asked_of="word", otherwise="no", references=())
+    redact = RedactSettings(kind=kind, concept="animal", share=1)
+    named = {
+        "real": entailment,
+        "redacted": replace(entailment, redact=redact),
+        "animal": replace(animal, redact=redact),
+        "only tested": replace(entailment, train_records=0, redact=redact),
+    }
+    trained, tasks = run(with_more_labels(dataset), replace(tiny, tasks=replace(tiny.tasks, named=named)))
+    real, redacted = tasks["real"], tasks["redacted"]
+    assert (real.splits["dev"], real.splits["test"]) == (redacted.splits["dev"], redacted.splits["test"])
+    assert len(real.splits["train"]) == len(redacted.splits["train"])
+    assert not set(real.splits["train"]) & set(redacted.splits["train"]) or kind == "replaced"
+    for name, expected in (("redacted", said), ("animal", [SPAN] if said else [])):
+        for example in tasks[name].splits["train"]:
+            assert [placed.token for placed in example.input.tokens if placed.token.key == SPAN.key][:-2] == expected
+    assert redacted.in_round is not None
+    assert real.in_round is None
+    assert not tasks["only tested"].splits["train"]
+    assert 0 <= trained.score(redacted, "test") <= 100
+
+
+@pytest.mark.spec("CONFIG-30")
+def test_words_without_labels_can_not_be_taken_out(dataset: Dataset, tiny: RunSettings) -> None:
+    """The data is asked for the labels, also if no task is about them."""
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+    named = {"entailment": replace(task, redact=RedactSettings(kind="typed", concept="animal", share=1))}
+    asked = []
+
+    def read(_: DataSettings, needs: frozenset[str]) -> Dataset:
+        asked.append(needs)
+        return dataset
+
+    with pytest.raises(ValueError, match="no words have the label 'animal'"):
+        prepare(replace(tiny, tasks=replace(tiny.tasks, named=named)), read=read)
+    assert asked == [frozenset({"entailment", "animal"})]
+
+
+@pytest.mark.spec("CONFIG-27")
+@pytest.mark.parametrize("sampler", [None, UniformSettings(kind="uniform", steps=2, watched=2, watch_from=1)])
+def test_a_task_can_be_there_to_be_tested_only(dataset: Dataset, tiny: RunSettings, sampler: Mix | None) -> None:
+    """It is measured like the others. A run without anything to train on has no rounds."""
+    task = tiny.tasks.named["entailment"]
+    assert isinstance(task, LabelSettings)
+    only = replace(tiny.tasks, sampler=sampler or tiny.tasks.sampler, named={"old": replace(task, train_records=0)})
+    trained, tasks = run(dataset, replace(tiny, tasks=replace(only, named={**only.named, "new": task})))
+    assert (len(tasks["old"].splits["train"]), len(tasks["old"].splits["test"])) == (0, 10)
+    assert not tasks["old"].references  # they learn from training examples too
+    assert trained.outcome.progress.steps > 0
+    assert 0 <= trained.score(tasks["old"], "test") <= 100
+    looks: list[Mapping[str, float]] = []
+    nothing = replace(tiny, tasks=only, training=replace(tiny.training, rounds=0))
+    outcome = train({"old": tasks["old"]}, nothing, look=lambda _, scores: looks.append(scores)).outcome
+    assert (outcome.progress.steps, looks) == (0, [])
+    with pytest.raises(ValueError, match="so the number of rounds has to be 0"):
+        run(dataset, replace(tiny, tasks=only))
 
 
 def test_a_task_without_examples_is_an_error(dataset: Dataset, tiny: RunSettings) -> None:

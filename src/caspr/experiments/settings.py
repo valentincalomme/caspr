@@ -25,6 +25,7 @@ PARTS = ("features", "model", "tasks", "training")
 type Table = Mapping[str, object]
 type RelationName = Literal["translation", "same kind", "is a"]
 type MetricName = Literal["accuracy", "pairs in order"]
+type Words = Literal["no", "bare", "certain", "shuffled"]  # no spans, without meaning, with it, or with another one
 type ModelPart = Literal["connector", "encoder", "reader", "projector"]
 
 
@@ -33,6 +34,23 @@ class GatedSettings:
     """The merge with groups and gates."""
 
     kind: Literal["gated"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class UngroupedSettings:
+    """The same merge without groups, to compare with."""
+
+    kind: Literal["ungrouped"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AddedSettings:
+    """The merge that adds groups to the token and scales the result to length 1, to compare with."""
+
+    kind: Literal["added"]
+
+
+type OneMerge = Annotated[GatedSettings | UngroupedSettings | AddedSettings, Field(discriminator="kind")]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,8 +67,9 @@ class FeatureSettings:
 
     size: int
     levels: int  # how far features of features are followed
-    merge: GatedSettings
+    merge: OneMerge
     files: Mapping[str, FileSettings]  # none is fine: then nothing is declared
+    words: Words = "no"  # what is declared on the words of a text
 
     def __post_init__(self) -> None:
         """Refuse a number of levels that would leave out what the files say."""
@@ -63,13 +82,16 @@ class FeatureSettings:
 class SavedFeatureSettings:
     """Embeddings and a merge that were learned earlier. Their size is in the checkpoint.
 
-    Without levels or files, those of the checkpoint are used.
+    Without levels, files or words, those of the checkpoint are used. An answer that is new starts from what is declared
+    about it, or from the average of the projections of its training examples.
     """
 
     checkpoint: str  # the path of a saved model
+    new_answers: Literal["declared", "averaged"] = "declared"
     frozen: Literal["no", "known", "all"] = "no"  # with "known", only what is new learns
     levels: int | None = None
     files: Mapping[str, FileSettings] | None = None
+    words: Words | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -91,6 +113,18 @@ class AttentionSettings:
 
 
 @dataclass(frozen=True, kw_only=True)
+class MixedSettings:
+    """A reader that mixes a task with what is at its place, instead of giving it a position. To compare with."""
+
+    kind: Literal["mixed"]
+    layers: int
+    heads: int
+
+
+type OneReader = Annotated[AttentionSettings | MixedSettings, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True, kw_only=True)
 class ModelSettings:
     """What reads the vectors of the tokens. Its size has nothing to do with that of the features."""
 
@@ -99,7 +133,7 @@ class ModelSettings:
     projection: Literal["tanh", "no limit"]  # with a tanh, it stays in the range of the candidates
     segments: Literal["running on", "numbered", "related"]  # how attention tells segments apart
     encoder: TransformerSettings
-    reader: AttentionSettings
+    reader: OneReader
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -161,20 +195,25 @@ class DataSettings:
 class OnData:
     """What every task on data says: on which, and how many records of each split it uses.
 
-    `known` names labels that the model is told, as features of the segments, such as the language.
+    With 0 records for training, a task is only tested.
+
+    `known` names labels that the model is told, as features of the segments, such as the language. `hidden_keys` names
+    what is never declared on the input, because it gives the answer away, such as the `concept` that a word means.
     """
 
     data: str
     known: tuple[str, ...] = ()
+    hidden_keys: tuple[str, ...] = ()
     train_records: Count = "all"
     dev_records: Count = "all"
     test_records: Count = "all"
 
     def __post_init__(self) -> None:
-        """Refuse to use nothing."""
+        """Refuse to test nothing."""
         for split, count in self.records().items():
-            if count != "all" and count < 1:
-                msg = f"{split}_records has to be at least 1, got {count}"
+            least = 0 if split == "train" else 1
+            if count != "all" and count < least:
+                msg = f"{split}_records has to be at least {least}, got {count}"
                 raise ValueError(msg)
 
     def records(self) -> Mapping[Split, Count]:
@@ -183,11 +222,24 @@ class OnData:
 
 
 @dataclass(frozen=True, kw_only=True)
+class RedactSettings:
+    """What takes the place of words in training texts: of those with a label of this concept, such as a slot.
+
+    A placeholder that is typed or generic, nothing, or another word with the same label. Every word is replaced with a
+    chance of `share`.
+    """
+
+    kind: Literal["typed", "generic", "removed", "replaced"]
+    concept: str
+    share: float
+
+
+@dataclass(frozen=True, kw_only=True)
 class LabelSettings(OnData):
     """Supervised: which value does this concept have? Asked about the whole input, every segment, word or stretch.
 
     What can be left out is explained at `Task` in `caspr.data.tasks`. "last" hides every segment but the last, as a
-    control.
+    control. `redact` takes words out of the training texts, and never out of others.
     """
 
     kind: Literal["label"]
@@ -200,6 +252,7 @@ class LabelSettings(OnData):
     given_away_by: tuple[str, ...] = ()
     segments: Literal["all", "last"] = "all"
     references: tuple[Literal["word overlap"], ...] = ()  # next to the most common answer. For two segments
+    redact: RedactSettings | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -215,17 +268,44 @@ class RankSettings(OnData):
 
 
 @dataclass(frozen=True, kw_only=True)
-class TextSettings(OnData):
-    """Supervised: write a text, one character at a time. `expects` says what it is like, such as `language:english`.
+class OneAtATimeSettings:
+    """Every character of a new text sees all before it."""
 
-    The accuracy is that of single characters, after the right ones before them. `combine` asks for several texts: one
-    for every combination of a property from each group, such as each tense with each person. What a record doesn't
-    have is not asked.
+    kind: Literal["one at a time"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AllAtOnceSettings:
+    """No character of a new text sees another one. `spare` is how many places after the end are asked for as well."""
+
+    kind: Literal["all at once"]
+    spare: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class InRoundsSettings:
+    """Every round of training hides other characters, which see the rest. How many rounds a text gets later is free."""
+
+    kind: Literal["in rounds"]
+    spare: int
+
+
+type OneProducer = Annotated[OneAtATimeSettings | AllAtOnceSettings | InRoundsSettings, Field(discriminator="kind")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TextSettings(OnData):
+    """Supervised: write a text, in the way of its `producer`. `expects` says what it is like: `language:english`.
+
+    The accuracy is that of single characters, next to the right ones that each may see. `combine` asks for several
+    texts: one for every combination of a property from each group, such as each tense with each person. What a record
+    doesn't have is not asked.
     """
 
     kind: Literal["text"]
     concept: str
     metric: Literal["accuracy"]
+    producer: OneProducer
     expects: tuple[str, ...] = ()
     combine: tuple[tuple[str, ...], ...] = ()
 
@@ -487,25 +567,39 @@ def read_experiment(path: Path) -> Experiment:
 def _experiment(own: dict[str, object], folder: Path) -> Experiment:
     about: dict[str, object] = {name: own.pop(name) for name in ("name", "description") if name in own}
     override = _table(own.pop("override", {}), "override")
+    versions = {
+        name: dict(_leaves(_table(version, f"versions.{name}")))
+        for name, version in _table(own.pop("versions", {}), "versions").items()
+    }
     sweep = dict(_leaves(_table(own.pop("sweep", {}), "sweep")))
     for name, values in sweep.items():
         if not isinstance(values, list) or not values or any(values.count(value) > 1 for value in values):
             msg = f"sweep.{name} needs a list of different values, got {values!r}"
             raise ValueError(msg)
-        # A part that is the name of a file can have settings that are swept
-        fixed = [
-            given for given, value in _leaves(own) if not (isinstance(value, str) and name.startswith(f"{given}."))
-        ]
-        if any(_overlap(name, given) for given in (*fixed, *dict(_leaves(override)))):
-            msg = f"'{name}' is swept, so nothing else in this file can give it"
-            raise ValueError(msg)
-    chosen = [
-        dict(zip(sweep, values, strict=True))
-        for values in itertools.product(*(_list(values) for values in sweep.values()))
-    ]
-    labels = [[_label(value) for value in choice.values()] for choice in chosen]
-    experiment = parse(Experiment, {**about, "swept": list(sweep), "labels": labels, "runs": []})
+    given = {**dict(_leaves(override)), **dict(_leaves(own))}
+    for name in sweep:
+        _refuse_double(name, given, "is swept")
+        for version in versions.values():
+            _refuse_double(name, version, "is swept")
+    for version in versions.values():
+        for name in version:
+            _refuse_double(name, given, "differs per version")
+    each = list(itertools.product(versions or [""], *(_list(values) for values in sweep.values())))
+    chosen = [versions.get(str(version), {}) | dict(zip(sweep, values, strict=True)) for version, *values in each]
+    labels = [[*([version] if versions else []), *map(_label, values)] for version, *values in each]
+    swept = [*(["version"] if versions else []), *sweep]
+    experiment = parse(Experiment, {**about, "swept": swept, "labels": labels, "runs": []})
     return replace(experiment, runs=tuple(_run(own, override, choice, folder) for choice in chosen))
+
+
+def _refuse_double(name: str, given: Table, why: str) -> None:
+    """Refuse a setting that is given in two ways. A part that is the name of a file can have settings that differ."""
+    if any(
+        _overlap(name, other) and not (isinstance(value, str) and name.startswith(f"{other}."))
+        for other, value in given.items()
+    ):
+        msg = f"'{name}' {why}, so nothing else in this file can give it"
+        raise ValueError(msg)
 
 
 def _run(own: Table, override: Table, choice: Table, folder: Path) -> RunSettings:

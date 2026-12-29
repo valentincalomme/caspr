@@ -10,7 +10,7 @@ Small tests that decide how one part of the model works. In the paper: one sente
 - Include a control that should fail.
 - If an option loses, check whether it only needs more training.
 - Report what the test favors.
-- Comparisons between versions become experiments in the library, on real data where possible (Valentin, 26 December). See `docs/implementation.md`, 8.12.
+- Comparisons between versions become experiments in the library, on real data where possible (Valentin, 26 December). Which ones are built, and what happens to each script: `docs/implementation.md`, 8.12.
 
 **Where a check fits:** positions (done), query (done), merging key, value and features (done), negation (done), feature dropout (done, rates open), length of placeholders (done), whether spans must be declared (done), distance and margin.
 
@@ -442,7 +442,25 @@ Two made-up tasks in one model of the library, with our own loss, one character 
 - Text fits the same form as every other task: the task stands where the next character will come, and the candidates are all characters and an end.
 - The rule for plurals carries over to new words. It has to copy the word and choose between s, es and ies. Typical mistake: a character too many or too few, "turkks".
 - New combinations of known words go wrong more often than not. Whether more combinations or more training solve that was not tested. Check 8.17 used 40 words, new texts in every step and another loss, and got 100% on three words.
-- **Limit:** made-up words, a tiny model, short texts. The whole model runs again for every character.
+- **Limit:** made-up words, a tiny model, short texts. The whole model ran again for every character.
+
+**The three ways, 28 December 2026.** The library now reads a text once, and can write in each of the three ways (`specs/model/producer.md`). The same two tasks and a third one, learned together: a word with either of two translations, both right and both in training. 3,504 steps of 8 texts, about 45 seconds on a processor, reader with 1 layer. Whole texts right, for three seeds:
+
+| | One at a time | All at once | In rounds, 10 rounds |
+|---|---|---|---|
+| Plural, learned (of 40) | 40, 40, 40 | 40, 40, 40 | 40, 39, 40 |
+| Plural, new (of 60) | 58, 57, 59 | 57, 54, 57 | 57, 56, 59 |
+| Two words, learned (of 40) | 40, 37, 39 | 33, 36, 37 | 15, 9, 11 |
+| Two words, new (of 44) | 15, 0, 7 | 1, 0, 3 | 1, 0, 1 |
+| Either of two translations, learned (of 40) | 23, 16, 23 | 7, 4, 6 | 2, 0, 1 |
+
+- **One at a time is best again,** most of all if several answers are right, as in 8.17. With only that third task and 4,000 steps, it got 40 of 40 and all at once 11 (one seed).
+- **For plurals the way hardly matters.** There is one right answer, and most of it is copied.
+- **In rounds learns slowest,** because every round of training hides other characters. More rounds in use didn't help with this reader: 15, 9 and 14 of 40 in the first round, and 14, 7 and 11 after ten (third task only, 4,000 steps). Even with all other characters right in front of it, the model found only two thirds of the missing ones.
+- **A deeper reader may help it.** With 3 layers instead of 1, the first round gave 17, 16 and 17 of 40, and ten rounds 24, 21 and 17. That is better than with 1 layer, and still far below one at a time. So a choice for rounds needs a look at the size of the reader as well.
+- **The certainty is not the weak spot.** Asking again for random characters, or for those that are farthest from their nearest candidate, was about as good as asking for the smallest gap.
+- **Reading once costs no quality.** In the same time, the version before it (the written part as an extra segment, read again for every character) got 58, 60 and 59 new plurals and 12, 11 and 5 new pairs. Now it was 60, 56 and 58, and 18, 5 and 16, on the first two tasks alone.
+- **Limit:** the same as above, and short training. Which way is best is decided on real data (issue 37).
 
 ## 8.22 All kinds of tasks in one model (26 December 2026, `kinds_of_tasks.py`)
 400 made-up sentences such as "the big dog runs near the house", split 60/10/30. One supervised task (the kind of verb) and twelve self-supervised ones, learned together: 240 texts to learn from, 64 numbers, 2 layers, 40 rounds, two seeds. Accuracy on the test in %:
@@ -510,3 +528,27 @@ With an epsilon, two distances have to differ by at least that much before the l
 - **Any of these epsilons solves it,** also the smallest. The differences end up roughly five to ten times as large as the epsilon, because the loss pulls as hard on a tiny mistake as on a large one.
 - With an epsilon, the way to tell segments apart no longer matters on this task.
 - **Limit:** one easy task on made-up texts. In 8.23, with three tasks together, the epsilon helped the two tasks with a choice as well: one went from 59 to 100% in the different runs to 100% in all of them, and the other from guessing to 100%, except with running on.
+
+## 8.25 Templates and real words (28 December 2026, `templates.py`)
+**This decides nothing about the design. It is the run of showcase S8** (`docs/experiments.md`, section 3).
+
+Does a model do with real words what it learned from templates? 8.5 found that it mostly does, with a model of its own and a task whose answer was the category of the word itself. Here the library is used, and the answer only follows from the category, as in "a [animal] runs" entails "something moves".
+
+120 made-up words, 20 of each of six kinds. In "the X sees the Y", the kind of X decides between three answers. The test is real sentences, with ten words of each kind that never stood in a sentence with an answer. Guessing gives 33%. Three seeds, 2,500 steps of 16 sentences, about 45 seconds each on a processor. The last row had 1,000 steps:
+
+| Trained on | Real sentences, new words | Real sentences, the first ten words |
+|---|---|---|
+| Templates, and which kind every word is | 30, 27, 38 | 33, 38, 28 |
+| Filled-in sentences, and which kind every word is | 41, 40, 41 | 100, 100, 100 |
+| Templates, filled-in sentences, and which kind every word is | 45, 44, 37 | 100, 100, 100 |
+| Only templates, and the kind of every word is **declared** as a feature | **100, 100, 100** | 100, 100, 100 |
+
+All of them answered 100% of the templates correctly where they were trained on them. "Which kind every word is" was a task, about all words by themselves and about the first ten in sentences. The models learned it: 100% of the words by themselves, and 57 to 70% of the new words in a sentence, where guessing gives 17%.
+
+- **A template only helped if the word said the same thing as the placeholder.** Both then have `means concept:k1`, and the model answered sentences with words that it had never seen.
+- **Knowing the kind of a word from another task was not enough.** Even for the first ten words, whose kind it was asked for in the same sentences, the model didn't use what it had learned from the templates. Nothing in training makes the vector of a word look like that of a placeholder.
+- **Asking for the kind of the placeholders as well didn't change that** (38 and 46, one seed each). The library doesn't allow it, because the answer is then in the input.
+- **More training didn't help either:** the third row gave 37% after 7,000 steps instead of 45 (one seed).
+- **What this means for redacted text (showcase S9):** a typed placeholder may do no better than a generic one if the real words have no features.
+- **What the test favors:** with declared kinds, a template and a real sentence are the same but for the characters, so there is little left to learn. In real data, the kind of most words isn't known: with the rule of `specs/data/words.md`, 2 to 6% of them have a meaning.
+- **Limit:** made-up words, a tiny model, short training. A large model may well connect the two by itself.

@@ -14,14 +14,18 @@ Labels as in the research doc. **Test for anything added here:** which experimen
 | 3 | Several tasks, with a sampler that can be replaced: adaptive, uniform or by size. Features on/off | Experiments A and B |
 | 3b | Load a trained model, add a task or language, place tokens by averaging, freeze the model or not, re-test old tasks | Experiment C |
 | 3c | Random query features and candidate sets in training. Ask one encoded input many queries | Experiment D |
-| 3d | Spans without text, template expansion, a redaction step in pre-processing | Experiment E |
+| 3d | Spans without text, template expansion, a redaction step in pre-processing | Showcases S8 and S9 |
 | 4 | Attention between queries, separate heads, target-to-target loss, each in its own class | Showcases |
 
 **Built of stage 1:** tokens and features as data, inputs from segments, one vocabulary, the merge with groups and gates, encoder, reader, nearest candidate and hinge. `caspr.experiments.first_prediction` learns ten made-up pairs by heart and predicts them.
 
 **Built of later stages,** but not yet used in any experiment:
-- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. An experiment asks for them with `[data.features]`.
+- **Features** declared from a file, left out, or shuffled as a control (`specs/data/features.md`). What CASPr knows from the start is in `src/caspr/data/known/` and is used if nothing else is passed. An experiment asks for them with `[features.files]`.
 - **The samplers:** adaptive, uniform and by size (`specs/data/samplers.md`). They are connected to training (`specs/data/mix.md`). Repeating a recorded plan is not built.
+- **Words in a text** can get a token of their own, with their meaning in WordNet if that is certain (`specs/data/words.md`). An experiment asks for them with `words = "certain"` in its features. English and Dutch.
+- **Placeholders and templates** (`specs/data/placeholders.md`). A task about a label can take words out of its training texts with `redact`: a typed or generic placeholder, nothing, or another word with the same label. Templates are read from text and filled in by code. Templates are for showcase S8, and redacting is for S9.
+- **Writing a text** one character at a time, all at once or in rounds (`specs/model/producer.md`). A task that writes names its way with `producer`.
+- **Adding something new to a trained model** (`specs/training/adapt.md`).
 - **Word pairs:** translation, same kind and "is a" as data for one piece of code (`specs/data/word_pairs.md`). The words come from Wordnet and ConceptNet (`specs/data/lexicon.md`), or from a made-up list of nine concepts to try things out.
 
 There is no margin (Valentin, 26 December), only an `epsilon` of 0.001 that says when two distances count as separated (27 December). Specs: `specs/objective/hinge.md`.
@@ -37,7 +41,7 @@ There is no margin (Valentin, 26 December), only an `epsilon` of 0.001 that says
 - Checks such as "sentences are in order and don't overlap" belong to the code that builds an input for a task.
 
 **Design checks (Settled).** The small tests behind design decisions are part of the repo, in their own folder `design_checks/`, one script per decision. Each script runs on its own, on a CPU, with fixed seeds. The results are in `docs/design-checks.md`, with what each one tests.
-- They still hold a small copy of the attention code. Now that the real model exists, they should import it, so that they test what we use (issue 27).
+- Most still hold a small copy of the attention code. What happens to each of them is in 8.12.
 
 ## 2. Principles
 
@@ -96,6 +100,7 @@ Before, this list had a Provider between Example and Sampler, without saying wha
 - Adaptive weights, with a minimum share (32): `specs/data/samplers.md`.
 - A record knows its source and position (33). An example doesn't.
 - Batches with different lengths, numbers of segments and numbers of targets (35): `specs/model/caspr.md`. An input with several targets is read once.
+- How a new text is asked for (23 to 26) has a proposal that is built: three places after the end, whose answer is the end too, and a segment number of its own that only the reader sees. All characters are those in the labels of the training data. Still open, see `specs/model/producer.md`.
 
 **Open**
 - **Which tasks are asked together (29).** An annotator can ask several, and the settings give every task its own. `specs/data/tasks.md`.
@@ -198,13 +203,12 @@ tests/           same folders as src/caspr, and usage/ for the examples in tutor
 | Protocol | Still to come | Needed for |
 |---|---|---|
 | `InputBuilder` | With a separator, and with separator and segments together | A |
-| `Merge` | R-GCN | A |
+| `Merge` | R-GCN (issue 26) | A |
 | `Sampler` | One that repeats a recorded plan (`specs/data/replay.md`) | B |
-| `Adaptation` | Declare, average, tokens only, all, from scratch | C |
-| `Producer` | One at a time, all at once, in rounds | Generation |
 
-Three things are not classes:
+Four things are not classes:
 - **Plain values:** tasks, languages, amount of data, seed, number of levels, share of old data.
+- **The steps of experiment C:** declare, average, tokens only, all, from scratch. They differ in which model a run starts from and what is frozen, so they are versions in one settings file (`specs/training/adapt.md`).
 - **Data:** hints (D) and placeholders (E) are other tokens in the input or the task, so the code stays the same.
 - **Settled parts of the design,** such as start and end positions or half key and half value. The alternatives stay in `design_checks/`.
 
@@ -291,7 +295,7 @@ def test_groups_beat_a_plain_sum_on_new_labels() -> None:
 - **The margin is written down before running,** and is larger than the spread between seeds. A failing check is a finding. Don't adjust the margin until it passes.
 - **Some checks found no difference, or a small advantage for the other option,** such as R-GCN in design check 8.15. Their test says what the decision rests on, such as "not clearly worse", and not that ours wins.
 - **They run apart from the fast tests,** because each takes minutes: when the code they use changes, and before results go into the thesis. For coverage, each also runs in a tiny version of a few steps, without judging the result.
-- **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Now that they are tested code, that may have to change.
+- **To settle:** section 7 excludes `design_checks/` and `slides/` from the lint and type rules. Proposal: leave both out. What is worth keeping moves into the library, where the rules hold.
 
 ### 8.8 The tutorial
 
@@ -400,7 +404,7 @@ features.merge = [{ kind = "gated" }, { kind = "added" }, { kind = "r-gcn" }]
 seed = [0, 1, 2, 3, 4]
 ```
 
-One is ready to run: `experiments/projection.toml`, on SICK without features, with three seeds. It has not run. The margin is not compared: there shouldn't be any (Valentin, 26 December).
+The first one was `experiments/projection.toml`, on SICK without features, with three seeds. The margin is not compared: there shouldn't be any (Valentin, 26 December).
 
 **What it takes (proposal):**
 
@@ -409,22 +413,39 @@ One is ready to run: `experiments/projection.toml`, on SICK without features, wi
 - **Made-up data only for what can be known exactly.** That a token which its features explain keeps its vector is a promise in a spec, with a test.
 - **A script in `design_checks/` is deleted** once its comparison is a settings file or its claim is a test. The results stay in `docs/design-checks.md`, because the paper refers to them. Until a comparison has run on real data, the paper says that the evidence is made-up data.
 
-| Decision | Versions | Setting | Scripts it replaces |
+**Built on 28 December (issue 27).** Four comparisons are settings files, each with a proposed rule for the decision in its description. None of them has run: they need the laptop.
+
+| Decision | Versions | File | Scripts it replaces |
 |---|---|---|---|
-| Merge | Gated average, added and scaled to length 1, R-GCN, no groups | New | `fusion`, `groups`, `feature_count`, `scale` |
-| Range of the projection | No limit, tanh | Exists, `experiments/projection.toml` | |
-| Levels of features | 0, 1, 2 | Exists | `depth` |
-| Mixing tasks | Adaptive, uniform, by size | Exists | `sampling` |
-| Identity | Half key and half value, added | New | `identity` |
-| How a task is placed | Token with a position, mixed with the encoded word | New | `query` |
-| The rest | Per script: move, turn into a test, or drop | | `amount`, `combine`, `dropout`, `generate`, `negation`, `placeholders`, `positions`, `roles`, `spans`, `spectrum` |
+| Merge | Gated average, the same without groups, added and scaled to length 1. R-GCN comes with issue 26 | `experiments/merge.toml` | `fusion`, `feature_count`, and with R-GCN also `groups` and `scale` |
+| Levels of features | 1, 2 | `experiments/levels.toml` | `depth` |
+| How a task is placed | Token with a position, mixed with what the encoder made of its place | `experiments/task_place.toml` | `query` |
+| Tokens on words | None, bare, with a certain meaning, with shuffled meanings | `experiments/words.toml` | `spans` |
+| Range of the projection | No limit, tanh | `experiments/projection.toml` | |
+| Mixing tasks | Adaptive, uniform, by size | `tasks.sampler`, compared in experiment B | `sampling` |
+
+**The other scripts (proposal, nothing is deleted yet):**
+
+| Script | What it is about | Proposal |
+|---|---|---|
+| `identity` | Half key and half value, or added | No second version. The check found no difference (8.8), and a polarity needs the value half |
+| `positions` | A start and an end tell overlapping spans apart | Delete. POSITIONS-1 and 2 are the exact part |
+| `roles` | Whether a role rotates a feature | Delete. Roles only reach the gates now, and MERGE-8 tests that |
+| `amount` | Whether features matter less with more data | Delete after experiment A, which asks this on real data |
+| `negation`, `spectrum`, `combine` | Minus signs, a scale, and two expectations at once | Keep until experiment D has its protocol (issues 32 and 33) |
+| `dropout` | Leaving out features during training | Keep. It is future work, and the script is its only evidence |
+| `placeholders` | How long a placeholder should be | Keep. The lengths are settled and built, and the script is the evidence in Appendix A.5 |
+| `templates` | Whether templates carry over to real words | Keep. It is the run of showcase S8 |
+| `generate` | The three ways to produce characters, with a model of its own | Delete. `produce` does the same with the library (8.21), and the choice is made on real data |
+| `produce` | The three ways, with the library | Keep until issue 37 compares them on real data |
+| `kinds_of_tasks`, `segments` | Many tasks, and telling segments apart | Keep. They use the library already |
 
 **Open: which real data is quick enough.** SICK without a graphics card takes about 1.6 minutes per round for one run. In 8 rounds, no version got clearly past always giving the same answer, before or after the changes of 26 December. So a comparison on SICK needs the laptop. Word pairs from Wordnet are much shorter texts, and could serve for a first look.
 
 
 ### 8.13 The configuration of a run (26 December 2026)
 
-Spec: `specs/experiments/configuration.md`. Built on 26 December. The warm start at the end is not.
+Spec: `specs/experiments/configuration.md`. Built on 26 December, and the warm start at the end on 28 December.
 
 **Settled by Valentin:**
 
@@ -568,9 +589,9 @@ frozen = ["encoder", "reader"]
 - **Every run has an ID,** a UUID of version 7, so that runs sort by time. Next to it, a fingerprint of settings, code and data says whether a run was already done.
 - **Every record is in training, development or test, by percentages.** Random, or stratified by a label. After that, each task can limit them to a number of records, and asking for more than there are is an error. So the amount of training data can change while the test stays the same. See `specs/data/splits.md` and 8.14.
 
-**A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Two things to solve:
+**A warm start for a new value (idea of Valentin, belongs to experiment C, step 2).** Pass German texts through the model, average the projections, and start the embedding of `language:german` from there. Built as `new_answers = "averaged"`, see `specs/training/adapt.md`. Two things to solve:
 
-- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, so the projection is limited. It is inaccurate close to those limits, and where the token itself has a small share.
+- A target is what comes out of the merge and the tanh. To get the embedding itself, both have to be undone. That only works for numbers between -1 and 1, so the projection is limited. **Solved exactly for half of the vector:** the merge is a weighted average, so each number of the target is a straight line in the same number of the embedding. The other half says which key it is, such as language, and is shared with all other languages. So it stays, and only the half of the value is placed. Projections beyond 0.998 are cut off there.
 - Without a margin, a projection only has to be nearest to the right target, not close to it. So the average may be some way off. On ten made-up pairs, with a tanh and eight seeds each, a projection ended up at 1.3 from its own target without a margin, and at 0.3 with a margin of 0.2, while targets were 0.5 apart. A margin is not an option (Valentin, 26 December), so a warm start has to work without one. **Open:** whether the average is a good enough start. Experiment C has to show it.
 
 The tanh itself did no harm there: without a margin, 8 of 8 runs learned the ten pairs with it (153 to 336 steps) and 8 of 8 without it (153 to 288). The runs that got stuck in 8.11 had a margin of 0.2, and one of eight did so again.
@@ -630,6 +651,8 @@ metric = "accuracy"
 ```
 
 **Checked on made-up data:** one model learned thirteen tasks together, the removed one included (design check 8.22), and the library can produce text (8.21).
+
+**A text is one example (28 December).** Every character is a target of its own, and says which others it sees. So a text is read once, in training and in use, and what is written never enters the encoder. Before, every character was an example in which the text was read again, with the written part as an extra segment. That went against the settled choice that a generated text is a prediction and not an extra segment. How: `specs/model/producer.md`.
 
 **Not built yet**
 - **More sources.** Every dataset that Section 4 names can be read, see `docs/by-heart.md`.
