@@ -58,7 +58,7 @@ REVIEWS = [
 def check(settings: RunSettings, concept: str = "sentiment", **own: object) -> Check:
     """The only task of these settings, on another concept."""
     [(name, task)] = settings.tasks.named.items()
-    changed = {name: replace(task, concept=concept, references=(), space=None, **own)}  # type: ignore[arg-type]
+    changed = {name: replace(task, concept=concept, references=(), space=None, **own)}
     return Check(name="a", task=name, settings=replace(settings, tasks=replace(settings.tasks, named=changed)))
 
 

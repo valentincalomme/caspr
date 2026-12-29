@@ -79,7 +79,7 @@ def _elements(path: Path) -> Iterator[ET.Element]:
     with tarfile.open(path) as archive:
         name = next(name for name in archive.getnames() if name.endswith(".xml"))
         # The checksum of the archive is in the manifest, so this is the file that we looked at
-        for _, element in ET.iterparse(archive.extractfile(name)):  # type: ignore[arg-type]  # noqa: S314
+        for _, element in ET.iterparse(archive.extractfile(name)):  # ty: ignore[invalid-argument-type]  # noqa: S314
             if element.tag in {"LexicalEntry", "Synset"}:
                 yield element
                 element.clear()

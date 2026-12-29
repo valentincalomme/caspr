@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-import pyarrow as pa  # type: ignore[import-untyped]
+import pyarrow as pa
 import pytest
 from pyarrow import parquet
 
@@ -230,8 +230,8 @@ def test_all_chains_on_one_dataset_share_its_splits() -> None:
     ]
     for split, count in {"train": 6, "dev": 2, "test": 2}.items():
         for chain in chains:
-            records = chain.records(split)  # type: ignore[arg-type]  # the three names of splits
-            assert records == list(dataset.splits[split])  # type: ignore[index]
+            records = chain.records(split)
+            assert records == list(dataset.splits[split])
             assert len(chain.examples(records, seed="0")) == count
     assert chains[0].renewed(chains[0].records("train"), seed="0") is None
     renewed = chains[1].renewed(chains[1].records("train"), seed="0")

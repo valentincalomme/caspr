@@ -26,20 +26,30 @@ Everything runs from the top folder. `uv run --with ...` installs what a script 
 
 ```
 uv run python -m caspr.experiments.first_prediction              # learns ten made-up pairs, and predicts them
-uv run pytest                                                     # all tests, with coverage
-uv run ruff check && uv run mypy                                  # lint and types
 uv run python -m caspr.experiments.speed                          # which graphics card, and how fast
 uv run python -m caspr.experiments.run experiments/sick.toml      # all runs of an experiment, then the table. Can be broken off and started again
 uv run python -m caspr.experiments.table experiments/sick.toml    # only the table, from the recorded runs
 uv run python -m caspr.experiments.by_heart experiments/by_heart.toml --only sick massive/nl    # can 32 samples be learned by heart? Without --only: every task, dataset and language
 uv run mlflow ui --backend-store-uri sqlite:///runs/runs.db       # look at the recorded runs in a browser
-CASPR_SICK=<path> CASPR_MASSIVE=<path> CASPR_HELPSTEER=data/raw CASPR_DATA=data uv run pytest    # also checks the real files, which are in data/raw after a run
+CASPR_SICK=<path> CASPR_MASSIVE=<path> CASPR_HELPSTEER=data/raw CASPR_DATA=data just test    # also checks the real files, which are in data/raw after a run
 uv run --with torch design_checks/groups.py                       # one design check
-uvx zensical@0.1.8 serve                                          # the tutorial in a browser, at localhost:8000
-python specs/check_specs.py                                       # specs, and whether tests, code and thesis match them
-python paper/check_citations.py                                   # sources, figures and punctuation of the paper
 paper/build.sh 3-caspr                                            # a PDF of one section
 ```
+
+### Working on the code
+
+These commands are in the `justfile`, and the Git hooks and CI call the same ones. `just` lists them all.
+
+```
+just check         # style, types and tests, with coverage
+just ci            # everything that CI runs
+just fix           # format the code, and repair what can be repaired
+just serve-docs    # the tutorial in a browser, at localhost:8000
+just specs         # specs, and whether tests, code and thesis match them
+just citations     # sources, figures and punctuation of the paper
+```
+
+This needs [just](https://just.systems) and [prek](https://prek.j178.dev). Install both with `uv tool install rust-just` and `uv tool install prek`, or with `mise install`, which takes the versions in `mise.toml`. Then `prek install --prepare-hooks` checks style and types before every commit.
 
 ## License
 

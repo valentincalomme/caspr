@@ -327,7 +327,7 @@ def test_only_the_last_segment_can_be_shown() -> None:
 def test_a_task_that_contradicts_itself_is_refused(change: dict[str, object], problem: str) -> None:
     """When it is written, and not when it is used."""
     with pytest.raises(ValueError, match=f"the task 'topic': {problem}"):
-        replace(Task(concept="topic", answer=Choice), **change)  # type: ignore[arg-type]
+        replace(Task(concept="topic", answer=Choice), **change)
 
 
 def test_an_annotator_asks_something() -> None:

@@ -10,7 +10,7 @@ import tomllib
 from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, final
 
 from pydantic import Discriminator, Field, Tag, TypeAdapter, ValidationError
 from pydantic_core import ErrorDetails
@@ -352,6 +352,7 @@ class OrderSettings(OnData):
     metric: Literal["pairs in order"]
 
 
+@final  # so never on data, which `isinstance(task, OnData)` relies on
 @dataclass(frozen=True, kw_only=True)
 class FewWordSettings:
     """One relation between nine made-up concepts, to try things out."""
@@ -361,6 +362,7 @@ class FewWordSettings:
     relation: RelationName
 
 
+@final
 @dataclass(frozen=True, kw_only=True)
 class RealWordSettings:
     """One relation between common nouns. The first source in `dutch_from` with Dutch words for a noun decides."""

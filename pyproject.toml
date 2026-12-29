@@ -16,10 +16,10 @@ dependencies = [
 [dependency-groups]
 dev = [
   "hypothesis>=6.157.0",
-  "mypy>=2.3.0",
   "pytest>=9.1.1",
   "pytest-cov>=7.1.0",
   "ruff>=0.15.22",
+  "ty>=1.5.0",
 ]
 
 [build-system]
@@ -40,15 +40,20 @@ branch = true
 [tool.coverage.report]
 fail_under = 100
 
-[tool.mypy]
-files = ["src", "tests"]
+[tool.ty.src]
+include = ["src", "tests"]
 exclude = ["tests/specs"]
-strict = true
-mypy_path = "src"
-explicit_package_bases = true  # two folders of tests may use the same file name
-warn_unreachable = true
-untyped_calls_exclude = ["torch"]
-enable_error_code = ["deprecated", "exhaustive-match", "explicit-override", "possibly-undefined", "redundant-expr", "truthy-bool"]
+
+[tool.ty.terminal]
+error-on-warning = true
+
+[tool.ty.rules]  # off by default. Ruff's ANN rules ask for the annotations themselves
+dynamic-function-decorator-return = "error"
+missing-override-decorator = "error"
+missing-type-argument = "error"
+non-exhaustive-match = "error"
+possibly-unresolved-reference = "error"
+redundant-condition-strict = "error"
 
 [tool.ruff]
 line-length = 120
